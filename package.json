@@ -24,6 +24,7 @@
     "architecture": "steiger ./src --fail-on-warnings",
     "test": "jest",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm architecture && pnpm test",
+    "apk": "node scripts/build-apk.mjs",
     "prepare": "husky"
   },
   "jest": {
