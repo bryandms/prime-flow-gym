@@ -48,7 +48,9 @@ Types and what each set configures:
 - Mark sets and exercises as completed.
 - Edit or delete a logged set, and add extra sets.
 - Finish the workout even with pending exercises.
-- Logging a set takes few steps: planned values come prefilled. Weight buttons move in steps of 2.5.
+- Discard a workout in progress, for example one started by mistake.
+- Only one workout can be in progress. It must be finished or discarded before starting another.
+- Logging a set takes few steps: planned values come prefilled, and what was done last time is shown as a guide. Weight buttons move in steps of 2.5.
 
 ## 5. Rest timer
 
@@ -76,7 +78,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 
 - List past workouts with their date and routine.
 - Detail: exercises, sets, weights, reps, durations, skipped exercises with reasons, and total duration.
-- Finished workouts can be edited to fix mistakes. This never changes the routine.
+- Finished workouts can be edited to fix mistakes, or deleted. This never changes the routine.
 - Later changes to a routine never alter past workouts.
 
 ## 10. Offline and sync
