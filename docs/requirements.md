@@ -1,0 +1,104 @@
+# PrimeFlow Gym: requirements
+
+What the app must do, from the original brief of 2026-12-28 plus the decisions made since. Architecture and working rules live in [`CLAUDE.md`](../CLAUDE.md). Stories live in GitHub issues.
+
+Approved mockups (private): https://claude.ai/artifact/AWx4ykwoCfijZDCfHJxTiz
+
+## Vision
+
+PrimeFlow is a family of independent wellbeing apps: Gym, Nutrition, Sleep and Water. Only Gym is being built. It lets its single user manage routines, log workouts and review their history, even without internet.
+
+## 1. Access
+
+- Sign in with email and password. Required once; after that the app works offline.
+- The password can be shown or hidden.
+- No sign-up and no password recovery screen: the account is managed by hand in Supabase.
+- Signing in on another device with the same account recovers the data.
+
+## 2. Routines
+
+- Create, edit, delete and list routines.
+- Mark a routine as available or not available.
+- Routines are not tied to weekdays. The user freely picks any available routine, and can repeat it in the same week.
+
+## 3. Exercises
+
+Each exercise has: name, description and instructions, optional demo video (a link), type, number of sets, configuration per set, rest time, and notes.
+
+An exercise can belong to several routines with a different configuration in each.
+
+Types and what each set configures:
+
+- **Reps:** expected reps, with optional weight in kg or lb.
+- **Time:** expected duration in seconds or minutes, one or more sets, with optional weight.
+- **Cardio:** a single set with a duration.
+
+**To failure** is marked per set, for reps or time, and the result reached is recorded.
+
+- Sets are configured individually. Example: 12 reps × 20 kg, 10 reps × 25 kg, to failure × 25 kg.
+- All sets can also be given the same values.
+- The screen shows only the fields that apply to the exercise type.
+
+## 4. Workout
+
+- Start by picking an available routine.
+- See all its exercises with their status, and do them **in any order**. An exercise can be left unfinished and resumed later.
+- See instructions, video, planned sets and overall progress.
+- Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached.
+- Mark sets and exercises as completed.
+- Edit or delete a logged set, and add extra sets.
+- Finish the workout even with pending exercises.
+- Logging a set takes few steps: planned values come prefilled. Weight buttons move in steps of 2.5.
+
+## 5. Rest timer
+
+- Each exercise may have a default rest time. Rest starts automatically when a set is completed.
+- During rest: add time, remove time, restart or skip. These changes are temporary and never modify the routine.
+- A visual or sound notification marks the end.
+- It stays correct in the background, after reopening the app, and when switching to another exercise.
+
+## 6. Exercise stopwatch
+
+- Counts down when there is a target duration, and up when there is none.
+- Saves the time done automatically at the end. It can be corrected later.
+
+## 7. Incidents
+
+- An exercise can be skipped with a reason: machine out of service, equipment busy, exercise not done, or other.
+- Notes are optional.
+- It stays in the workout, recorded as skipped with its reason.
+
+## 8. Summary
+
+When a workout finishes, show: routine, total duration, exercises completed, exercises skipped and sets done.
+
+## 9. History
+
+- List past workouts with their date and routine.
+- Detail: exercises, sets, weights, reps, durations, skipped exercises with reasons, and total duration.
+- Finished workouts can be edited to fix mistakes. This never changes the routine.
+- Later changes to a routine never alter past workouts.
+
+## 10. Offline and sync
+
+- Every action works without internet and is saved on the device immediately.
+- Pending changes sync when the connection returns, without duplicates.
+- Conflicts between devices, failed operations and deletions are handled.
+- Workouts sync when finished. A workout in progress exists only on its device.
+
+## 11. Experience
+
+- Made to be used while training: clean, readable, large controls, few steps, clear states for exercises and sets.
+- Adapts to different screen sizes. Has loading, empty and error states.
+- Dark theme only in v1, graphite with an orange accent. Progress is drawn as plates on a bar.
+- UI in Spanish.
+
+## 12. Quality
+
+- Strict TypeScript, Zod validation and Steiger.
+- Unit tests for business logic, integration tests for persistence and sync, and tests of the main workout flows.
+- No simulated main features.
+
+## Out of scope for v1
+
+Progress charts, video uploads, light theme, sign-up, Play Store release, and the other PrimeFlow apps.

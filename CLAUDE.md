@@ -1,0 +1,68 @@
+# PrimeFlow Gym
+
+Offline-first mobile app to manage gym routines, log workouts and review history. Part of the PrimeFlow ecosystem; future apps (Nutrition, Sleep, Water) will share its user identity and visual language, each from its own repo.
+
+What the app must do, and the link to the approved mockups: [`docs/requirements.md`](docs/requirements.md). Read it before refining a story, and update it when Bryan changes a requirement.
+
+## Way of working ([hola-ai](https://github.com/nschurmann/hola-ai))
+
+`/backlog` → `/story` → `/pair`. Bryan types these commands.
+
+- Small, functional vertical slices. Never split work by layer.
+- Do not start building without Bryan's explicit approval.
+- In `/pair`: one test → red → minimum code → green, then stop and wait.
+- Bryan makes the commits, opens the PRs and merges them. Claude suggests commit messages and PR text.
+- The backlog lives in this repo's GitHub issues, one per story. Claude keeps them updated: criteria and plan after `/story`, `in progress` label when `/pair` starts, checkboxes as criteria are met. Scope changes need Bryan's OK first.
+- PR descriptions include `Closes #N`.
+- Code, issues and PRs in English. UI copy in Spanish.
+- No personal health data or secrets in the repo.
+
+The sections below are agreed direction, not work to do up front. Build each piece inside the first story that needs it.
+
+## Stack
+
+- Expo SDK 58, React Native, strict TypeScript (no `any`), Expo Router, pnpm (never npm or yarn).
+- Expo SQLite (local source of truth), Supabase (Auth, Postgres), Zod. No ORM, no global state library.
+- Android first, distributed as an APK, without breaking iOS. `applicationId`: `com.primeflow.gym`.
+- Check the official docs before using an Expo, Supabase or FSD feature.
+
+## Architecture (Feature-Sliced Design, checked with Steiger)
+
+- `app/`: Expo Router routes only, thin re-exports. Never create `src/app/`: Expo would ignore `app/`.
+- `src/_app`, `src/_pages`, `src/features`, `src/entities`, `src/shared`.
+- Pages first: code starts in its page and moves down a layer only when reused.
+- Business logic stays out of UI components.
+- `shared/sync` knows nothing about the gym domain; `_app` registers the tables.
+
+## Domain model
+
+- Definition: `exercises`. Configuration: `routines`, `routine_exercises`, `planned_sets`. Execution: `workouts`, `workout_exercises`, `workout_incidents`. Results: `workout_sets`.
+- Routines are never tied to weekdays.
+- Starting a workout copies names, types, instructions, rest and planned values. Later routine changes never alter history, and editing history never alters routines.
+- Planned and actual values live in separate columns.
+- Each set is configured on its own: reps (optional weight) or time (optional weight). "To failure" is a flag per set, for reps or time. Cardio is a single timed set.
+- Weight is stored as entered (value + kg/lb). Duration is stored in seconds plus its display unit.
+- During a workout, exercises can be started, left unfinished and resumed in any order. The routine order is only a suggestion.
+- A skipped exercise stays in the workout with its reason.
+- Exercise videos are links, not uploads.
+
+## Offline and sync
+
+- Login is required once, with email and password; after that the app works offline. One SQLite file per user.
+- Data and its outbox entry are written in the same SQLite transaction, through a single write queue using `withTransactionAsync` (the exclusive variant opens a new connection and loses `foreign_keys=ON`).
+- Synced rows have: UUID `id`, `user_id`, `created_at`, `updated_at`, `deleted_at`, `server_seq`.
+- Push: idempotent batch RPC, parents before children, with a per-user lock. Pull: rows with `server_seq` above the local cursor.
+- Conflicts: last `updated_at` wins per row; deletes always win; the server caps future timestamps.
+- Workouts sync when finished, not while in progress.
+- Timers persist timestamps, never a counter.
+
+## Security
+
+- Personal app with a single user. No sign-up in the app: the account is created by hand in Supabase and public sign-ups stay disabled there. RLS still applies.
+- Postgres schema `gym`, RLS on every table, one policy per operation: `to authenticated` with `(select auth.uid()) = user_id`. Minimal grants, composite foreign keys including `user_id`.
+- Only the publishable key ships in the app. Never the secret or service_role key.
+- Release signing key: `~/.config/prime-flow/`. Never commit it, print its password or regenerate it.
+
+## Out of scope for v1
+
+Progress charts, video uploads, the other PrimeFlow apps.
