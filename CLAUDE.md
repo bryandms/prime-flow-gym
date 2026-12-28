@@ -15,6 +15,7 @@ What the app must do, and the link to the approved mockups: [`docs/requirements.
 - The backlog lives in this repo's GitHub issues, one per story. Claude keeps them updated: criteria and plan after `/story`, `in progress` label when `/pair` starts, checkboxes as criteria are met. Scope changes need Bryan's OK first.
 - PR descriptions include `Closes #N`.
 - Code, issues and PRs in English. UI copy in Spanish.
+- Run `pnpm check` before suggesting a commit.
 - No personal health data or secrets in the repo.
 
 The sections below are agreed direction, not work to do up front. Build each piece inside the first story that needs it.
@@ -25,6 +26,9 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Expo SQLite (local source of truth), Supabase (Auth, Postgres), Zod. No ORM, no global state library.
 - Android first, distributed as an APK, without breaking iOS. `applicationId`: `com.primeflow.gym`.
 - Check the official docs before using an Expo, Supabase or FSD feature.
+- Keep ESLint on 9 and TypeScript on 6.0 until the lint plugins Expo uses support newer versions.
+- Native libraries follow the versions of Expo's SDK template; the overrides in `pnpm-workspace.yaml` pin the ones pnpm installs on its own. After changing them, run prebuild with `--clean`.
+- `pnpm apk` builds the signed APK on this Mac. `android/` and `ios/` are generated, never committed.
 
 ## Architecture (Feature-Sliced Design, checked with Steiger)
 
