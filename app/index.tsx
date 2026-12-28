@@ -1,5 +1,1 @@
-import { Text } from 'react-native';
-
-export default function StartScreen() {
-  return <Text>PrimeFlow Gym</Text>;
-}
+export { StartScreen as default } from '@/_pages/start';
