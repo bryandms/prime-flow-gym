@@ -21,3 +21,9 @@ it('rejects a commit message that does not follow Conventional Commits', () => {
   expect(status).not.toBe(0);
   expect(output).toContain('type may not be empty');
 });
+
+it('accepts a commit message that follows Conventional Commits', () => {
+  const { status } = runCommitHook('feat: show the start screen');
+
+  expect(status).toBe(0);
+});
