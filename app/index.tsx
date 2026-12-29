@@ -1,1 +1,1 @@
-export { StartScreen as default } from '@/_pages/start';
+export { RoutinesScreen as default } from '@/_pages/routines';
