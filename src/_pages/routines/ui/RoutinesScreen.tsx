@@ -2,8 +2,10 @@ import { FlashList } from '@shopify/flash-list';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { listRoutines, type Routine } from '../api/listRoutines';
 
@@ -40,13 +42,7 @@ function EmptyState() {
   return (
     <View style={styles.emptyState}>
       <Text style={styles.message}>Aún no tienes rutinas.</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/routines/new')}
-        style={styles.createButton}
-      >
-        <Text style={styles.createButtonLabel}>Crear rutina</Text>
-      </Pressable>
+      <Button label="Crear rutina" onPress={() => router.push('/routines/new')} />
     </View>
   );
 }
@@ -62,51 +58,38 @@ function RoutineCard({ name }: { name: string }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    backgroundColor: '#17191c',
+    paddingHorizontal: spacing.extraLarge,
+    paddingTop: spacing.extraLarge,
+    backgroundColor: colors.background,
   },
   title: {
-    marginBottom: 14,
-    color: '#f5f5f2',
-    fontFamily: 'Barlow Condensed',
-    fontSize: 40,
+    marginBottom: spacing.medium,
+    color: colors.text,
+    fontFamily: fonts.heading,
+    fontSize: fontSizes.title,
     fontWeight: '700',
   },
   emptyState: {
     flex: 1,
     justifyContent: 'center',
-    gap: 20,
+    gap: spacing.extraLarge,
   },
   message: {
-    color: '#b4b9c0',
-    fontFamily: 'Barlow',
-    fontSize: 17,
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
     textAlign: 'center',
   },
-  createButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 64,
-    borderRadius: 14,
-    backgroundColor: '#ff7a1a',
-  },
-  createButtonLabel: {
-    color: '#1c0d02',
-    fontFamily: 'Barlow',
-    fontSize: 20,
-    fontWeight: '700',
-  },
   card: {
-    marginBottom: 14,
-    padding: 16,
+    marginBottom: spacing.medium,
+    padding: spacing.large,
     borderRadius: 16,
-    backgroundColor: '#24272c',
+    backgroundColor: colors.surface,
   },
   cardTitle: {
-    color: '#f5f5f2',
-    fontFamily: 'Barlow Condensed',
-    fontSize: 28,
+    color: colors.text,
+    fontFamily: fonts.heading,
+    fontSize: fontSizes.heading,
     fontWeight: '700',
   },
 });
