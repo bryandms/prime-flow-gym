@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -6,6 +6,7 @@ import { ROUTINES_PER_PAGE, listRoutines, type Routine } from '../api/list-routi
 
 export function useRoutines() {
   const database = useSQLiteContext();
+  const isFocused = useIsFocused();
   const [routines, setRoutines] = useState<Routine[]>();
   const [hasLoadError, setHasLoadError] = useState(false);
   const [hasNextPageError, setHasNextPageError] = useState(false);
@@ -46,11 +47,9 @@ export function useRoutines() {
     }
   }
 
-  useFocusEffect(
-    useCallback(() => {
-      loadRoutines();
-    }, [loadRoutines]),
-  );
+  useEffect(() => {
+    if (isFocused) loadRoutines();
+  }, [isFocused, loadRoutines]);
 
   return { routines, hasLoadError, hasNextPageError, loadRoutines, loadNextRoutines };
 }

@@ -41,6 +41,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Business logic stays out of UI components.
 - File and folder names use kebab-case, except names a tool requires, such as `_layout.tsx`. Code keeps PascalCase for components and camelCase for functions.
 - Colours, fonts, font sizes, spacing and border radius come from `shared/ui` (`theme.ts`), never hard-coded in a screen.
+- Load data on focus with `useIsFocused` + `useEffect`; `useFocusEffect` does not run on screens revealed by `Stack.Protected` (expo-router 58.1.2).
 - `shared/sync` knows nothing about the gym domain; `_app` registers the tables.
 
 ## Domain model
