@@ -15,6 +15,7 @@ What the app must do, and the link to the approved mockups: [`docs/requirements.
 - The backlog lives in this repo's GitHub issues, one per story. Claude keeps them updated: criteria and plan after `/story`, `in progress` label when `/pair` starts, checkboxes as criteria are met. Scope changes need Bryan's OK first.
 - PR descriptions include `Closes #N`.
 - Code, issues and PRs in English. UI copy in Spanish.
+- Names in code are full, meaningful words. No single letters or unpronounceable abbreviations, not even in callbacks or tests.
 - Run `pnpm check` before suggesting a commit.
 - No personal health data or secrets in the repo.
 
