@@ -1,7 +1,7 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { StyleSheet } from 'react-native';
 
-import { runOnDatabase, startWithEmptyDatabase } from '../test-support/nodeSQLite';
+import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/nodeSQLite';
 
 beforeEach(startWithEmptyDatabase);
 
@@ -37,7 +37,7 @@ it('shows the newest routine first', async () => {
 
   await createRoutine('Rutina A');
   await screen.findByText('Rutina A');
-  jest.advanceTimersByTime(1000);
+  await act(async () => jest.advanceTimersByTime(1000));
   await createRoutine('Rutina B');
   await screen.findByText('Rutina B');
 
@@ -53,6 +53,21 @@ it('does not save a blank name and shows why', async () => {
 
   await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
   expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+});
+
+it('saves the routine only once when the button is pressed twice', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+
+  const saveButton = screen.getByRole('button', { name: 'Guardar rutina' });
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(saveButton);
+  await fireEvent.press(saveButton);
+  await act(async () => resumeQueries());
+
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findAllByText('Rutina A')).toHaveLength(1);
 });
 
 it('keeps the name and shows an error when saving fails', async () => {

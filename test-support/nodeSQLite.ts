@@ -10,6 +10,8 @@ import { DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqli
 type BindParameters = Record<string, string | number | null>;
 type RowValues = SQLOutputValue[];
 
+let queriesAllowed = Promise.resolve();
+
 class NativeDatabase {
   connection: DatabaseSync;
 
@@ -43,6 +45,7 @@ class NativeStatement {
     _blobParameters: unknown,
     isPositional: boolean,
   ) {
+    await queriesAllowed;
     const rows = isPositional
       ? this.prepared.all(...Object.values(parameters))
       : this.prepared.all(parameters);
@@ -81,7 +84,15 @@ const nodeSQLite = {
 export default nodeSQLite;
 
 export function startWithEmptyDatabase() {
+  queriesAllowed = Promise.resolve();
   nodeSQLite.defaultDatabaseDirectory = createTemporaryDirectory();
+}
+
+/** Makes queries wait, like a slow phone would, until the returned function is called. */
+export function pauseQueries() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  queriesAllowed = promise;
+  return resolve;
 }
 
 export function runOnDatabase(source: string) {

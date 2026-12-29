@@ -16,7 +16,7 @@ export function NewRoutineScreen() {
   const database = useSQLiteContext();
   const {
     control,
-    formState: { errors },
+    formState: { errors, isSubmitting, isSubmitSuccessful },
     handleSubmit,
     setError,
   } = useForm({
@@ -73,7 +73,11 @@ export function NewRoutineScreen() {
           />
         </View>
         {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
-        <Button label="Guardar rutina" onPress={handleSubmit(saveAndReturn)} />
+        <Button
+          label="Guardar rutina"
+          disabled={isSubmitting || isSubmitSuccessful}
+          onPress={handleSubmit(saveAndReturn)}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

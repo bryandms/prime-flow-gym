@@ -5,16 +5,20 @@ import { colors, fonts, fontSizes } from './theme';
 type ButtonProps = {
   label: string;
   onPress: () => void;
+  disabled?: boolean;
   variant?: keyof typeof variants;
 };
 
-export function Button({ label, onPress, variant = 'primary' }: ButtonProps) {
+export function Button({ label, onPress, disabled, variant = 'primary' }: ButtonProps) {
   const { backgroundColor, color } = variants[variant];
 
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={onPress}
+      disabled={disabled}
+      onPress={() => {
+        onPress();
+      }}
       style={[styles.button, { backgroundColor }]}
     >
       <Text style={[styles.label, { color }]}>{label}</Text>
