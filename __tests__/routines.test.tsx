@@ -44,6 +44,17 @@ it('shows the newest routine first', async () => {
   expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
 });
 
+it('does not save a blank name and shows why', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await createRoutine('   ');
+
+  expect(await screen.findByText('Escribe un nombre para la rutina.')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+});
+
 async function createRoutine(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
   await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);

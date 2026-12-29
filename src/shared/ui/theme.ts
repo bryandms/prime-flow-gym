@@ -7,6 +7,7 @@ export const colors = {
   mutedText: '#b4b9c0',
   accent: '#ff7a1a',
   textOnAccent: '#1c0d02',
+  error: '#ff8a80',
 };
 
 export const fonts = {
