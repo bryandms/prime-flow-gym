@@ -1,26 +1,28 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, fonts, fontSizes } from './theme';
+import { colors, fonts, fontSizes, spacing } from './theme';
 
 type ButtonProps = {
   label: string;
   onPress: () => void;
-  disabled?: boolean;
+  isLoading?: boolean;
   variant?: keyof typeof variants;
 };
 
-export function Button({ label, onPress, disabled, variant = 'primary' }: ButtonProps) {
+export function Button({ label, onPress, isLoading = false, variant = 'primary' }: ButtonProps) {
   const { backgroundColor, color } = variants[variant];
 
   return (
     <Pressable
       accessibilityRole="button"
-      disabled={disabled}
+      accessibilityState={{ busy: isLoading }}
+      disabled={isLoading}
       onPress={() => {
         onPress();
       }}
-      style={[styles.button, { backgroundColor }]}
+      style={[styles.button, { backgroundColor }, isLoading && styles.loading]}
     >
+      {isLoading && <ActivityIndicator color={color} />}
       <Text style={[styles.label, { color }]}>{label}</Text>
     </Pressable>
   );
@@ -32,10 +34,15 @@ const variants = {
 
 const styles = StyleSheet.create({
   button: {
+    flexDirection: 'row',
+    gap: spacing.small,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 64,
     borderRadius: 14,
+  },
+  loading: {
+    opacity: 0.75,
   },
   label: {
     fontFamily: fonts.body,

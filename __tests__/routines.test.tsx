@@ -70,6 +70,21 @@ it('saves the routine only once when the button is pressed twice', async () => {
   expect(await screen.findAllByText('Rutina A')).toHaveLength(1);
 });
 
+it('shows that the routine is being saved', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  expect(screen.getByRole('button', { name: 'Guardando…' })).toBeBusy();
+
+  await act(async () => resumeQueries());
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
 it('keeps the name and shows an error when saving fails', async () => {
   await renderRouter('./app', { initialUrl: '/' });
   await screen.findByText('Aún no tienes rutinas.');

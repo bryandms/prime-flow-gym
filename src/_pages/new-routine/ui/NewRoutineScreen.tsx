@@ -23,6 +23,7 @@ export function NewRoutineScreen() {
     resolver: zodResolver(newRoutineSchema),
     defaultValues: { name: '' },
   });
+  const isSaving = isSubmitting || isSubmitSuccessful;
 
   async function saveAndReturn({ name }: NewRoutine) {
     try {
@@ -74,8 +75,8 @@ export function NewRoutineScreen() {
         </View>
         {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
         <Button
-          label="Guardar rutina"
-          disabled={isSubmitting || isSubmitSuccessful}
+          label={isSaving ? 'Guardando…' : 'Guardar rutina'}
+          isLoading={isSaving}
           onPress={handleSubmit(saveAndReturn)}
         />
       </KeyboardAvoidingView>
