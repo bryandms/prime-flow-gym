@@ -1,55 +1,16 @@
 import { Lucide } from '@react-native-vector-icons/lucide';
 import { FlashList } from '@shopify/flash-list';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-import { listRoutines, type Routine } from '../api/listRoutines';
+import { useRoutines } from '../model/useRoutines';
 
 export function RoutinesScreen() {
-  const database = useSQLiteContext();
-  const [routines, setRoutines] = useState<Routine[]>();
-  const [hasLoadError, setHasLoadError] = useState(false);
-  const [hasNextPageError, setHasNextPageError] = useState(false);
-
-  const loadRoutines = useCallback(async () => {
-    try {
-      setRoutines(await listRoutines(database));
-      setHasLoadError(false);
-      setHasNextPageError(false);
-    } catch {
-      setRoutines(undefined);
-      setHasLoadError(true);
-    }
-  }, [database]);
-
-  async function loadNextRoutines() {
-    const lastRoutine = routines?.at(-1);
-    if (!lastRoutine) return;
-
-    try {
-      const nextRoutines = await listRoutines(database, lastRoutine);
-      setHasNextPageError(false);
-      if (nextRoutines.length === 0) return;
-
-      // The list may have changed while loading: only add to the one this page continues.
-      setRoutines((current) =>
-        current?.at(-1)?.id === lastRoutine.id ? [...current, ...nextRoutines] : current,
-      );
-    } catch {
-      setHasNextPageError(true);
-    }
-  }
-
-  useFocusEffect(
-    useCallback(() => {
-      loadRoutines();
-    }, [loadRoutines]),
-  );
+  const { routines, hasLoadError, hasNextPageError, loadRoutines, loadNextRoutines } =
+    useRoutines();
 
   return (
     <SafeAreaView style={styles.screen}>
