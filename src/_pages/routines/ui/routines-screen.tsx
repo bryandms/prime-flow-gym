@@ -1,11 +1,19 @@
-import { Lucide } from '@react-native-vector-icons/lucide';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, ErrorMessage, LoadError, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import {
+  Button,
+  ErrorMessage,
+  IconButton,
+  LoadError,
+  colors,
+  fonts,
+  fontSizes,
+  spacing,
+} from '@/shared/ui';
 
 import type { Routine } from '../api/list-routines';
 import { useRoutines } from '../model/use-routines';
@@ -54,14 +62,12 @@ function AddRoutineButton() {
   const router = useRouter();
 
   return (
-    <Pressable
-      accessibilityLabel="Crear rutina"
-      accessibilityRole="button"
+    <IconButton
+      icon="plus"
+      label="Crear rutina"
+      variant="filled"
       onPress={() => router.push('/routines/new')}
-      style={styles.addButton}
-    >
-      <Lucide color={colors.text} name="plus" size={20} />
-    </Pressable>
+    />
   );
 }
 
@@ -112,14 +118,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: fontSizes.title,
     fontWeight: '700',
-  },
-  addButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: colors.raisedSurface,
   },
   centeredContent: {
     flex: 1,

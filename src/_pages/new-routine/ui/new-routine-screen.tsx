@@ -1,12 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Lucide } from '@react-native-vector-icons/lucide';
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, IconButton, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { saveRoutine } from '../api/save-routine';
 import { newRoutineSchema, type NewRoutine } from '../model/new-routine-schema';
@@ -37,18 +36,13 @@ export function NewRoutineScreen() {
     router.back();
   }
 
+  const submit = handleSubmit(saveAndReturn);
+
   return (
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView behavior="padding" style={styles.content}>
         <View style={styles.header}>
-          <Pressable
-            accessibilityLabel="Volver"
-            accessibilityRole="button"
-            onPress={() => router.back()}
-            style={styles.backButton}
-          >
-            <Lucide color={colors.text} name="chevron-left" size={24} />
-          </Pressable>
+          <IconButton icon="chevron-left" label="Volver" onPress={() => router.back()} />
           <Text accessibilityRole="header" style={styles.title}>
             Nueva rutina
           </Text>
@@ -65,7 +59,11 @@ export function NewRoutineScreen() {
                   autoFocus
                   onBlur={field.onBlur}
                   onChangeText={field.onChange}
-                  style={styles.input}
+                  onSubmitEditing={() => {
+                    if (!isSaving) submit();
+                  }}
+                  returnKeyType="done"
+                  style={[styles.input, fieldState.error && styles.inputWithError]}
                   value={field.value}
                 />
                 {fieldState.error && (
@@ -79,7 +77,7 @@ export function NewRoutineScreen() {
         <Button
           label={isSaving ? 'Guardando…' : 'Guardar rutina'}
           isLoading={isSaving}
-          onPress={handleSubmit(saveAndReturn)}
+          onPress={submit}
         />
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -101,15 +99,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.tiny,
-    height: 52,
+    minHeight: 52,
     marginLeft: -12,
     marginBottom: spacing.medium,
-  },
-  backButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 44,
-    height: 44,
   },
   title: {
     color: colors.text,
@@ -128,7 +120,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   input: {
-    height: 56,
+    minHeight: 56,
     paddingHorizontal: spacing.large,
     borderWidth: 1,
     borderColor: colors.border,
@@ -138,6 +130,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: fontSizes.input,
     fontWeight: '700',
+  },
+  inputWithError: {
+    borderColor: colors.error,
   },
   fieldError: {
     marginTop: spacing.extraSmall,

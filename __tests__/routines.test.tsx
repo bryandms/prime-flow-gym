@@ -3,6 +3,7 @@ import { openDatabaseAsync } from 'expo-sqlite';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { migrateDatabase } from '@/_app/database/migrate-database';
+import { colors } from '@/shared/ui';
 
 import {
   interruptMigrations,
@@ -263,6 +264,54 @@ it('scrolls to the top after creating a routine', async () => {
 
   await waitFor(() =>
     expect(listScroll).toHaveBeenLastCalledWith(expect.objectContaining({ y: 0 })),
+  );
+});
+
+it('saves the routine from the keyboard', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+
+  await fireEvent(screen.getByLabelText('Nombre'), 'submitEditing');
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('saves only once when the keyboard is pressed again while saving', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+
+  const resumeQueries = pauseQueries();
+  await fireEvent(screen.getByLabelText('Nombre'), 'submitEditing');
+  await fireEvent(screen.getByLabelText('Nombre'), 'submitEditing');
+  await act(async () => resumeQueries());
+
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findAllByText('Rutina A')).toHaveLength(1);
+});
+
+it('highlights the name field when it has an error', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  expect(await screen.findByLabelText('Nombre')).not.toHaveStyle({ borderColor: colors.error });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  await screen.findByText('Escribe un nombre para la rutina.');
+  expect(screen.getByLabelText('Nombre')).toHaveStyle({ borderColor: colors.error });
+});
+
+it('announces errors to screen readers', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+
+  await fireEvent.press(await screen.findByRole('button', { name: 'Guardar rutina' }));
+
+  expect(await screen.findByText('Escribe un nombre para la rutina.')).toHaveProp(
+    'accessibilityLiveRegion',
+    'polite',
   );
 });
 

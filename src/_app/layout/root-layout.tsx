@@ -33,12 +33,15 @@ export function RootLayout() {
       onError={showDatabaseError}
       onInit={migrateDatabase}
     >
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: styles.screen }} />
     </SQLiteProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    backgroundColor: colors.background,
+  },
   errorScreen: {
     flex: 1,
     paddingHorizontal: spacing.extraLarge,

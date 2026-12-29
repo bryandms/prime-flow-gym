@@ -6,7 +6,11 @@ type ErrorMessageProps = { message?: string; style?: StyleProp<TextStyle> };
 
 export function ErrorMessage({ message, style }: ErrorMessageProps) {
   return (
-    <Text accessibilityRole="alert" style={[styles.message, style]}>
+    <Text
+      accessibilityLiveRegion="polite"
+      accessibilityRole="alert"
+      style={[styles.message, style]}
+    >
       {message}
     </Text>
   );

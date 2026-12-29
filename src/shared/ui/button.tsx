@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, fonts, fontSizes, spacing } from './theme';
+import { colors, fonts, fontSizes, opacities, spacing } from './theme';
 
 type ButtonProps = {
   label: string;
@@ -20,7 +20,12 @@ export function Button({ label, onPress, isLoading = false, variant = 'primary' 
       onPress={() => {
         onPress();
       }}
-      style={[styles.button, { backgroundColor }, isLoading && styles.loading]}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor },
+        isLoading && styles.loading,
+        pressed && styles.pressed,
+      ]}
     >
       {isLoading && <ActivityIndicator color={color} />}
       <Text style={[styles.label, { color }]}>{label}</Text>
@@ -42,7 +47,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   loading: {
-    opacity: 0.75,
+    opacity: opacities.loading,
+  },
+  pressed: {
+    opacity: opacities.pressed,
   },
   label: {
     fontFamily: fonts.body,

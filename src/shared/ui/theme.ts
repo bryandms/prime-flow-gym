@@ -2,7 +2,7 @@ export const colors = {
   background: '#17191c',
   surface: '#24272c',
   raisedSurface: '#30343a',
-  border: '#454a52',
+  border: '#6f7680',
   text: '#f5f5f2',
   mutedText: '#b4b9c0',
   accent: '#ff7a1a',
@@ -22,6 +22,11 @@ export const fontSizes = {
   input: 24,
   heading: 28,
   title: 40,
+};
+
+export const opacities = {
+  pressed: 0.6,
+  loading: 0.75,
 };
 
 export const spacing = {
