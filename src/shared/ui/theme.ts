@@ -1,6 +1,7 @@
 export const colors = {
   background: '#17191c',
   surface: '#24272c',
+  raisedSurface: '#30343a',
   border: '#454a52',
   text: '#f5f5f2',
   mutedText: '#b4b9c0',

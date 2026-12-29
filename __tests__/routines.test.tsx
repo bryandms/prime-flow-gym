@@ -1,4 +1,5 @@
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { StyleSheet } from 'react-native';
 
 import { startWithEmptyDatabase } from '../test-support/nodeSQLite';
 
@@ -24,11 +25,46 @@ it('opens a screen to name the routine', async () => {
 it('returns to the list and shows the routine after saving it', async () => {
   await renderRouter('./app', { initialUrl: '/' });
 
-  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
-  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
-  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  await createRoutine('Rutina A');
 
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
   expect(screen.getByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
   expect(screen.queryByText('Aún no tienes rutinas.')).not.toBeOnTheScreen();
 });
+
+it('shows the newest routine first', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  jest.advanceTimersByTime(1000);
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+});
+
+async function createRoutine(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
+// FlashList reuses rows, so their order in the tree is not the order on the screen.
+function routineNamesFromTopToBottom() {
+  return screen
+    .getAllByText(/^Rutina/)
+    .map((routine) => ({ name: routine.props.children, top: distanceFromTop(routine) }))
+    .sort((first, second) => first.top - second.top)
+    .map(({ name }) => name);
+}
+
+function distanceFromTop(routine: ReturnType<typeof screen.getByText>) {
+  let element: typeof routine | null = routine;
+  while (element) {
+    const { position, top } = StyleSheet.flatten(element.props.style) ?? {};
+    if (position === 'absolute') return Number(top);
+    element = element.parent;
+  }
+  throw new Error('The routine is not inside a list row.');
+}

@@ -1,8 +1,9 @@
+import { Lucide } from '@react-native-vector-icons/lucide';
 import { FlashList } from '@shopify/flash-list';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
@@ -21,9 +22,12 @@ export function RoutinesScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <Text accessibilityRole="header" style={styles.title}>
-        Tus rutinas
-      </Text>
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.title}>
+          Tus rutinas
+        </Text>
+        {routines && routines.length > 0 && <AddRoutineButton />}
+      </View>
       {routines?.length === 0 && <EmptyState />}
       {routines && routines.length > 0 && (
         <FlashList
@@ -33,6 +37,21 @@ export function RoutinesScreen() {
         />
       )}
     </SafeAreaView>
+  );
+}
+
+function AddRoutineButton() {
+  const router = useRouter();
+
+  return (
+    <Pressable
+      accessibilityLabel="Crear rutina"
+      accessibilityRole="button"
+      onPress={() => router.push('/routines/new')}
+      style={styles.addButton}
+    >
+      <Lucide color={colors.text} name="plus" size={20} />
+    </Pressable>
   );
 }
 
@@ -62,12 +81,26 @@ const styles = StyleSheet.create({
     paddingTop: spacing.extraLarge,
     backgroundColor: colors.background,
   },
-  title: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
     marginBottom: spacing.medium,
+  },
+  title: {
+    flex: 1,
     color: colors.text,
     fontFamily: fonts.heading,
     fontSize: fontSizes.title,
     fontWeight: '700',
+  },
+  addButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: colors.raisedSurface,
   },
   emptyState: {
     flex: 1,
