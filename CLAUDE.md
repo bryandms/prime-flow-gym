@@ -12,7 +12,7 @@ What the app must do, and the link to the approved mockups: [`docs/requirements.
 - Do not start building without Bryan's explicit approval.
 - In `/pair`: one test → red → minimum code → green, then stop and wait.
 - Bryan makes the commits, opens the PRs and merges them. Claude suggests commit messages and PR text.
-- The backlog lives in this repo's GitHub issues, one per story. Claude keeps them updated: criteria and plan after `/story`, `in progress` label when `/pair` starts, checkboxes as criteria are met. Scope changes need Bryan's OK first.
+- The backlog lives in this repo's GitHub issues, one per story. Claude keeps them updated: criteria and plan after `/story`, `in progress` label when `/pair` starts, checkboxes as criteria are met, label removed after the merge. Scope changes need Bryan's OK first.
 - PR descriptions include `Closes #N`.
 - Code, issues and PRs in English. UI copy in Spanish.
 - Names in code are full, meaningful words. No single letters or unpronounceable abbreviations, not even in callbacks or tests.
