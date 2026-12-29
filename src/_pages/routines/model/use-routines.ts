@@ -1,8 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { listRoutines, type Routine } from '../api/list-routines';
+import { ROUTINES_PER_PAGE, listRoutines, type Routine } from '../api/list-routines';
 
 export function useRoutines() {
   const database = useSQLiteContext();
@@ -10,9 +10,16 @@ export function useRoutines() {
   const [hasLoadError, setHasLoadError] = useState(false);
   const [hasNextPageError, setHasNextPageError] = useState(false);
 
+  const loadedCount = useRef(0);
+  useEffect(() => {
+    loadedCount.current = routines?.length ?? 0;
+  }, [routines]);
+
   const loadRoutines = useCallback(async () => {
     try {
-      setRoutines(await listRoutines(database));
+      // Reloads as many as there were, so the list keeps its place.
+      const limit = Math.max(loadedCount.current, ROUTINES_PER_PAGE);
+      setRoutines(await listRoutines(database, { limit }));
       setHasLoadError(false);
       setHasNextPageError(false);
     } catch {
@@ -26,7 +33,7 @@ export function useRoutines() {
     if (!lastRoutine) return;
 
     try {
-      const nextRoutines = await listRoutines(database, lastRoutine);
+      const nextRoutines = await listRoutines(database, { previousRoutine: lastRoutine });
       setHasNextPageError(false);
       if (nextRoutines.length === 0) return;
 

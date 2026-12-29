@@ -1,6 +1,6 @@
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { openDatabaseAsync } from 'expo-sqlite';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { migrateDatabase } from '@/_app/database/migrate-database';
 
@@ -199,10 +199,84 @@ it('keeps the loaded routines and offers a retry when the next page fails', asyn
   expect(screen.queryByText('No se pudieron cargar más rutinas.')).not.toBeOnTheScreen();
 });
 
+it('shows an error and a way to retry when the database cannot be opened', async () => {
+  const resumeMigrations = interruptMigrations();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('No se pudieron abrir tus datos.')).toBeOnTheScreen();
+
+  resumeMigrations();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron abrir tus datos.')).not.toBeOnTheScreen();
+});
+
+it('stays on the form until saving ends', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(screen.getByRole('header', { name: 'Nueva rutina' })).toBeOnTheScreen();
+
+  await act(async () => resumeQueries());
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('returns to the list when the form was opened from a link', async () => {
+  await renderRouter('./app', { initialUrl: '/routines/new' });
+
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('keeps the loaded routines when coming back without creating one', async () => {
+  await openAppWithRoutines(45);
+  await scrollTo(1100);
+  await scrollTo(2500);
+  expect(screen.getByText('Rutina 15')).toBeOnTheScreen();
+
+  const listScroll = watchListScroll();
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear rutina' }));
+  const resumeQueries = pauseQueries({ after: 1 });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+
+  expect(await screen.findByText('Rutina 15')).toBeOnTheScreen();
+  expect(listScroll).not.toHaveBeenCalled();
+  await act(async () => resumeQueries());
+});
+
+it('scrolls to the top after creating a routine', async () => {
+  await openAppWithRoutines(45);
+  await scrollTo(1100);
+  await scrollTo(2500);
+
+  const listScroll = watchListScroll();
+  await createRoutine('Rutina 46');
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+
+  await waitFor(() =>
+    expect(listScroll).toHaveBeenLastCalledWith(expect.objectContaining({ y: 0 })),
+  );
+});
+
 async function createRoutine(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
   await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
+// The list does not really move in Jest, so its scroll orders are what can be checked.
+function watchListScroll() {
+  const listScroll = jest.mocked(ScrollView.prototype.scrollTo);
+  listScroll.mockClear();
+  return listScroll;
 }
 
 async function openAppWithRoutines(count: number, creationDate = oneDayPerRoutine) {

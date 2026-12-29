@@ -1,3 +1,4 @@
 export { Button } from './button';
 export { ErrorMessage } from './error-message';
+export { LoadError } from './load-error';
 export { colors, fonts, fontSizes, spacing } from './theme';

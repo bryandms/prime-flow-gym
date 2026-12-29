@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { useRouter } from 'expo-router';
+import { usePreventRemove, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -24,6 +24,7 @@ export function NewRoutineScreen() {
     defaultValues: { name: '' },
   });
   const isSaving = isSubmitting || isSubmitSuccessful;
+  const disablePrevention = usePreventRemove(isSubmitting, () => {});
 
   async function saveAndReturn({ name }: NewRoutine) {
     try {
@@ -32,6 +33,7 @@ export function NewRoutineScreen() {
       setError('root', { message: 'No se pudo guardar la rutina. Inténtalo de nuevo.' });
       return;
     }
+    disablePrevention();
     router.back();
   }
 

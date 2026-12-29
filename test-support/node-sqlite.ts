@@ -11,6 +11,7 @@ type BindParameters = Record<string, string | number | null>;
 type RowValues = SQLOutputValue[];
 
 let queriesAllowed = Promise.resolve();
+let queriesBeforePause = 0;
 let isMigrationInterrupted = false;
 
 class NativeDatabase {
@@ -47,7 +48,8 @@ class NativeStatement {
     _blobParameters: unknown,
     isPositional: boolean,
   ) {
-    await queriesAllowed;
+    if (queriesBeforePause > 0) queriesBeforePause--;
+    else await queriesAllowed;
     const rows = isPositional
       ? this.prepared.all(...Object.values(parameters))
       : this.prepared.all(parameters);
@@ -87,6 +89,7 @@ export default nodeSQLite;
 
 export function startWithEmptyDatabase() {
   queriesAllowed = Promise.resolve();
+  queriesBeforePause = 0;
   isMigrationInterrupted = false;
   nodeSQLite.defaultDatabaseDirectory = createTemporaryDirectory();
 }
@@ -100,7 +103,8 @@ export function interruptMigrations() {
 }
 
 /** Makes queries wait, like a slow phone would, until the returned function is called. */
-export function pauseQueries() {
+export function pauseQueries({ after = 0 } = {}) {
+  queriesBeforePause = after;
   const { promise, resolve } = Promise.withResolvers<void>();
   queriesAllowed = promise;
   return resolve;

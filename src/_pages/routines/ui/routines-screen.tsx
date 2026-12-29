@@ -1,16 +1,24 @@
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, LoadError, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
+import type { Routine } from '../api/list-routines';
 import { useRoutines } from '../model/use-routines';
 
 export function RoutinesScreen() {
   const { routines, hasLoadError, hasNextPageError, loadRoutines, loadNextRoutines } =
     useRoutines();
+  const listRef = useRef<FlashListRef<Routine>>(null);
+  const newestRoutineId = routines?.[0]?.id;
+
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [newestRoutineId]);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -20,10 +28,13 @@ export function RoutinesScreen() {
         </Text>
         {routines && routines.length > 0 && <AddRoutineButton />}
       </View>
-      {hasLoadError && <LoadError onRetry={loadRoutines} />}
+      {hasLoadError && (
+        <LoadError message="No se pudieron cargar tus rutinas." onRetry={loadRoutines} />
+      )}
       {routines?.length === 0 && <EmptyState />}
       {routines && routines.length > 0 && (
         <FlashList
+          ref={listRef}
           testID="routine-list"
           data={routines}
           keyExtractor={(routine) => routine.id}
@@ -61,15 +72,6 @@ function EmptyState() {
     <View style={styles.centeredContent}>
       <Text style={styles.message}>Aún no tienes rutinas.</Text>
       <Button label="Crear rutina" onPress={() => router.push('/routines/new')} />
-    </View>
-  );
-}
-
-function LoadError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <View style={styles.centeredContent}>
-      <ErrorMessage message="No se pudieron cargar tus rutinas." style={styles.loadError} />
-      <Button label="Reintentar" onPress={onRetry} />
     </View>
   );
 }
