@@ -26,6 +26,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 
 - Expo SDK 58, React Native, strict TypeScript (no `any`), Expo Router, pnpm (never npm or yarn).
 - Expo SQLite (local source of truth), Supabase (Auth, Postgres), Zod. No ORM, no global state library.
+- Forms use React Hook Form with a Zod schema; only validated data reaches the database.
 - Android first, distributed as an APK, without breaking iOS. `applicationId`: `com.primeflow.gym`.
 - Check the official docs before using an Expo, Supabase or FSD feature.
 - Keep ESLint on 9 and TypeScript on 6.0 until the lint plugins Expo uses support newer versions.
