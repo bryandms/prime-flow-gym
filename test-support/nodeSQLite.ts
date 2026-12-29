@@ -1,0 +1,81 @@
+/**
+ * Replaces the native module behind expo-sqlite, which does not exist in Jest,
+ * with Node's own SQLite. Queries run on real files. Only what the app uses is covered.
+ */
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite';
+
+type BindParameters = Record<string, string | number | null>;
+type RowValues = SQLOutputValue[];
+
+class NativeDatabase {
+  connection: DatabaseSync;
+
+  constructor(databasePath: string) {
+    this.connection = new DatabaseSync(databasePath);
+  }
+
+  async initAsync() {}
+
+  async closeAsync() {
+    this.connection.close();
+  }
+
+  async execAsync(source: string) {
+    this.connection.exec(source);
+  }
+
+  async prepareAsync(statement: NativeStatement, source: string) {
+    statement.prepared = this.connection.prepare(source);
+    statement.prepared.setReturnArrays(true);
+  }
+}
+
+class NativeStatement {
+  prepared!: StatementSync;
+  private pendingRows: RowValues[] = [];
+
+  async runAsync(
+    database: NativeDatabase,
+    parameters: BindParameters,
+    _blobParameters: unknown,
+    isPositional: boolean,
+  ) {
+    const rows = isPositional
+      ? this.prepared.all(...Object.values(parameters))
+      : this.prepared.all(parameters);
+    const [firstRowValues = [], ...pendingRows] = rows as unknown as RowValues[];
+    this.pendingRows = pendingRows;
+
+    const result = database.connection
+      .prepare('SELECT changes() AS changes, last_insert_rowid() AS lastInsertRowId')
+      .get();
+    return { ...result, firstRowValues };
+  }
+
+  async stepAsync() {
+    return this.pendingRows.shift() ?? null;
+  }
+
+  async getAllAsync() {
+    return this.pendingRows.splice(0);
+  }
+
+  async getColumnNamesAsync() {
+    return this.prepared.columns().map((column) => column.name);
+  }
+
+  async finalizeAsync() {}
+}
+
+const nodeSQLite = {
+  defaultDatabaseDirectory: mkdtempSync(join(tmpdir(), 'prime-flow-gym-')),
+  bundledExtensions: {},
+  async ensureDatabasePathExistsAsync() {},
+  NativeDatabase,
+  NativeStatement,
+};
+
+export default nodeSQLite;
