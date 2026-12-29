@@ -5,18 +5,20 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite';
+import { constants, DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite';
 
 type BindParameters = Record<string, string | number | null>;
 type RowValues = SQLOutputValue[];
 
 let queriesAllowed = Promise.resolve();
+let isMigrationInterrupted = false;
 
 class NativeDatabase {
   connection: DatabaseSync;
 
   constructor(databasePath: string) {
     this.connection = new DatabaseSync(databasePath);
+    if (isMigrationInterrupted) this.connection.setAuthorizer(rejectVersionChange);
   }
 
   async initAsync() {}
@@ -85,7 +87,16 @@ export default nodeSQLite;
 
 export function startWithEmptyDatabase() {
   queriesAllowed = Promise.resolve();
+  isMigrationInterrupted = false;
   nodeSQLite.defaultDatabaseDirectory = createTemporaryDirectory();
+}
+
+/** Stops migrations right before they record their version, until the returned function is called. */
+export function interruptMigrations() {
+  isMigrationInterrupted = true;
+  return () => {
+    isMigrationInterrupted = false;
+  };
 }
 
 /** Makes queries wait, like a slow phone would, until the returned function is called. */
@@ -100,6 +111,12 @@ export function runOnDatabase(source: string) {
   const connection = new DatabaseSync(databasePath);
   connection.exec(source);
   connection.close();
+}
+
+function rejectVersionChange(action: number, pragma: string | null, value: string | null) {
+  const isVersionChange =
+    action === constants.SQLITE_PRAGMA && pragma === 'user_version' && value !== null;
+  return isVersionChange ? constants.SQLITE_DENY : constants.SQLITE_OK;
 }
 
 function createTemporaryDirectory() {

@@ -1,9 +1,29 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { openDatabaseAsync } from 'expo-sqlite';
 import { StyleSheet } from 'react-native';
 
-import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { migrateDatabase } from '@/_app/database/migrate-database';
+
+import {
+  interruptMigrations,
+  pauseQueries,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 
 beforeEach(startWithEmptyDatabase);
+
+it('opens normally after the first launch was interrupted', async () => {
+  const resumeMigrations = interruptMigrations();
+  const database = await openDatabaseAsync('prime-flow-gym.db');
+  await expect(migrateDatabase(database)).rejects.toThrow();
+  await database.closeAsync();
+  resumeMigrations();
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+});
 
 it('shows a message and a way to create a routine when there are none', async () => {
   await renderRouter('./app', { initialUrl: '/' });
