@@ -1,0 +1,35 @@
+/** Simulates Supabase's sign-in endpoint, so requests never leave the computer. */
+export const account = { email: 'persona@example.com', password: 'correct-password' };
+
+export function startAuthServer() {
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async (address, request) => {
+    const { pathname, searchParams } = new URL(String(address));
+    if (pathname !== '/auth/v1/token' || searchParams.get('grant_type') !== 'password') {
+      throw new Error(`Unexpected request: ${address}`);
+    }
+
+    const { email, password } = JSON.parse(String(request?.body));
+    const isAccount = email === account.email && password === account.password;
+    return isAccount ? respond(200, newSession()) : respond(400, invalidCredentials);
+  });
+}
+
+const invalidCredentials = {
+  code: 400,
+  error_code: 'invalid_credentials',
+  msg: 'Invalid login credentials',
+};
+
+function newSession() {
+  return {
+    access_token: 'access-token',
+    refresh_token: 'refresh-token',
+    token_type: 'bearer',
+    expires_in: 3600,
+    user: { id: 'f3b0c1de-0000-4000-8000-000000000001', email: account.email },
+  };
+}
+
+function respond(status: number, body: object) {
+  return new Response(JSON.stringify(body), { status });
+}

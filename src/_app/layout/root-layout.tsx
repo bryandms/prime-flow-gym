@@ -4,11 +4,13 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useIsSignedIn } from '@/shared/auth';
 import { LoadError, colors, spacing } from '@/shared/ui';
 
 import { migrateDatabase } from '../database/migrate-database';
 
 export function RootLayout() {
+  const isSignedIn = useIsSignedIn();
   const [hasDatabaseError, setHasDatabaseError] = useState(false);
 
   function showDatabaseError() {
@@ -33,7 +35,15 @@ export function RootLayout() {
       onError={showDatabaseError}
       onInit={migrateDatabase}
     >
-      <Stack screenOptions={{ headerShown: false, contentStyle: styles.screen }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: styles.screen }}>
+        <Stack.Protected guard={isSignedIn}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="routines/new" />
+        </Stack.Protected>
+        <Stack.Protected guard={!isSignedIn}>
+          <Stack.Screen name="sign-in" />
+        </Stack.Protected>
+      </Stack>
     </SQLiteProvider>
   );
 }

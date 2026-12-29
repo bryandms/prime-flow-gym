@@ -11,8 +11,12 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
+import { startSignedIn } from '../test-support/secure-store';
 
-beforeEach(startWithEmptyDatabase);
+beforeEach(() => {
+  startWithEmptyDatabase();
+  startSignedIn();
+});
 
 it('opens normally after the first launch was interrupted', async () => {
   const resumeMigrations = interruptMigrations();
