@@ -20,9 +20,10 @@ try {
 
 function buildSignedApk() {
   const signing = readSigningProperties();
+  const signatureVerifier = findSignatureVerifier();
   generateAndroidProject();
   compileApk(signing);
-  rejectDebugSignature();
+  rejectDebugSignature(signatureVerifier);
 }
 
 function readSigningProperties() {
@@ -42,6 +43,16 @@ function readSigningProperties() {
 function parseProperties(content) {
   const properties = content.matchAll(/^\s*(\w+)\s*=(.*)$/gm);
   return Object.fromEntries(Array.from(properties, ([, name, value]) => [name, value.trim()]));
+}
+
+function findSignatureVerifier() {
+  const androidSdkFolder = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT;
+  if (!androidSdkFolder) throw new Error('set ANDROID_HOME to the Android SDK folder.');
+
+  const buildToolsFolder = join(androidSdkFolder, 'build-tools');
+  const versionOrder = new Intl.Collator('en', { numeric: true });
+  const latestVersion = readdirSync(buildToolsFolder).sort(versionOrder.compare).at(-1);
+  return join(buildToolsFolder, latestVersion, 'apksigner');
 }
 
 function generateAndroidProject() {
@@ -73,21 +84,12 @@ function run(commandLine, options) {
   if (status !== 0) throw new Error(`"${commandLine}" failed.`);
 }
 
-function rejectDebugSignature() {
-  const { status, stdout } = spawnSync(
-    findSignatureVerifier(),
-    ['verify', '--print-certs', APK_PATH],
-    { encoding: 'utf8' },
-  );
+function rejectDebugSignature(signatureVerifier) {
+  const { status, stdout } = spawnSync(signatureVerifier, ['verify', '--print-certs', APK_PATH], {
+    encoding: 'utf8',
+  });
   if (status !== 0) throw new Error('could not verify the APK signature.');
   if (stdout.includes('CN=Android Debug')) {
     throw new Error('the APK is signed with the debug key.');
   }
-}
-
-function findSignatureVerifier() {
-  const buildToolsFolder = join(process.env.ANDROID_HOME, 'build-tools');
-  const versionOrder = new Intl.Collator('en', { numeric: true });
-  const latestVersion = readdirSync(buildToolsFolder).sort(versionOrder.compare).at(-1);
-  return join(buildToolsFolder, latestVersion, 'apksigner');
 }
