@@ -29,6 +29,12 @@ export const opacities = {
   loading: 0.75,
 };
 
+export const radii = {
+  small: 12,
+  medium: 14,
+  large: 16,
+};
+
 export const spacing = {
   tiny: 4,
   extraSmall: 6,

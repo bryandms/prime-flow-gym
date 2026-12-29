@@ -5,7 +5,16 @@ import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, ErrorMessage, IconButton, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import {
+  Button,
+  ErrorMessage,
+  IconButton,
+  colors,
+  fonts,
+  fontSizes,
+  radii,
+  spacing,
+} from '@/shared/ui';
 
 import { saveRoutine } from '../api/save-routine';
 import { newRoutineSchema, type NewRoutine } from '../model/new-routine-schema';
@@ -124,7 +133,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.large,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 12,
+    borderRadius: radii.small,
     backgroundColor: colors.surface,
     color: colors.text,
     fontFamily: fonts.heading,

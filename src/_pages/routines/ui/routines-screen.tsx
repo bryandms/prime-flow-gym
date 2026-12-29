@@ -12,6 +12,7 @@ import {
   colors,
   fonts,
   fontSizes,
+  radii,
   spacing,
 } from '@/shared/ui';
 
@@ -141,7 +142,7 @@ const styles = StyleSheet.create({
   card: {
     marginBottom: spacing.medium,
     padding: spacing.large,
-    borderRadius: 16,
+    borderRadius: radii.large,
     backgroundColor: colors.surface,
   },
   cardTitle: {

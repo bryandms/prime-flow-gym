@@ -2,7 +2,7 @@ import { Lucide } from '@react-native-vector-icons/lucide';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { colors, opacities } from './theme';
+import { colors, opacities, radii } from './theme';
 
 type IconButtonProps = {
   icon: ComponentProps<typeof Lucide>['name'];
@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: radii.small,
   },
   pressed: {
     opacity: opacities.pressed,
