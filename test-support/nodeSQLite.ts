@@ -71,7 +71,7 @@ class NativeStatement {
 }
 
 const nodeSQLite = {
-  defaultDatabaseDirectory: mkdtempSync(join(tmpdir(), 'prime-flow-gym-')),
+  defaultDatabaseDirectory: createTemporaryDirectory(),
   bundledExtensions: {},
   async ensureDatabasePathExistsAsync() {},
   NativeDatabase,
@@ -79,3 +79,11 @@ const nodeSQLite = {
 };
 
 export default nodeSQLite;
+
+export function startWithEmptyDatabase() {
+  nodeSQLite.defaultDatabaseDirectory = createTemporaryDirectory();
+}
+
+function createTemporaryDirectory() {
+  return mkdtempSync(join(tmpdir(), 'prime-flow-gym-'));
+}

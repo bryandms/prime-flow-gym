@@ -59,7 +59,8 @@
             ]
           }
         }
-      ]
+      ],
+      "@react-native-vector-icons/lucide"
     ]
   }
 }
