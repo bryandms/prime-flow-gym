@@ -16,6 +16,7 @@ What the app must do, and the link to the approved mockups: [`docs/requirements.
 - PR descriptions include `Closes #N`.
 - Code, issues and PRs in English. UI copy in Spanish.
 - Names in code are full, meaningful words. No single letters or unpronounceable abbreviations, not even in callbacks or tests.
+- Numbers of 1,000 or more use separators (`1_000`), except years.
 - Follow [clean-code-typescript](https://github.com/labs42io/clean-code-typescript) where it fits: functions do one thing, take two arguments or fewer and sit below their caller; throw `Error`; no dead code or redundant comments. Its class and SOLID sections don't apply: we use functions. Only exception: a library that requires a class.
 - Run `pnpm check` before suggesting a commit.
 - No personal health data or secrets in the repo.

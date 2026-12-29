@@ -26,7 +26,7 @@ function newSession() {
     access_token: 'access-token',
     refresh_token: 'refresh-token',
     token_type: 'bearer',
-    expires_in: 3600,
+    expires_in: 3_600,
     user: { id: 'f3b0c1de-0000-4000-8000-000000000001', email: account.email },
   };
 }
