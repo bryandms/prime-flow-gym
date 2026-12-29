@@ -84,6 +84,13 @@ export function startWithEmptyDatabase() {
   nodeSQLite.defaultDatabaseDirectory = createTemporaryDirectory();
 }
 
+export function runOnDatabase(source: string) {
+  const databasePath = join(nodeSQLite.defaultDatabaseDirectory, 'prime-flow-gym.db');
+  const connection = new DatabaseSync(databasePath);
+  connection.exec(source);
+  connection.close();
+}
+
 function createTemporaryDirectory() {
   return mkdtempSync(join(tmpdir(), 'prime-flow-gym-'));
 }

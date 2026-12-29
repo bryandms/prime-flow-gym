@@ -6,7 +6,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { saveRoutine } from '../api/saveRoutine';
 import { newRoutineSchema, type NewRoutine } from '../model/newRoutineSchema';
@@ -14,13 +14,23 @@ import { newRoutineSchema, type NewRoutine } from '../model/newRoutineSchema';
 export function NewRoutineScreen() {
   const router = useRouter();
   const database = useSQLiteContext();
-  const { control, handleSubmit } = useForm({
+  const {
+    control,
+    formState: { errors },
+    handleSubmit,
+    setError,
+  } = useForm({
     resolver: zodResolver(newRoutineSchema),
     defaultValues: { name: '' },
   });
 
   async function saveAndReturn({ name }: NewRoutine) {
-    await saveRoutine(database, name);
+    try {
+      await saveRoutine(database, name);
+    } catch {
+      setError('root', { message: 'No se pudo guardar la rutina. Inténtalo de nuevo.' });
+      return;
+    }
     router.back();
   }
 
@@ -56,14 +66,13 @@ export function NewRoutineScreen() {
                   value={field.value}
                 />
                 {fieldState.error && (
-                  <Text accessibilityRole="alert" style={styles.error}>
-                    {fieldState.error.message}
-                  </Text>
+                  <ErrorMessage message={fieldState.error.message} style={styles.fieldError} />
                 )}
               </>
             )}
           />
         </View>
+        {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
         <Button label="Guardar rutina" onPress={handleSubmit(saveAndReturn)} />
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -123,10 +132,11 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.input,
     fontWeight: '700',
   },
-  error: {
+  fieldError: {
     marginTop: spacing.extraSmall,
-    color: colors.error,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
+  },
+  saveError: {
+    marginBottom: spacing.medium,
+    textAlign: 'center',
   },
 });

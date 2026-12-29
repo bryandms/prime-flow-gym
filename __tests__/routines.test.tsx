@@ -1,7 +1,7 @@
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { StyleSheet } from 'react-native';
 
-import { startWithEmptyDatabase } from '../test-support/nodeSQLite';
+import { runOnDatabase, startWithEmptyDatabase } from '../test-support/nodeSQLite';
 
 beforeEach(startWithEmptyDatabase);
 
@@ -53,6 +53,41 @@ it('does not save a blank name and shows why', async () => {
 
   await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
   expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+});
+
+it('keeps the name and shows an error when saving fails', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  runOnDatabase(`
+    CREATE TRIGGER reject_routines BEFORE INSERT ON routines
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await createRoutine('Rutina A');
+
+  expect(
+    await screen.findByText('No se pudo guardar la rutina. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('Rutina A')).toBeOnTheScreen();
+});
+
+it('shows an error and a way to retry when routines cannot be loaded', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+
+  runOnDatabase('ALTER TABLE routines RENAME TO unreachable_routines');
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+
+  expect(await screen.findByText('No se pudieron cargar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+
+  runOnDatabase('ALTER TABLE unreachable_routines RENAME TO routines');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron cargar tus rutinas.')).not.toBeOnTheScreen();
 });
 
 async function createRoutine(name: string) {

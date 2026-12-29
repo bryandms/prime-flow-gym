@@ -6,18 +6,29 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { listRoutines, type Routine } from '../api/listRoutines';
 
 export function RoutinesScreen() {
   const database = useSQLiteContext();
   const [routines, setRoutines] = useState<Routine[]>();
+  const [hasLoadError, setHasLoadError] = useState(false);
+
+  const loadRoutines = useCallback(async () => {
+    try {
+      setRoutines(await listRoutines(database));
+      setHasLoadError(false);
+    } catch {
+      setRoutines(undefined);
+      setHasLoadError(true);
+    }
+  }, [database]);
 
   useFocusEffect(
     useCallback(() => {
-      listRoutines(database).then(setRoutines);
-    }, [database]),
+      loadRoutines();
+    }, [loadRoutines]),
   );
 
   return (
@@ -28,6 +39,7 @@ export function RoutinesScreen() {
         </Text>
         {routines && routines.length > 0 && <AddRoutineButton />}
       </View>
+      {hasLoadError && <LoadError onRetry={loadRoutines} />}
       {routines?.length === 0 && <EmptyState />}
       {routines && routines.length > 0 && (
         <FlashList
@@ -59,9 +71,18 @@ function EmptyState() {
   const router = useRouter();
 
   return (
-    <View style={styles.emptyState}>
+    <View style={styles.centeredContent}>
       <Text style={styles.message}>Aún no tienes rutinas.</Text>
       <Button label="Crear rutina" onPress={() => router.push('/routines/new')} />
+    </View>
+  );
+}
+
+function LoadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <View style={styles.centeredContent}>
+      <ErrorMessage message="No se pudieron cargar tus rutinas." style={styles.loadError} />
+      <Button label="Reintentar" onPress={onRetry} />
     </View>
   );
 }
@@ -102,7 +123,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: colors.raisedSurface,
   },
-  emptyState: {
+  centeredContent: {
     flex: 1,
     justifyContent: 'center',
     gap: spacing.extraLarge,
@@ -110,6 +131,10 @@ const styles = StyleSheet.create({
   message: {
     color: colors.mutedText,
     fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+    textAlign: 'center',
+  },
+  loadError: {
     fontSize: fontSizes.body,
     textAlign: 'center',
   },
