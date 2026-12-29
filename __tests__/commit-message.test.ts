@@ -5,13 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 function runCommitHook(message: string) {
-  const dir = mkdtempSync(join(tmpdir(), 'commit-message-'));
-  const file = join(dir, 'COMMIT_EDITMSG');
-  writeFileSync(file, message);
-  const { status, stdout, stderr } = spawnSync('sh', ['.husky/commit-msg', file], {
+  const folder = mkdtempSync(join(tmpdir(), 'commit-message-'));
+  const messageFile = join(folder, 'COMMIT_EDITMSG');
+  writeFileSync(messageFile, message);
+  const { status, stdout, stderr } = spawnSync('sh', ['.husky/commit-msg', messageFile], {
     encoding: 'utf8',
   });
-  rmSync(dir, { recursive: true });
+  rmSync(folder, { recursive: true });
   return { status, output: stdout + stderr };
 }
 
