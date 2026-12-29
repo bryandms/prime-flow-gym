@@ -91,9 +91,19 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 ## 11. Experience
 
 - Made to be used while training: clean, readable, large controls, few steps, clear states for exercises and sets.
-- Adapts to different screen sizes. Has loading, empty and error states.
+- Adapts to different screen sizes. Has loading, empty and error states. Reading from the local database shows no loading state: it is so fast that it would only flicker.
 - Dark theme only in v1, graphite with an orange accent. Progress is drawn as plates on a bar.
 - UI in Spanish.
+- The same situation always gives feedback in the same way. A message stays while the user has something to do; it may leave on its own only when it just informs. When the result is already visible, no message is shown.
+
+| Situation                                                     | Pattern                                            | Goes away                       |
+| ------------------------------------------------------------- | -------------------------------------------------- | ------------------------------- |
+| Invalid field                                                 | Message under the field                            | When corrected                  |
+| An action on the screen failed, such as saving                | Message above its button                           | On retry                        |
+| The screen could not load                                     | Message in place of the content, with "Reintentar" | When loaded                     |
+| An action finished without a visible result, or can be undone | Snackbar                                           | On its own, after a few seconds |
+| Destructive action that cannot be undone                      | Confirmation dialog                                | When decided                    |
+| Offline, or changes waiting to sync                           | Discreet fixed text                                | When solved                     |
 
 ## 12. Quality
 

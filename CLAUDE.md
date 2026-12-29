@@ -12,11 +12,11 @@ What the app must do, and the link to the approved mockups: [`docs/requirements.
 - Do not start building without Bryan's explicit approval.
 - In `/pair`: one test → red → minimum code → green, then stop and wait.
 - Bryan makes the commits, opens the PRs and merges them. Claude suggests commit messages and PR text.
-- The backlog lives in this repo's GitHub issues, one per story. Claude keeps them updated: criteria and plan after `/story`, `in progress` label when `/pair` starts, checkboxes as criteria are met. Scope changes need Bryan's OK first.
+- The backlog lives in this repo's GitHub issues, one per story. Claude keeps them updated: criteria and plan after `/story`, `in progress` label when `/pair` starts, checkboxes as criteria are met, label removed after the merge. Scope changes need Bryan's OK first.
 - PR descriptions include `Closes #N`.
 - Code, issues and PRs in English. UI copy in Spanish.
 - Names in code are full, meaningful words. No single letters or unpronounceable abbreviations, not even in callbacks or tests.
-- Follow [clean-code-typescript](https://github.com/labs42io/clean-code-typescript) where it fits: functions do one thing, take two arguments or fewer and sit below their caller; throw `Error`; no dead code or redundant comments. Its class and SOLID sections don't apply: we use functions.
+- Follow [clean-code-typescript](https://github.com/labs42io/clean-code-typescript) where it fits: functions do one thing, take two arguments or fewer and sit below their caller; throw `Error`; no dead code or redundant comments. Its class and SOLID sections don't apply: we use functions. Only exception: a library that requires a class.
 - Run `pnpm check` before suggesting a commit.
 - No personal health data or secrets in the repo.
 
@@ -26,6 +26,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 
 - Expo SDK 58, React Native, strict TypeScript (no `any`), Expo Router, pnpm (never npm or yarn).
 - Expo SQLite (local source of truth), Supabase (Auth, Postgres), Zod. No ORM, no global state library.
+- Forms use React Hook Form with a Zod schema; only validated data reaches the database.
 - Android first, distributed as an APK, without breaking iOS. `applicationId`: `com.primeflow.gym`.
 - Check the official docs before using an Expo, Supabase or FSD feature.
 - Keep ESLint on 9 and TypeScript on 6.0 until the lint plugins Expo uses support newer versions.
@@ -38,6 +39,8 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - `src/_app`, `src/_pages`, `src/features`, `src/entities`, `src/shared`.
 - Pages first: code starts in its page and moves down a layer only when reused.
 - Business logic stays out of UI components.
+- File and folder names use kebab-case, except names a tool requires, such as `_layout.tsx`. Code keeps PascalCase for components and camelCase for functions.
+- Colours, fonts, font sizes and spacing come from `shared/ui` (`theme.ts`), never hard-coded in a screen.
 - `shared/sync` knows nothing about the gym domain; `_app` registers the tables.
 
 ## Domain model

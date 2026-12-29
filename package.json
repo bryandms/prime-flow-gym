@@ -28,7 +28,19 @@
     "prepare": "husky"
   },
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "setupFiles": [
+      "<rootDir>/test-support/setup.ts"
+    ],
+    "moduleNameMapper": {
+      "^\\./ExpoSQLite$": "<rootDir>/test-support/node-sqlite.ts",
+      "^\\./SQLiteDevToolsClient$": "<rootDir>/test-support/no-dev-tools.ts"
+    },
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(@shopify/flash-list|.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation))",
+      "/node_modules/react-native-reanimated/plugin/",
+      "/node_modules/@react-native/babel-preset/"
+    ]
   },
   "commitlint": {
     "extends": [
@@ -36,16 +48,26 @@
     ]
   },
   "dependencies": {
+    "@expo-google-fonts/barlow": "^0.4.1",
+    "@expo-google-fonts/barlow-condensed": "^0.4.1",
+    "@hookform/resolvers": "^7.0.37",
+    "@react-native-vector-icons/lucide": "^14.0.2",
+    "@shopify/flash-list": "~2.3.3",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
+    "expo-font": "~58.0.12",
     "expo-linking": "~58.0.18",
     "expo-router": "~58.1.2",
     "expo-splash-screen": "~58.0.16",
+    "expo-sqlite": "~58.0.20",
     "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
+    "react-hook-form": "^7.94.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.31.0"
+    "react-native-screens": "~4.31.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
@@ -57,6 +79,7 @@
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
+    "eslint-plugin-check-file": "^3.3.2",
     "husky": "^9.1.7",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.18",

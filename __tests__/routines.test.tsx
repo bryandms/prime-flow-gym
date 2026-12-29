@@ -1,0 +1,395 @@
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { openDatabaseAsync } from 'expo-sqlite';
+import { ScrollView, StyleSheet } from 'react-native';
+
+import { migrateDatabase } from '@/_app/database/migrate-database';
+import { colors } from '@/shared/ui';
+
+import {
+  interruptMigrations,
+  pauseQueries,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
+
+beforeEach(startWithEmptyDatabase);
+
+it('opens normally after the first launch was interrupted', async () => {
+  const resumeMigrations = interruptMigrations();
+  const database = await openDatabaseAsync('prime-flow-gym.db');
+  await expect(migrateDatabase(database)).rejects.toThrow();
+  await database.closeAsync();
+  resumeMigrations();
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+});
+
+it('shows a message and a way to create a routine when there are none', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
+});
+
+it('opens a screen to name the routine', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+
+  expect(await screen.findByRole('header', { name: 'Nueva rutina' })).toBeOnTheScreen();
+  expect(screen.getByLabelText('Nombre')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Guardar rutina' })).toBeOnTheScreen();
+});
+
+it('returns to the list and shows the routine after saving it', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await createRoutine('Rutina A');
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(screen.queryByText('Aún no tienes rutinas.')).not.toBeOnTheScreen();
+});
+
+it('shows the newest routine first', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await act(async () => jest.advanceTimersByTime(1000));
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+});
+
+it('does not save a blank name and shows why', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await createRoutine('   ');
+
+  expect(await screen.findByText('Escribe un nombre para la rutina.')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+});
+
+it('removes spaces around the name when saving', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await createRoutine('  Rutina A  ');
+
+  await screen.findByText('Rutina A');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina A']);
+});
+
+it('saves the routine only once when the button is pressed twice', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+
+  const saveButton = screen.getByRole('button', { name: 'Guardar rutina' });
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(saveButton);
+  await fireEvent.press(saveButton);
+  await act(async () => resumeQueries());
+
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findAllByText('Rutina A')).toHaveLength(1);
+});
+
+it('shows that the routine is being saved', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  expect(screen.getByRole('button', { name: 'Guardando…' })).toBeBusy();
+
+  await act(async () => resumeQueries());
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('keeps the name and shows an error when saving fails', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  runOnDatabase(`
+    CREATE TRIGGER reject_routines BEFORE INSERT ON routines
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await createRoutine('Rutina A');
+
+  expect(
+    await screen.findByText('No se pudo guardar la rutina. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('Rutina A')).toBeOnTheScreen();
+});
+
+it('shows an error and a way to retry when routines cannot be loaded', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+
+  runOnDatabase('ALTER TABLE routines RENAME TO unreachable_routines');
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+
+  expect(await screen.findByText('No se pudieron cargar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+
+  runOnDatabase('ALTER TABLE unreachable_routines RENAME TO routines');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron cargar tus rutinas.')).not.toBeOnTheScreen();
+});
+
+it('still shows every routine after closing and reopening the app', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await act(async () => jest.advanceTimersByTime(1000));
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+
+  await screen.unmount();
+  expect(screen.queryByText('Rutina B')).not.toBeOnTheScreen();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+});
+
+it('loads the next routines at the end of the list until all are shown once', async () => {
+  await openAppWithRoutines(45);
+
+  const resumeQueries = pauseQueries();
+  await scrollTo(1100);
+  expect(screen.getByText('Rutina 26')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina 25')).not.toBeOnTheScreen();
+  await act(async () => resumeQueries());
+
+  expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
+});
+
+it('does not repeat or miss routines created at the same moment across pages', async () => {
+  await openAppWithRoutines(45, () => '2026-01-01T00:00:00.000Z');
+
+  const names = await routineNamesInWholeList();
+  expect(names.sort().reverse()).toEqual(routineNamesFromNewest(45));
+});
+
+it('keeps the loaded routines and offers a retry when the next page fails', async () => {
+  await openAppWithRoutines(45);
+
+  runOnDatabase('ALTER TABLE routines RENAME TO unreachable_routines');
+  await scrollTo(1100);
+  expect(await screen.findByText('No se pudieron cargar más rutinas.')).toBeOnTheScreen();
+  expect(screen.getByText('Rutina 26')).toBeOnTheScreen();
+
+  runOnDatabase('ALTER TABLE unreachable_routines RENAME TO routines');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
+  expect(screen.queryByText('No se pudieron cargar más rutinas.')).not.toBeOnTheScreen();
+});
+
+it('shows an error and a way to retry when the database cannot be opened', async () => {
+  const resumeMigrations = interruptMigrations();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('No se pudieron abrir tus datos.')).toBeOnTheScreen();
+
+  resumeMigrations();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron abrir tus datos.')).not.toBeOnTheScreen();
+});
+
+it('stays on the form until saving ends', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(screen.getByRole('header', { name: 'Nueva rutina' })).toBeOnTheScreen();
+
+  await act(async () => resumeQueries());
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('returns to the list when the form was opened from a link', async () => {
+  await renderRouter('./app', { initialUrl: '/routines/new' });
+
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('keeps the loaded routines when coming back without creating one', async () => {
+  await openAppWithRoutines(45);
+  await scrollTo(1100);
+  await scrollTo(2500);
+  expect(screen.getByText('Rutina 15')).toBeOnTheScreen();
+
+  const listScroll = watchListScroll();
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear rutina' }));
+  const resumeQueries = pauseQueries({ after: 1 });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+
+  expect(await screen.findByText('Rutina 15')).toBeOnTheScreen();
+  expect(listScroll).not.toHaveBeenCalled();
+  await act(async () => resumeQueries());
+});
+
+it('scrolls to the top after creating a routine', async () => {
+  await openAppWithRoutines(45);
+  await scrollTo(1100);
+  await scrollTo(2500);
+
+  const listScroll = watchListScroll();
+  await createRoutine('Rutina 46');
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+
+  await waitFor(() =>
+    expect(listScroll).toHaveBeenLastCalledWith(expect.objectContaining({ y: 0 })),
+  );
+});
+
+it('saves the routine from the keyboard', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+
+  await fireEvent(screen.getByLabelText('Nombre'), 'submitEditing');
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('saves only once when the keyboard is pressed again while saving', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+
+  const resumeQueries = pauseQueries();
+  await fireEvent(screen.getByLabelText('Nombre'), 'submitEditing');
+  await fireEvent(screen.getByLabelText('Nombre'), 'submitEditing');
+  await act(async () => resumeQueries());
+
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findAllByText('Rutina A')).toHaveLength(1);
+});
+
+it('highlights the name field when it has an error', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  expect(await screen.findByLabelText('Nombre')).not.toHaveStyle({ borderColor: colors.error });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  await screen.findByText('Escribe un nombre para la rutina.');
+  expect(screen.getByLabelText('Nombre')).toHaveStyle({ borderColor: colors.error });
+});
+
+it('announces errors to screen readers', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+
+  await fireEvent.press(await screen.findByRole('button', { name: 'Guardar rutina' }));
+
+  expect(await screen.findByText('Escribe un nombre para la rutina.')).toHaveProp(
+    'accessibilityLiveRegion',
+    'polite',
+  );
+});
+
+async function createRoutine(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
+// The list does not really move in Jest, so its scroll orders are what can be checked.
+function watchListScroll() {
+  const listScroll = jest.mocked(ScrollView.prototype.scrollTo);
+  listScroll.mockClear();
+  return listScroll;
+}
+
+async function openAppWithRoutines(count: number, creationDate = oneDayPerRoutine) {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  await screen.unmount();
+
+  for (let position = 1; position <= count; position++) {
+    const createdAt = creationDate(position);
+    runOnDatabase(`
+      INSERT INTO routines (id, name, created_at, updated_at)
+      VALUES ('${position}', '${routineName(position)}', '${createdAt}', '${createdAt}')
+    `);
+  }
+
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText(routineName(count));
+}
+
+function oneDayPerRoutine(position: number) {
+  return new Date(Date.UTC(2026, 0, position)).toISOString();
+}
+
+function routineNamesFromNewest(count: number) {
+  return Array.from({ length: count }, (_, index) => routineName(count - index));
+}
+
+function routineName(position: number) {
+  return `Rutina ${String(position).padStart(2, '0')}`;
+}
+
+async function scrollTo(offset: number) {
+  await fireEvent.scroll(screen.getByTestId('routine-list'), {
+    nativeEvent: { contentOffset: { x: 0, y: offset } },
+  });
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+}
+
+async function routineNamesInWholeList() {
+  const nameByPosition = new Map<number, string>();
+  for (let offset = 0; offset <= 5000; offset += 500) {
+    await scrollTo(offset);
+    for (const routine of screen.getAllByText(/^Rutina/)) {
+      nameByPosition.set(distanceFromTop(routine), routine.props.children);
+    }
+  }
+  return [...nameByPosition].sort(([first], [second]) => first - second).map(([, name]) => name);
+}
+
+// FlashList reuses rows, so their order in the tree is not the order on the screen.
+function routineNamesFromTopToBottom() {
+  return screen
+    .getAllByText(/^Rutina/)
+    .map((routine) => ({ name: routine.props.children, top: distanceFromTop(routine) }))
+    .sort((first, second) => first.top - second.top)
+    .map(({ name }) => name);
+}
+
+function distanceFromTop(routine: ReturnType<typeof screen.getByText>) {
+  let element: typeof routine | null = routine;
+  while (element) {
+    const { position, top } = StyleSheet.flatten(element.props.style) ?? {};
+    if (position === 'absolute') return Number(top);
+    element = element.parent;
+  }
+  throw new Error('The routine is not inside a list row.');
+}
