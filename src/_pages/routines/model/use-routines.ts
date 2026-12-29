@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 
-import { listRoutines, type Routine } from '../api/listRoutines';
+import { listRoutines, type Routine } from '../api/list-routines';
 
 export function useRoutines() {
   const database = useSQLiteContext();

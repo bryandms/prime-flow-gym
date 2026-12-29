@@ -39,6 +39,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - `src/_app`, `src/_pages`, `src/features`, `src/entities`, `src/shared`.
 - Pages first: code starts in its page and moves down a layer only when reused.
 - Business logic stays out of UI components.
+- File and folder names use kebab-case, except names a tool requires, such as `_layout.tsx`. Code keeps PascalCase for components and camelCase for functions.
 - Colours, fonts, font sizes and spacing come from `shared/ui` (`theme.ts`), never hard-coded in a screen.
 - `shared/sync` knows nothing about the gym domain; `_app` registers the tables.
 

@@ -1,3 +1,3 @@
-export { Button } from './Button';
-export { ErrorMessage } from './ErrorMessage';
+export { Button } from './button';
+export { ErrorMessage } from './error-message';
 export { colors, fonts, fontSizes, spacing } from './theme';

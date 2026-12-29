@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-import { useRoutines } from '../model/useRoutines';
+import { useRoutines } from '../model/use-routines';
 
 export function RoutinesScreen() {
   const { routines, hasLoadError, hasNextPageError, loadRoutines, loadNextRoutines } =

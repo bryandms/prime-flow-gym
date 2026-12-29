@@ -8,8 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-import { saveRoutine } from '../api/saveRoutine';
-import { newRoutineSchema, type NewRoutine } from '../model/newRoutineSchema';
+import { saveRoutine } from '../api/save-routine';
+import { newRoutineSchema, type NewRoutine } from '../model/new-routine-schema';
 
 export function NewRoutineScreen() {
   const router = useRouter();

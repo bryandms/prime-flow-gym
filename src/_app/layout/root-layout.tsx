@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 
-import { migrateDatabase } from '../database/migrateDatabase';
+import { migrateDatabase } from '../database/migrate-database';
 
 export function RootLayout() {
   return (

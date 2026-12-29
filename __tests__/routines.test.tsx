@@ -1,7 +1,7 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { StyleSheet } from 'react-native';
 
-import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/nodeSQLite';
+import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 
 beforeEach(startWithEmptyDatabase);
 

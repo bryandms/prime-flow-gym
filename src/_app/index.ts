@@ -1,1 +1,1 @@
-export { RootLayout } from './layout/RootLayout';
+export { RootLayout } from './layout/root-layout';

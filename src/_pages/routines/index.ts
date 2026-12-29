@@ -1,1 +1,1 @@
-export { RoutinesScreen } from './ui/RoutinesScreen';
+export { RoutinesScreen } from './ui/routines-screen';
