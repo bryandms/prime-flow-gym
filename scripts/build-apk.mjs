@@ -5,67 +5,89 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const apkPath = 'android/app/build/outputs/apk/release/app-release.apk';
-const keyFolder = join(homedir(), '.config/prime-flow');
-const signingFile = join(keyFolder, 'signing.properties');
+const APK_PATH = 'android/app/build/outputs/apk/release/app-release.apk';
+const KEY_FOLDER = join(homedir(), '.config/prime-flow');
+const SIGNING_FILE = join(KEY_FOLDER, 'signing.properties');
+const REQUIRED_SIGNING_FIELDS = ['storeFile', 'password', 'keyAlias'];
 
-function fail(message) {
-  console.error(`\nError: ${message}`);
-  process.exit(1);
+try {
+  buildSignedApk();
+  console.log(`\nAPK: ${APK_PATH}`);
+} catch (error) {
+  console.error(`\nError: ${error.message}`);
+  process.exitCode = 1;
 }
 
-if (!existsSync(signingFile)) fail(`${signingFile} does not exist.`);
+function buildSignedApk() {
+  const signing = readSigningProperties();
+  generateAndroidProject();
+  compileApk(signing);
+  rejectDebugSignature();
+}
 
-const signing = Object.fromEntries(
-  readFileSync(signingFile, 'utf8')
-    .split('\n')
-    .filter((line) => line.includes('='))
-    .map((line) => {
-      const separator = line.indexOf('=');
-      return [line.slice(0, separator).trim(), line.slice(separator + 1).trim()];
-    }),
-);
+function readSigningProperties() {
+  if (!existsSync(SIGNING_FILE)) throw new Error(`${SIGNING_FILE} does not exist.`);
 
-// With an incomplete key, Gradle signs with the debug key and still succeeds.
-const missingFields = ['storeFile', 'password', 'keyAlias'].filter((field) => !signing[field]);
-if (missingFields.length > 0) fail(`${signingFile} is missing: ${missingFields.join(', ')}.`);
+  const signing = parseProperties(readFileSync(SIGNING_FILE, 'utf8'));
 
-const gradlePropertyPrefix = 'ORG_GRADLE_PROJECT_android.injected.signing.';
-const signingEnvironment = {
-  [`${gradlePropertyPrefix}store.file`]: resolve(keyFolder, signing.storeFile),
-  [`${gradlePropertyPrefix}store.password`]: signing.password,
-  [`${gradlePropertyPrefix}key.alias`]: signing.keyAlias,
-  [`${gradlePropertyPrefix}key.password`]: signing.password,
-};
+  // With an incomplete key, Gradle signs with the debug key and still succeeds.
+  const missingFields = REQUIRED_SIGNING_FIELDS.filter((field) => !signing[field]);
+  if (missingFields.length > 0) {
+    throw new Error(`${SIGNING_FILE} is missing: ${missingFields.join(', ')}.`);
+  }
 
-function run(command, commandArguments, options) {
+  return signing;
+}
+
+function parseProperties(content) {
+  const properties = content.matchAll(/^\s*(\w+)\s*=(.*)$/gm);
+  return Object.fromEntries(Array.from(properties, ([, name, value]) => [name, value.trim()]));
+}
+
+function generateAndroidProject() {
+  run('pnpm expo prebuild --clean --platform android --no-install', {
+    env: { ...process.env, CI: '1' },
+  });
+}
+
+function compileApk(signing) {
+  run(
+    './gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --console=plain',
+    { cwd: 'android', env: { ...process.env, ...signingEnvironment(signing) } },
+  );
+}
+
+function signingEnvironment({ storeFile, password, keyAlias }) {
+  const gradlePropertyPrefix = 'ORG_GRADLE_PROJECT_android.injected.signing.';
+  return {
+    [`${gradlePropertyPrefix}store.file`]: resolve(KEY_FOLDER, storeFile),
+    [`${gradlePropertyPrefix}store.password`]: password,
+    [`${gradlePropertyPrefix}key.alias`]: keyAlias,
+    [`${gradlePropertyPrefix}key.password`]: password,
+  };
+}
+
+function run(commandLine, options) {
+  const [command, ...commandArguments] = commandLine.split(' ');
   const { status } = spawnSync(command, commandArguments, { stdio: 'inherit', ...options });
-  if (status !== 0) process.exit(status ?? 1);
+  if (status !== 0) throw new Error(`"${commandLine}" failed.`);
 }
 
-run('pnpm', ['expo', 'prebuild', '--clean', '--platform', 'android', '--no-install'], {
-  env: { ...process.env, CI: '1' },
-});
-run(
-  './gradlew',
-  [
-    ':app:assembleRelease',
-    '-PreactNativeArchitectures=arm64-v8a',
-    '--no-daemon',
-    '--console=plain',
-  ],
-  { cwd: 'android', env: { ...process.env, ...signingEnvironment } },
-);
+function rejectDebugSignature() {
+  const { status, stdout } = spawnSync(
+    findSignatureVerifier(),
+    ['verify', '--print-certs', APK_PATH],
+    { encoding: 'utf8' },
+  );
+  if (status !== 0) throw new Error('could not verify the APK signature.');
+  if (stdout.includes('CN=Android Debug')) {
+    throw new Error('the APK is signed with the debug key.');
+  }
+}
 
-const buildToolsFolder = join(process.env.ANDROID_HOME, 'build-tools');
-const versionOrder = new Intl.Collator('en', { numeric: true });
-const latestVersion = readdirSync(buildToolsFolder).sort(versionOrder.compare).at(-1);
-const { status, stdout } = spawnSync(
-  join(buildToolsFolder, latestVersion, 'apksigner'),
-  ['verify', '--print-certs', apkPath],
-  { encoding: 'utf8' },
-);
-if (status !== 0) fail('could not verify the APK signature.');
-if (stdout.includes('CN=Android Debug')) fail('the APK is signed with the debug key.');
-
-console.log(`\nAPK: ${apkPath}`);
+function findSignatureVerifier() {
+  const buildToolsFolder = join(process.env.ANDROID_HOME, 'build-tools');
+  const versionOrder = new Intl.Collator('en', { numeric: true });
+  const latestVersion = readdirSync(buildToolsFolder).sort(versionOrder.compare).at(-1);
+  return join(buildToolsFolder, latestVersion, 'apksigner');
+}
