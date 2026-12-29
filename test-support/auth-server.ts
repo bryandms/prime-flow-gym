@@ -34,3 +34,11 @@ function newSession() {
 function respond(status: number, body: object) {
   return new Response(JSON.stringify(body), { status });
 }
+
+export function loseConnection() {
+  jest.mocked(fetch).mockRejectedValue(new TypeError('Network request failed'));
+}
+
+export function breakServer() {
+  jest.mocked(fetch).mockResolvedValue(respond(500, { msg: 'Internal server error' }));
+}

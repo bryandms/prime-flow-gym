@@ -2,7 +2,7 @@ import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { colors } from '@/shared/ui';
 
-import { account, startAuthServer } from '../test-support/auth-server';
+import { account, breakServer, loseConnection, startAuthServer } from '../test-support/auth-server';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedOut } from '../test-support/secure-store';
 
@@ -73,6 +73,41 @@ it('removes spaces around the email when signing in', async () => {
   await signIn({ email: ' persona@example.com ', password: 'correct-password' });
 
   expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+});
+
+it('keeps what was typed and shows that the credentials are wrong', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await signIn({ email: 'persona@example.com', password: 'wrong-password' });
+
+  expect(await screen.findByText('El correo o la contraseña no son correctos.')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('persona@example.com')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('wrong-password')).toBeOnTheScreen();
+  expect(screen.queryByRole('header', { name: 'Tus rutinas' })).not.toBeOnTheScreen();
+});
+
+it('keeps what was typed and shows that there is no connection', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  loseConnection();
+
+  await signIn(account);
+
+  expect(
+    await screen.findByText('No hay conexión. Revisa tu internet e inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('persona@example.com')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('correct-password')).toBeOnTheScreen();
+});
+
+it('keeps what was typed and shows a general error when the server fails', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  breakServer();
+
+  await signIn(account);
+
+  expect(await screen.findByText('No se pudo entrar. Inténtalo de nuevo.')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('persona@example.com')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('correct-password')).toBeOnTheScreen();
 });
 
 async function signIn({ email, password }: typeof account) {

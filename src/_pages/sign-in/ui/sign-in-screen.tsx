@@ -7,15 +7,26 @@ import { getSupabaseClient } from '@/shared/auth';
 import { Button, ErrorMessage, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
 import { credentialsSchema, type Credentials } from '../model/credentials-schema';
+import { signInErrorMessage } from '../model/sign-in-error-message';
 
 export function SignInScreen() {
-  const { control, handleSubmit } = useForm({
+  const {
+    control,
+    formState: { errors },
+    handleSubmit,
+    setError,
+  } = useForm({
     resolver: zodResolver(credentialsSchema),
     defaultValues: { email: '', password: '' },
   });
 
   async function signIn(credentials: Credentials) {
-    await getSupabaseClient().auth.signInWithPassword(credentials);
+    try {
+      const { error } = await getSupabaseClient().auth.signInWithPassword(credentials);
+      if (error) throw error;
+    } catch (error) {
+      setError('root', { message: signInErrorMessage(error) });
+    }
   }
 
   return (
@@ -58,6 +69,7 @@ export function SignInScreen() {
           </>
         )}
       />
+      {errors.root && <ErrorMessage message={errors.root.message} style={styles.signInError} />}
       <Button label="Entrar" onPress={handleSubmit(signIn)} />
     </SafeAreaView>
   );
@@ -95,5 +107,8 @@ const styles = StyleSheet.create({
   },
   inputWithError: {
     borderColor: colors.error,
+  },
+  signInError: {
+    textAlign: 'center',
   },
 });
