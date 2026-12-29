@@ -55,6 +55,15 @@ it('does not save a blank name and shows why', async () => {
   expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
 });
 
+it('removes spaces around the name when saving', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await createRoutine('  Rutina A  ');
+
+  await screen.findByText('Rutina A');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina A']);
+});
+
 it('saves the routine only once when the button is pressed twice', async () => {
   await renderRouter('./app', { initialUrl: '/' });
   await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
@@ -118,6 +127,22 @@ it('shows an error and a way to retry when routines cannot be loaded', async () 
 
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
   expect(screen.queryByText('No se pudieron cargar tus rutinas.')).not.toBeOnTheScreen();
+});
+
+it('still shows every routine after closing and reopening the app', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await act(async () => jest.advanceTimersByTime(1000));
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+
+  await screen.unmount();
+  expect(screen.queryByText('Rutina B')).not.toBeOnTheScreen();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
 });
 
 async function createRoutine(name: string) {
