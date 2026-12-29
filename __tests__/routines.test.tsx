@@ -145,10 +145,62 @@ it('still shows every routine after closing and reopening the app', async () => 
   expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
 });
 
+it('loads the next routines at the end of the list until all are shown once', async () => {
+  await openAppWithRoutines(45);
+
+  const resumeQueries = pauseQueries();
+  await scrollTo(1100);
+  expect(screen.getByText('Rutina 26')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina 25')).not.toBeOnTheScreen();
+  await act(async () => resumeQueries());
+
+  const newestToOldest = Array.from({ length: 45 }, (_, index) => routineName(45 - index));
+  expect(await routineNamesInWholeList()).toEqual(newestToOldest);
+});
+
 async function createRoutine(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
   await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
+async function openAppWithRoutines(count: number) {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  await screen.unmount();
+
+  for (let position = 1; position <= count; position++) {
+    const createdAt = new Date(Date.UTC(2026, 0, position)).toISOString();
+    runOnDatabase(`
+      INSERT INTO routines (id, name, created_at, updated_at)
+      VALUES ('${position}', '${routineName(position)}', '${createdAt}', '${createdAt}')
+    `);
+  }
+
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText(routineName(count));
+}
+
+function routineName(position: number) {
+  return `Rutina ${String(position).padStart(2, '0')}`;
+}
+
+async function scrollTo(offset: number) {
+  await fireEvent.scroll(screen.getByTestId('routine-list'), {
+    nativeEvent: { contentOffset: { x: 0, y: offset } },
+  });
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+}
+
+async function routineNamesInWholeList() {
+  const nameByPosition = new Map<number, string>();
+  for (let offset = 0; offset <= 5000; offset += 500) {
+    await scrollTo(offset);
+    for (const routine of screen.getAllByText(/^Rutina/)) {
+      nameByPosition.set(distanceFromTop(routine), routine.props.children);
+    }
+  }
+  return [...nameByPosition].sort(([first], [second]) => first - second).map(([, name]) => name);
 }
 
 // FlashList reuses rows, so their order in the tree is not the order on the screen.

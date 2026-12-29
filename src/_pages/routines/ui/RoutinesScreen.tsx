@@ -25,6 +25,19 @@ export function RoutinesScreen() {
     }
   }, [database]);
 
+  async function loadNextRoutines() {
+    const lastRoutine = routines?.at(-1);
+    if (!lastRoutine) return;
+
+    const nextRoutines = await listRoutines(database, lastRoutine);
+    if (nextRoutines.length === 0) return;
+
+    // The list may have changed while loading: only add to the one this page continues.
+    setRoutines((current) =>
+      current?.at(-1)?.id === lastRoutine.id ? [...current, ...nextRoutines] : current,
+    );
+  }
+
   useFocusEffect(
     useCallback(() => {
       loadRoutines();
@@ -43,8 +56,10 @@ export function RoutinesScreen() {
       {routines?.length === 0 && <EmptyState />}
       {routines && routines.length > 0 && (
         <FlashList
+          testID="routine-list"
           data={routines}
           keyExtractor={(routine) => routine.id}
+          onEndReached={loadNextRoutines}
           renderItem={({ item }) => <RoutineCard name={item.name} />}
         />
       )}
