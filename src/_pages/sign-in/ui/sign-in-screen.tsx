@@ -12,7 +12,7 @@ import { signInErrorMessage } from '../model/sign-in-error-message';
 export function SignInScreen() {
   const {
     control,
-    formState: { errors },
+    formState: { errors, isSubmitting },
     handleSubmit,
     setError,
   } = useForm({
@@ -70,7 +70,11 @@ export function SignInScreen() {
         )}
       />
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.signInError} />}
-      <Button label="Entrar" onPress={handleSubmit(signIn)} />
+      <Button
+        label={isSubmitting ? 'Entrando…' : 'Entrar'}
+        isLoading={isSubmitting}
+        onPress={handleSubmit(signIn)}
+      />
     </SafeAreaView>
   );
 }

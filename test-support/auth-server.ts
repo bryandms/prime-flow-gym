@@ -42,3 +42,14 @@ export function loseConnection() {
 export function breakServer() {
   jest.mocked(fetch).mockResolvedValue(respond(500, { msg: 'Internal server error' }));
 }
+
+/** Makes requests wait, like a slow connection would, until the returned function is called. */
+export function pauseServer() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
+  jest.mocked(fetch).mockImplementation(async (address, request) => {
+    await promise;
+    return answerRequest(address, request);
+  });
+  return resolve;
+}

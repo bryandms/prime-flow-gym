@@ -1,8 +1,14 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { colors } from '@/shared/ui';
 
-import { account, breakServer, loseConnection, startAuthServer } from '../test-support/auth-server';
+import {
+  account,
+  breakServer,
+  loseConnection,
+  pauseServer,
+  startAuthServer,
+} from '../test-support/auth-server';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedOut } from '../test-support/secure-store';
 
@@ -108,6 +114,21 @@ it('keeps what was typed and shows a general error when the server fails', async
   expect(await screen.findByText('No se pudo entrar. Inténtalo de nuevo.')).toBeOnTheScreen();
   expect(screen.getByDisplayValue('persona@example.com')).toBeOnTheScreen();
   expect(screen.getByDisplayValue('correct-password')).toBeOnTheScreen();
+});
+
+it('shows that it is signing in and sends the request only once', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  const resumeServer = pauseServer();
+
+  await signIn(account);
+
+  const signInButton = screen.getByRole('button', { name: 'Entrando…' });
+  expect(signInButton).toBeBusy();
+  await fireEvent.press(signInButton);
+  await act(async () => resumeServer());
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 async function signIn({ email, password }: typeof account) {
