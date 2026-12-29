@@ -8,9 +8,13 @@ export function listRoutines(database: SQLiteDatabase, previousRoutine?: Routine
   return database.getAllAsync<Routine>(
     `SELECT id, name, created_at AS createdAt
      FROM routines
-     WHERE $previousCreatedAt IS NULL OR created_at < $previousCreatedAt
-     ORDER BY created_at DESC
+     WHERE $previousId IS NULL OR (created_at, id) < ($previousCreatedAt, $previousId)
+     ORDER BY created_at DESC, id DESC
      LIMIT $pageSize`,
-    { $previousCreatedAt: previousRoutine?.createdAt ?? null, $pageSize: PAGE_SIZE },
+    {
+      $previousCreatedAt: previousRoutine?.createdAt ?? null,
+      $previousId: previousRoutine?.id ?? null,
+      $pageSize: PAGE_SIZE,
+    },
   );
 }

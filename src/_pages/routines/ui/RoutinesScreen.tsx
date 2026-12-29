@@ -14,11 +14,13 @@ export function RoutinesScreen() {
   const database = useSQLiteContext();
   const [routines, setRoutines] = useState<Routine[]>();
   const [hasLoadError, setHasLoadError] = useState(false);
+  const [hasNextPageError, setHasNextPageError] = useState(false);
 
   const loadRoutines = useCallback(async () => {
     try {
       setRoutines(await listRoutines(database));
       setHasLoadError(false);
+      setHasNextPageError(false);
     } catch {
       setRoutines(undefined);
       setHasLoadError(true);
@@ -29,13 +31,18 @@ export function RoutinesScreen() {
     const lastRoutine = routines?.at(-1);
     if (!lastRoutine) return;
 
-    const nextRoutines = await listRoutines(database, lastRoutine);
-    if (nextRoutines.length === 0) return;
+    try {
+      const nextRoutines = await listRoutines(database, lastRoutine);
+      setHasNextPageError(false);
+      if (nextRoutines.length === 0) return;
 
-    // The list may have changed while loading: only add to the one this page continues.
-    setRoutines((current) =>
-      current?.at(-1)?.id === lastRoutine.id ? [...current, ...nextRoutines] : current,
-    );
+      // The list may have changed while loading: only add to the one this page continues.
+      setRoutines((current) =>
+        current?.at(-1)?.id === lastRoutine.id ? [...current, ...nextRoutines] : current,
+      );
+    } catch {
+      setHasNextPageError(true);
+    }
   }
 
   useFocusEffect(
@@ -59,7 +66,11 @@ export function RoutinesScreen() {
           testID="routine-list"
           data={routines}
           keyExtractor={(routine) => routine.id}
+          maintainVisibleContentPosition={{ disabled: true }}
           onEndReached={loadNextRoutines}
+          ListFooterComponent={
+            hasNextPageError ? <NextPageError onRetry={loadNextRoutines} /> : null
+          }
           renderItem={({ item }) => <RoutineCard name={item.name} />}
         />
       )}
@@ -97,6 +108,15 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <View style={styles.centeredContent}>
       <ErrorMessage message="No se pudieron cargar tus rutinas." style={styles.loadError} />
+      <Button label="Reintentar" onPress={onRetry} />
+    </View>
+  );
+}
+
+function NextPageError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <View style={styles.nextPageError}>
+      <ErrorMessage message="No se pudieron cargar más rutinas." style={styles.loadError} />
       <Button label="Reintentar" onPress={onRetry} />
     </View>
   );
@@ -148,6 +168,10 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: fontSizes.body,
     textAlign: 'center',
+  },
+  nextPageError: {
+    gap: spacing.medium,
+    paddingBottom: spacing.extraLarge,
   },
   loadError: {
     fontSize: fontSizes.body,

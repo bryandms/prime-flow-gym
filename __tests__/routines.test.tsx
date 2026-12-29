@@ -154,8 +154,29 @@ it('loads the next routines at the end of the list until all are shown once', as
   expect(screen.queryByText('Rutina 25')).not.toBeOnTheScreen();
   await act(async () => resumeQueries());
 
-  const newestToOldest = Array.from({ length: 45 }, (_, index) => routineName(45 - index));
-  expect(await routineNamesInWholeList()).toEqual(newestToOldest);
+  expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
+});
+
+it('does not repeat or miss routines created at the same moment across pages', async () => {
+  await openAppWithRoutines(45, () => '2026-01-01T00:00:00.000Z');
+
+  const names = await routineNamesInWholeList();
+  expect(names.sort().reverse()).toEqual(routineNamesFromNewest(45));
+});
+
+it('keeps the loaded routines and offers a retry when the next page fails', async () => {
+  await openAppWithRoutines(45);
+
+  runOnDatabase('ALTER TABLE routines RENAME TO unreachable_routines');
+  await scrollTo(1100);
+  expect(await screen.findByText('No se pudieron cargar más rutinas.')).toBeOnTheScreen();
+  expect(screen.getByText('Rutina 26')).toBeOnTheScreen();
+
+  runOnDatabase('ALTER TABLE unreachable_routines RENAME TO routines');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
+  expect(screen.queryByText('No se pudieron cargar más rutinas.')).not.toBeOnTheScreen();
 });
 
 async function createRoutine(name: string) {
@@ -164,13 +185,13 @@ async function createRoutine(name: string) {
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
 }
 
-async function openAppWithRoutines(count: number) {
+async function openAppWithRoutines(count: number, creationDate = oneDayPerRoutine) {
   await renderRouter('./app', { initialUrl: '/' });
   await screen.findByText('Aún no tienes rutinas.');
   await screen.unmount();
 
   for (let position = 1; position <= count; position++) {
-    const createdAt = new Date(Date.UTC(2026, 0, position)).toISOString();
+    const createdAt = creationDate(position);
     runOnDatabase(`
       INSERT INTO routines (id, name, created_at, updated_at)
       VALUES ('${position}', '${routineName(position)}', '${createdAt}', '${createdAt}')
@@ -179,6 +200,14 @@ async function openAppWithRoutines(count: number) {
 
   await renderRouter('./app', { initialUrl: '/' });
   await screen.findByText(routineName(count));
+}
+
+function oneDayPerRoutine(position: number) {
+  return new Date(Date.UTC(2026, 0, position)).toISOString();
+}
+
+function routineNamesFromNewest(count: number) {
+  return Array.from({ length: count }, (_, index) => routineName(count - index));
 }
 
 function routineName(position: number) {
