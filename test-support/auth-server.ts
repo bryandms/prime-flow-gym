@@ -2,7 +2,8 @@
 export const account = { email: 'persona@example.com', password: 'correct-password' };
 
 export function startAuthServer() {
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (address, request) => {
+  const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
+  serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
     if (pathname !== '/auth/v1/token' || searchParams.get('grant_type') !== 'password') {
       throw new Error(`Unexpected request: ${address}`);

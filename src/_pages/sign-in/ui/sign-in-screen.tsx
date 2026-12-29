@@ -1,14 +1,16 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, Text, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getSupabaseClient } from '@/shared/auth';
-import { Button, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
-type Credentials = { email: string; password: string };
+import { credentialsSchema, type Credentials } from '../model/credentials-schema';
 
 export function SignInScreen() {
-  const { control, handleSubmit } = useForm<Credentials>({
+  const { control, handleSubmit } = useForm({
+    resolver: zodResolver(credentialsSchema),
     defaultValues: { email: '', password: '' },
   });
 
@@ -25,29 +27,35 @@ export function SignInScreen() {
       <Controller
         control={control}
         name="email"
-        render={({ field }) => (
-          <TextInput
-            accessibilityLabel="Correo"
-            onBlur={field.onBlur}
-            onChangeText={field.onChange}
-            style={styles.input}
-            value={field.value}
-          />
+        render={({ field, fieldState }) => (
+          <>
+            <TextInput
+              accessibilityLabel="Correo"
+              onBlur={field.onBlur}
+              onChangeText={field.onChange}
+              style={[styles.input, fieldState.error && styles.inputWithError]}
+              value={field.value}
+            />
+            {fieldState.error && <ErrorMessage message={fieldState.error.message} />}
+          </>
         )}
       />
       <Text style={styles.label}>Contraseña</Text>
       <Controller
         control={control}
         name="password"
-        render={({ field }) => (
-          <TextInput
-            accessibilityLabel="Contraseña"
-            onBlur={field.onBlur}
-            onChangeText={field.onChange}
-            secureTextEntry
-            style={styles.input}
-            value={field.value}
-          />
+        render={({ field, fieldState }) => (
+          <>
+            <TextInput
+              accessibilityLabel="Contraseña"
+              onBlur={field.onBlur}
+              onChangeText={field.onChange}
+              secureTextEntry
+              style={[styles.input, fieldState.error && styles.inputWithError]}
+              value={field.value}
+            />
+            {fieldState.error && <ErrorMessage message={fieldState.error.message} />}
+          </>
         )}
       />
       <Button label="Entrar" onPress={handleSubmit(signIn)} />
@@ -84,5 +92,8 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fonts.body,
     fontSize: fontSizes.body,
+  },
+  inputWithError: {
+    borderColor: colors.error,
   },
 });
