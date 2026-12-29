@@ -131,6 +131,34 @@ it('shows that it is signing in and sends the request only once', async () => {
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
+it('goes straight to routines after reopening the app offline with an expired session', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn(account);
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  await screen.unmount();
+
+  const threeDays = 3 * 24 * 60 * 60 * 1_000;
+  jest.setSystemTime(Date.now() + threeDays);
+  loseConnection();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeOnTheScreen();
+});
+
+it('shows and hides the password', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.changeText(await screen.findByLabelText('Contraseña'), 'correct-password');
+  expect(screen.getByLabelText('Contraseña')).toHaveProp('secureTextEntry', true);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Ver contraseña' }));
+  expect(screen.getByLabelText('Contraseña')).toHaveProp('secureTextEntry', false);
+  expect(screen.getByDisplayValue('correct-password')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Ocultar contraseña' }));
+  expect(screen.getByLabelText('Contraseña')).toHaveProp('secureTextEntry', true);
+});
+
 async function signIn({ email, password }: typeof account) {
   await fireEvent.changeText(await screen.findByLabelText('Correo'), email);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), password);

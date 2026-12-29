@@ -1,15 +1,26 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, Text, TextInput } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getSupabaseClient } from '@/shared/auth';
-import { Button, ErrorMessage, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
+import {
+  Button,
+  ErrorMessage,
+  IconButton,
+  colors,
+  fonts,
+  fontSizes,
+  radii,
+  spacing,
+} from '@/shared/ui';
 
 import { credentialsSchema, type Credentials } from '../model/credentials-schema';
 import { signInErrorMessage } from '../model/sign-in-error-message';
 
 export function SignInScreen() {
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const {
     control,
     formState: { errors, isSubmitting },
@@ -57,14 +68,27 @@ export function SignInScreen() {
         name="password"
         render={({ field, fieldState }) => (
           <>
-            <TextInput
-              accessibilityLabel="Contraseña"
-              onBlur={field.onBlur}
-              onChangeText={field.onChange}
-              secureTextEntry
-              style={[styles.input, fieldState.error && styles.inputWithError]}
-              value={field.value}
-            />
+            <View>
+              <TextInput
+                accessibilityLabel="Contraseña"
+                onBlur={field.onBlur}
+                onChangeText={field.onChange}
+                secureTextEntry={!isPasswordVisible}
+                style={[
+                  styles.input,
+                  styles.passwordInput,
+                  fieldState.error && styles.inputWithError,
+                ]}
+                value={field.value}
+              />
+              <View style={styles.passwordToggle}>
+                <IconButton
+                  icon={isPasswordVisible ? 'eye-off' : 'eye'}
+                  label={isPasswordVisible ? 'Ocultar contraseña' : 'Ver contraseña'}
+                  onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+                />
+              </View>
+            </View>
             {fieldState.error && <ErrorMessage message={fieldState.error.message} />}
           </>
         )}
@@ -108,6 +132,14 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fonts.body,
     fontSize: fontSizes.body,
+  },
+  passwordInput: {
+    paddingRight: 60,
+  },
+  passwordToggle: {
+    position: 'absolute',
+    top: spacing.tiny,
+    right: spacing.tiny,
   },
   inputWithError: {
     borderColor: colors.error,
