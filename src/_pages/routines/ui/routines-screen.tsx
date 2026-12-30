@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useIsOffline } from '@/shared/network';
 import {
   Button,
   ErrorMessage,
@@ -41,10 +42,13 @@ export function RoutinesScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>
-          Tus rutinas
-        </Text>
-        {routines && !hasNoRoutines && <AddRoutineButton />}
+        <View style={styles.titleRow}>
+          <Text accessibilityRole="header" style={styles.title}>
+            Tus rutinas
+          </Text>
+          {routines && !hasNoRoutines && <AddRoutineButton />}
+        </View>
+        <SyncNotice />
       </View>
       {hasLoadError && (
         <LoadError message="No se pudieron cargar tus rutinas." onRetry={retryLoading} />
@@ -69,6 +73,15 @@ export function RoutinesScreen() {
         />
       )}
     </SafeAreaView>
+  );
+}
+
+function SyncNotice() {
+  const isOffline = useIsOffline();
+  if (!isOffline) return null;
+
+  return (
+    <Text style={styles.syncNotice}>Sin conexión. Tus cambios están guardados en el teléfono.</Text>
   );
 }
 
@@ -129,10 +142,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   header: {
+    marginBottom: spacing.medium,
+  },
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 48,
-    marginBottom: spacing.medium,
   },
   title: {
     flex: 1,
@@ -140,6 +155,11 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: fontSizes.title,
     fontWeight: '700',
+  },
+  syncNotice: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.small,
   },
   centeredContent: {
     flex: 1,

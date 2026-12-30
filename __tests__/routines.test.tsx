@@ -32,6 +32,8 @@ import {
   startWithRejectedSession,
 } from '../test-support/secure-store';
 
+const OFFLINE_NOTICE = 'Sin conexión. Tus cambios están guardados en el teléfono.';
+
 const backedUpRoutine = {
   id: '1',
   name: 'Rutina A',
@@ -662,6 +664,18 @@ it('backs up when the connection returns right after a failed session renewal', 
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
 
   expect(serverRoutines.map((routine) => routine.name).sort()).toEqual(['Rutina A', 'Rutina B']);
+});
+
+it('shows that there is no connection until it returns', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+
+  const recoverConnection = await goOffline();
+  expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+
+  await recoverConnection();
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
 });
 
 /** Turns on airplane mode, until the returned function is called. */
