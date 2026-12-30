@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
-import { disconnectNetwork, startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import {
@@ -893,6 +893,26 @@ it('does not upload a workout in progress', async () => {
   expect(screen.getByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
 });
 
+it('backs up a workout finished offline once when the connection returns', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+  await finishWithPendingExercises();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(serverWorkouts).toEqual([]);
+  const failedUploads = listWorkoutUploads().length;
+
+  recoverRequests();
+  await act(async () => reconnectNetwork());
+
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  expect(serverWorkoutExercises).toHaveLength(1);
+  expect(serverWorkoutSets).toHaveLength(2);
+  await returnToApp();
+  expect(listWorkoutUploads()).toHaveLength(failedUploads + 1);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -1096,6 +1116,13 @@ async function confirmFinish() {
 async function returnToApp() {
   await act(async () => leaveAndReturnToApp());
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+/** From the list of exercises. */
+async function finishWithPendingExercises() {
+  await press('Finalizar entrenamiento');
+  await confirmFinish();
+  await screen.findByRole('header', { name: / terminada$/ });
 }
 
 /** The reps and weight of each set in the editor of the routine. */
