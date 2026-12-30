@@ -172,6 +172,81 @@ it('shows an error when the workout cannot be started', async () => {
   expect(screen.queryByText(startError)).not.toBeOnTheScreen();
 });
 
+it('keeps the routines when updating from the previous version', async () => {
+  startWithPreviousVersion();
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.getByText('1 ejercicio, 2 series')).toBeOnTheScreen();
+  await startWorkout('Rutina A');
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+});
+
+/** Leaves the device as the version without workouts did, with a routine already backed up. */
+function startWithPreviousVersion() {
+  const date = '2026-01-01T00:00:00.000Z';
+  runOnDatabase(`
+    CREATE TABLE routines (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      is_available INTEGER NOT NULL DEFAULT 1,
+      deleted_at TEXT
+    );
+    CREATE TABLE recoveries (
+      completed_at TEXT NOT NULL,
+      last_server_seq INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE outbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      row_id TEXT NOT NULL,
+      table_name TEXT NOT NULL DEFAULT 'routines'
+    );
+    CREATE TABLE exercises (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE routine_exercises (
+      id TEXT PRIMARY KEY NOT NULL,
+      routine_id TEXT NOT NULL REFERENCES routines (id),
+      exercise_id TEXT NOT NULL REFERENCES exercises (id),
+      position INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE INDEX routine_exercises_by_routine ON routine_exercises (routine_id, position);
+    CREATE TABLE planned_sets (
+      id TEXT PRIMARY KEY NOT NULL,
+      routine_exercise_id TEXT NOT NULL REFERENCES routine_exercises (id),
+      position INTEGER NOT NULL,
+      reps INTEGER NOT NULL,
+      weight REAL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      weight_unit TEXT NOT NULL DEFAULT 'kg'
+    );
+    CREATE INDEX planned_sets_by_exercise ON planned_sets (routine_exercise_id, position);
+    INSERT INTO recoveries (completed_at) VALUES ('${date}');
+    INSERT INTO routines (id, name, created_at, updated_at)
+      VALUES ('1', 'Rutina A', '${date}', '${date}');
+    INSERT INTO exercises (id, name, created_at, updated_at)
+      VALUES ('2', 'Press de banca', '${date}', '${date}');
+    INSERT INTO routine_exercises (id, routine_id, exercise_id, position, created_at, updated_at)
+      VALUES ('3', '1', '2', 1, '${date}', '${date}');
+    INSERT INTO planned_sets
+      (id, routine_exercise_id, position, reps, weight, created_at, updated_at) VALUES
+      ('4', '3', 1, 12, 20, '${date}', '${date}'),
+      ('5', '3', 2, 10, NULL, '${date}', '${date}');
+    PRAGMA user_version = 9;
+  `);
+}
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await createRoutine(name, exercises);
