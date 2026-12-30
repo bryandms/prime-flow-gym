@@ -932,6 +932,32 @@ it('does not duplicate a workout when the reply to its upload was lost', async (
   expect(listWorkoutUploads()).toHaveLength(2);
 });
 
+it('keeps the workout in progress when it cannot be added to the outbox', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  // The last rows to be added, so the previous ones must be undone too.
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox WHEN new.table_name = 'workout_sets'
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await press('Finalizar entrenamiento');
+  await confirmFinish();
+
+  expect(
+    await screen.findByText('No se pudo finalizar el entrenamiento. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  await reopenWorkout();
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+  await returnToApp();
+  expect(listWorkoutUploads()).toEqual([]);
+
+  runOnDatabase('DROP TRIGGER reject_entries');
+  await finishWithPendingExercises();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  expect(serverWorkoutSets).toHaveLength(2);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
