@@ -53,3 +53,13 @@ export function pauseServer() {
   });
   return resolve;
 }
+
+/** Never answers, so requests only end when the app cancels them. */
+export function silenceServer() {
+  jest.mocked(fetch).mockImplementation(
+    (_address, request) =>
+      new Promise((_resolve, reject) => {
+        request?.signal?.addEventListener('abort', () => reject(new Error('Request cancelled')));
+      }),
+  );
+}

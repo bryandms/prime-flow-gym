@@ -7,6 +7,7 @@ import {
   breakServer,
   loseConnection,
   pauseServer,
+  silenceServer,
   startAuthServer,
 } from '../test-support/auth-server';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
@@ -181,6 +182,22 @@ it('lets me sign in again when the saved session cannot be read', async () => {
   await signIn(account);
 
   expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+});
+
+it('shows that there is no connection when the server takes too long', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  silenceServer();
+
+  await signIn(account);
+  await act(async () => jest.advanceTimersByTimeAsync(14_000));
+  expect(screen.getByRole('button', { name: 'Entrando…' })).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(
+    await screen.findByText('No hay conexión. Revisa tu internet e inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Entrar' })).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('persona@example.com')).toBeOnTheScreen();
 });
 
 async function signIn({ email, password }: typeof account) {
