@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
-import { pauseQueries, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
 
@@ -91,6 +91,27 @@ it('starts only one workout when the button is pressed twice', async () => {
 
   expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
   expect(await screen.findAllByRole('button', { name: 'Continuar entrenamiento' })).toHaveLength(1);
+});
+
+it('does not offer to start a routine without sets', async () => {
+  await openAppWithRoutine('Rutina A', []);
+
+  expect(await screen.findByText('Agrega ejercicios para entrenar.')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Iniciar Rutina A' })).not.toBeOnTheScreen();
+
+  await openEditor('Rutina A');
+  await addExercise(benchPress);
+  await addExercise(flyes);
+  await screen.unmount();
+  // Another device can remove every set of an exercise.
+  runOnDatabase(`
+    UPDATE planned_sets SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE reps = 15
+  `);
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('1 ejercicio, 2 series')).toBeOnTheScreen();
+  await startWorkout('Rutina A');
+
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
 });
 
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {

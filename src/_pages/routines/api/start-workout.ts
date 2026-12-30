@@ -26,13 +26,21 @@ export async function startWorkout(database: SQLiteDatabase, routineId: string) 
   return workoutId;
 }
 
-/** Two devices can give the same position to different exercises, so the id decides. */
+/**
+ * Only the exercises with sets. Two devices can give the same position to different exercises, so
+ * the id decides.
+ */
 function listPlannedExercises(database: SQLiteDatabase, routineId: string) {
   return database.getAllAsync<PlannedExercise>(
     `SELECT routine_exercises.id, exercises.id AS exerciseId, exercises.name
      FROM routine_exercises
      JOIN exercises ON exercises.id = routine_exercises.exercise_id
      WHERE routine_exercises.routine_id = ? AND routine_exercises.deleted_at IS NULL
+       AND EXISTS (
+         SELECT 1 FROM planned_sets
+         WHERE planned_sets.routine_exercise_id = routine_exercises.id
+           AND planned_sets.deleted_at IS NULL
+       )
      ORDER BY routine_exercises.position, routine_exercises.id`,
     [routineId],
   );
