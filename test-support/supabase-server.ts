@@ -9,6 +9,7 @@ type ServerRoutine = {
   is_available: boolean;
   created_at: string;
   updated_at: string;
+  deleted_at: string | null;
 };
 
 export let serverRoutines: ServerRoutine[] = [];
@@ -65,7 +66,7 @@ function renewSession(request?: RequestInit) {
   return respond(200, newSession());
 }
 
-/** Follows the rules of `gym.push_routines`: the newest version of each routine wins. */
+/** Follows the rules of `gym.push_routines`: the newest version wins, and deletions always win. */
 function receiveChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
@@ -79,10 +80,12 @@ function receiveChanges(request?: RequestInit) {
 function applyChange(change: ServerRoutine) {
   const savedRoutine = serverRoutines.find(({ id }) => id === change.id);
   if (!savedRoutine) serverRoutines.push(change);
-  else if (isNewer(change, savedRoutine)) Object.assign(savedRoutine, change);
+  else if (replaces(change, savedRoutine)) Object.assign(savedRoutine, change);
 }
 
-function isNewer(change: ServerRoutine, savedRoutine: ServerRoutine) {
+function replaces(change: ServerRoutine, savedRoutine: ServerRoutine) {
+  if (savedRoutine.deleted_at) return false;
+  if (change.deleted_at) return true;
   return Date.parse(change.updated_at) > Date.parse(savedRoutine.updated_at);
 }
 

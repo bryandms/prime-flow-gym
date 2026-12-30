@@ -11,6 +11,7 @@ type PendingRoutine = {
   is_available: number;
   created_at: string;
   updated_at: string;
+  deleted_at: string | null;
   lastEntryId: number;
 };
 
@@ -48,7 +49,8 @@ async function backUpPendingRoutines(database: SQLiteDatabase) {
 function listPendingRoutines(database: SQLiteDatabase) {
   return runInTransaction(database, () =>
     database.getAllAsync<PendingRoutine>(
-      `SELECT routines.id, name, is_available, created_at, updated_at, max(outbox.id) AS lastEntryId
+      `SELECT routines.id, name, is_available, created_at, updated_at, deleted_at,
+         max(outbox.id) AS lastEntryId
        FROM outbox
        JOIN routines ON routines.id = outbox.routine_id
        GROUP BY routines.id

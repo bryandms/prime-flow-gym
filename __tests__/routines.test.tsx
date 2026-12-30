@@ -47,6 +47,7 @@ const backedUpRoutine = {
   is_available: true,
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-01T00:00:00.000Z',
+  deleted_at: null,
 };
 
 beforeEach(() => {
@@ -1000,6 +1001,22 @@ it('keeps the routine and shows an error when deleting fails', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
   await screen.findByRole('header', { name: 'Tus rutinas' });
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('backs up an offline deletion when the connection returns', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  const recoverConnection = await goOffline();
+  await askToDelete('Rutina A');
+  await confirmDeletion();
+  await screen.findByText('Aún no tienes rutinas.');
+
+  await recoverConnection();
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([
+      expect.objectContaining({ name: 'Rutina A', deleted_at: expect.any(String) }),
+    ]),
+  );
 });
 
 /** Turns on airplane mode, until the returned function is called. */
