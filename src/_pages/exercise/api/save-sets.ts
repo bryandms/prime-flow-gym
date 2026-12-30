@@ -1,99 +1,131 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { addPlannedSet, type SetsValues, type WeightUnit } from '@/entities/exercise';
+import { addPlannedSet, type SetsValues } from '@/entities/exercise';
 import { NEXT_UPDATE_DATE } from '@/shared/database';
 import { saveWithBackup } from '@/shared/sync';
 
-type SavedSets = SetsValues & { routineExerciseId: string };
+import type { SavedExercise, SavedSet } from './find-exercise';
 
-/** Only the rows that end up different are written and backed up. */
-export async function saveSets(
-  database: SQLiteDatabase,
-  { routineExerciseId, weightUnit, sets }: SavedSets,
-) {
+type EditedExercise = { loaded: SavedExercise; edited: SetsValues };
+type ChangedRow = { id: string };
+
+/**
+ * Writes only what the user changed since the exercise was loaded: a recovery may have saved newer
+ * values meanwhile, which the user never saw.
+ */
+export async function saveSets(database: SQLiteDatabase, { loaded, edited }: EditedExercise) {
   const now = new Date().toISOString();
-  const placedSets = sets.map((set, index) => ({ ...set, position: index + 1 }));
-  const keptSets = placedSets.flatMap(({ savedId, ...set }) =>
-    savedId === undefined ? [] : [{ ...set, id: savedId }],
-  );
-  const newSets = placedSets
+  const keptIds = new Set(edited.sets.map(({ savedId }) => savedId));
+  const removedSets = loaded.sets.filter(({ id }) => !keptIds.has(id));
+  const newSets = edited.sets
     .filter(({ savedId }) => savedId === undefined)
-    .map((set) => ({ ...set, id: randomUUID() }));
+    .map(({ reps, weight }) => ({ id: randomUUID(), reps, weight }));
 
   await saveWithBackup(database, async () => {
-    const changedExercises = await changeWeightUnit(database, {
-      routineExerciseId,
-      weightUnit,
-      now,
-    });
-    const removedSets = await removeMissingSets(database, {
-      routineExerciseId,
-      keptIds: keptSets.map(({ id }) => id),
-      now,
-    });
+    const changedExercises: ChangedRow[] = [];
+    if (edited.weightUnit !== loaded.weightUnit) {
+      changedExercises.push(
+        ...(await changeWeightUnit(database, {
+          id: loaded.id,
+          weightUnit: edited.weightUnit,
+          now,
+        })),
+      );
+    }
+
     const changedSets: ChangedRow[] = [];
-    for (const set of keptSets) {
-      changedSets.push(...(await changeSet(database, { ...set, now })));
+    for (const { id } of removedSets) {
+      changedSets.push(...(await removeSet(database, { id, now })));
     }
-    for (const set of newSets) {
-      await addPlannedSet(database, { ...set, routineExerciseId, createdAt: now });
+    for (const change of listSetChanges({ loaded, edited })) {
+      changedSets.push(...(await changeSet(database, { ...change, now })));
     }
+
+    // Removing a set leaves a gap, so the other sets do not change.
+    const lastPosition = await findLastPosition(database, loaded.id);
+    for (const [index, set] of newSets.entries()) {
+      await addPlannedSet(database, {
+        ...set,
+        routineExerciseId: loaded.id,
+        position: lastPosition + index + 1,
+        createdAt: now,
+      });
+    }
+
     return [
       ...changedExercises.map(({ id }) => ({ table: 'routine_exercises', id })),
-      ...[...removedSets, ...changedSets, ...newSets].map(({ id }) => ({
-        table: 'planned_sets',
-        id,
-      })),
+      ...[...changedSets, ...newSets].map(({ id }) => ({ table: 'planned_sets', id })),
     ];
   });
 }
 
-type ChangedRow = { id: string };
-type UnitChange = { routineExerciseId: string; weightUnit: WeightUnit; now: string };
+type SetChange = SavedSet & { hasNewReps: boolean; hasNewWeight: boolean };
 
-function changeWeightUnit(
-  database: SQLiteDatabase,
-  { routineExerciseId, weightUnit, now }: UnitChange,
-) {
+function listSetChanges({ loaded, edited }: EditedExercise): SetChange[] {
+  const editedSets = new Map(edited.sets.map((set) => [set.savedId, set]));
+  return loaded.sets.flatMap(({ id, reps, weight }) => {
+    const editedSet = editedSets.get(id);
+    if (!editedSet) return [];
+
+    const hasNewReps = editedSet.reps !== reps;
+    const hasNewWeight = editedSet.weight !== weight;
+    if (!hasNewReps && !hasNewWeight) return [];
+    return [{ id, reps: editedSet.reps, weight: editedSet.weight, hasNewReps, hasNewWeight }];
+  });
+}
+
+type UnitChange = Pick<SavedExercise, 'id' | 'weightUnit'> & { now: string };
+
+function changeWeightUnit(database: SQLiteDatabase, { id, weightUnit, now }: UnitChange) {
   return database.getAllAsync<ChangedRow>(
     `UPDATE routine_exercises
      SET weight_unit = $weightUnit, updated_at = ${NEXT_UPDATE_DATE}
-     WHERE id = $id AND weight_unit <> $weightUnit
+     WHERE id = $id AND deleted_at IS NULL
      RETURNING id`,
-    { $id: routineExerciseId, $weightUnit: weightUnit, $now: now },
+    { $id: id, $weightUnit: weightUnit, $now: now },
   );
 }
 
-type MissingSets = { routineExerciseId: string; keptIds: string[]; now: string };
-
-/** Keeps the rows marked as deleted: the backup needs them, and a recovery cannot bring them back. */
-function removeMissingSets(
-  database: SQLiteDatabase,
-  { routineExerciseId, keptIds, now }: MissingSets,
-) {
+/** Keeps the row marked as deleted: the backup needs it, and a recovery cannot bring it back. */
+function removeSet(database: SQLiteDatabase, { id, now }: { id: string; now: string }) {
   return database.getAllAsync<ChangedRow>(
     `UPDATE planned_sets
      SET deleted_at = $now, updated_at = ${NEXT_UPDATE_DATE}
-     WHERE routine_exercise_id = $routineExerciseId
-       AND deleted_at IS NULL
-       AND id NOT IN (SELECT value FROM json_each($keptIds))
+     WHERE id = $id AND deleted_at IS NULL
      RETURNING id`,
-    { $routineExerciseId: routineExerciseId, $keptIds: JSON.stringify(keptIds), $now: now },
+    { $id: id, $now: now },
   );
 }
 
-type KeptSet = { id: string; position: number; reps: number; weight: number | null };
-
 function changeSet(
   database: SQLiteDatabase,
-  { id, position, reps, weight, now }: KeptSet & { now: string },
+  { id, reps, weight, hasNewReps, hasNewWeight, now }: SetChange & { now: string },
 ) {
   return database.getAllAsync<ChangedRow>(
     `UPDATE planned_sets
-     SET position = $position, reps = $reps, weight = $weight, updated_at = ${NEXT_UPDATE_DATE}
-     WHERE id = $id AND (position, reps, weight) IS NOT ($position, $reps, $weight)
+     SET reps = iif($hasNewReps, $reps, reps),
+       weight = iif($hasNewWeight, $weight, weight),
+       updated_at = ${NEXT_UPDATE_DATE}
+     WHERE id = $id AND deleted_at IS NULL
      RETURNING id`,
-    { $id: id, $position: position, $reps: reps, $weight: weight, $now: now },
+    {
+      $id: id,
+      $reps: reps,
+      $weight: weight,
+      $hasNewReps: hasNewReps ? 1 : 0,
+      $hasNewWeight: hasNewWeight ? 1 : 0,
+      $now: now,
+    },
   );
+}
+
+async function findLastPosition(database: SQLiteDatabase, routineExerciseId: string) {
+  const row = await database.getFirstAsync<{ position: number }>(
+    `SELECT coalesce(max(position), 0) AS position
+     FROM planned_sets
+     WHERE routine_exercise_id = ? AND deleted_at IS NULL`,
+    [routineExerciseId],
+  );
+  return row?.position ?? 0;
 }

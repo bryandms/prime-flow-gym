@@ -1322,6 +1322,70 @@ it('keeps the exercises when updating from the previous version', async () => {
   await waitFor(() => expect(screen.queryByText('Press de banca')).not.toBeOnTheScreen());
 });
 
+it('keeps a set from another device that arrives while the exercise is open', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12', weight: '20' }, { reps: '10' }]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(2));
+  const finishRecovery = await reopenDuringRecovery('Rutina A');
+  await openExercise('Press de banca');
+  serverPlannedSets.push({
+    ...serverPlannedSets[1],
+    id: 'set-from-another-device',
+    position: 3,
+    reps: 5,
+    weight: 40,
+  });
+  await finishRecovery();
+  expect(savedSets()).toHaveLength(2);
+
+  await saveSets();
+
+  expect(await screen.findByText('3 series')).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await fireEvent.changeText(repsInput(4), '4');
+  await saveSets();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '10', '', 'kg'],
+    ['3', '5', '40', 'kg'],
+    ['4', '4', '40', 'kg'],
+  ]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(4));
+  expect(serverPlannedSets.map((set) => set.deleted_at)).toEqual([null, null, null, null]);
+});
+
+it('does not overwrite values from another device that were not edited', async () => {
+  const laterDate = '2100-01-01T00:00:00.000Z';
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8', weight: '30' },
+  ]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(3));
+  const finishRecovery = await reopenDuringRecovery('Rutina A');
+  await openExercise('Press de banca');
+  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  Object.assign(serverPlannedSets[1], { reps: 5, updated_at: laterDate });
+  Object.assign(serverPlannedSets[2], { weight: 45, updated_at: laterDate });
+  await finishRecovery();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+  await fireEvent.changeText(repsInput(2), '6');
+  await saveSets();
+
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '5', '25', 'lb'],
+    ['2', '6', '45', 'lb'],
+  ]);
+  await waitFor(() => expect(serverPlannedSets[2]).toMatchObject({ reps: 6, weight: 45 }));
+  expect(serverPlannedSets[1]).toMatchObject({ reps: 5, weight: 25, deleted_at: null });
+  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'lb' });
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -1475,6 +1539,22 @@ async function reopenRoutine(name: string) {
   await screen.unmount();
   await renderRouter('./app', { initialUrl: '/' });
   await openEditor(name);
+}
+
+/** Opens the routine while the app downloads everything again, until the returned function is called. */
+async function reopenDuringRecovery(name: string) {
+  await screen.unmount();
+  runOnDatabase('DELETE FROM recoveries');
+  const downloads = countDownloads();
+  const resumeServer = pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await openEditor(name);
+  await waitFor(() => expect(countDownloads()).toBe(downloads + 1));
+
+  return async () => {
+    await act(async () => resumeServer());
+    await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  };
 }
 
 async function openEditor(name: string) {

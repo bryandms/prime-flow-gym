@@ -11,7 +11,7 @@ import { toSetsInput } from '../model/to-sets-input';
 import { useExerciseRemoval } from '../model/use-exercise-removal';
 
 export function SavedSets({ exercise }: { exercise: SavedExercise }) {
-  const { id, name, routineId, routineName } = exercise;
+  const { name, routineId, routineName } = exercise;
   const router = useRouter();
   const database = useSQLiteContext();
   const form = useSetsForm(toSetsInput(exercise));
@@ -46,7 +46,7 @@ export function SavedSets({ exercise }: { exercise: SavedExercise }) {
         exerciseName={name}
         form={form}
         isLocked={isRemoving}
-        onSave={(values) => saveSets(database, { routineExerciseId: id, ...values })}
+        onSave={(edited) => saveSets(database, { loaded: exercise, edited })}
         onSaved={() => router.dismissTo({ pathname: '/routines/[id]', params: { id: routineId } })}
       />
     </>
