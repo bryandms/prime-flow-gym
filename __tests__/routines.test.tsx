@@ -20,7 +20,12 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
-import { startSignedIn, startSignedOut } from '../test-support/secure-store';
+import {
+  startSignedIn,
+  startSignedOut,
+  startWithExpiredSession,
+  startWithRejectedSession,
+} from '../test-support/secure-store';
 
 const backedUpRoutine = {
   id: '1',
@@ -519,6 +524,31 @@ it('keeps showing the routines on the device when the download fails', async () 
   expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
 });
 
+it('renews an expired session and backs up pending routines', async () => {
+  startWithPreviousVersion();
+  startWithExpiredSession();
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await waitFor(() =>
+    expect(serverRoutines.map((routine) => routine.name).sort()).toEqual(['Rutina A', 'Rutina B']),
+  );
+  expect(screen.getByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+});
+
+it('asks to sign in again when the session is rejected, and keeps the routines on the device', async () => {
+  startWithPreviousVersion();
+  startWithRejectedSession();
+
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByRole('button', { name: 'Entrar' })).toBeOnTheScreen();
+  await signIn();
+
+  await screen.findByText('Rutina A');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+  await waitFor(() => expect(serverRoutines).toHaveLength(2));
+});
+
 /** Leaves the device as the version without backups did, with two routines. */
 function startWithPreviousVersion() {
   runOnDatabase(`
@@ -539,6 +569,10 @@ async function signInOnAnotherDevice() {
   startWithEmptyDatabase();
   startSignedOut();
   await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+}
+
+async function signIn() {
   await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
   await fireEvent.press(screen.getByRole('button', { name: 'Entrar' }));

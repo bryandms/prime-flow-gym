@@ -12,7 +12,9 @@ export function startAuthServer() {
     const { pathname, searchParams } = new URL(String(address));
     if (pathname === '/rest/v1/routines' && request?.method === 'POST') return addRoutines(request);
     if (pathname === '/rest/v1/routines' && request?.method === 'GET') return sendRoutines(request);
-    if (pathname !== '/auth/v1/token' || searchParams.get('grant_type') !== 'password') {
+    const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
+    if (grantType === 'refresh_token') return renewSession(request);
+    if (grantType !== 'password') {
       throw new Error(`Unexpected request: ${address}`);
     }
 
@@ -20,6 +22,13 @@ export function startAuthServer() {
     const isAccount = email === account.email && password === account.password;
     return isAccount ? respond(200, newSession()) : respond(400, invalidCredentials);
   });
+}
+
+function renewSession(request?: RequestInit) {
+  const { refresh_token: refreshToken } = JSON.parse(String(request?.body));
+  return refreshToken === 'refresh-token'
+    ? respond(200, newSession())
+    : respond(400, { error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' });
 }
 
 function addRoutines(request: RequestInit) {
