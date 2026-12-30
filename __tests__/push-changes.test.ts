@@ -52,6 +52,52 @@ const changes = {
   planned_sets: [firstSet, secondSet],
 };
 
+const workout = {
+  id: '00000000-0000-4000-8000-000000000021',
+  routine_id: routine.id,
+  routine_name: 'Rutina A',
+  started_at: '2026-01-01T10:00:00.000Z',
+  finished_at: '2026-01-01T10:48:20.120Z',
+  ...dates,
+};
+const workoutExercise = {
+  id: '00000000-0000-4000-8000-000000000022',
+  workout_id: workout.id,
+  exercise_id: exercise.id,
+  name: 'Press de banca',
+  position: 1,
+  ...dates,
+};
+const completedSet = {
+  id: '00000000-0000-4000-8000-000000000023',
+  workout_exercise_id: workoutExercise.id,
+  position: 1,
+  planned_reps: 12,
+  planned_weight: 22.5,
+  weight_unit: 'lb',
+  reps: 11,
+  weight: 25,
+  completed_at: '2026-01-01T10:05:00.000Z',
+  ...dates,
+};
+const pendingSet = {
+  ...completedSet,
+  id: '00000000-0000-4000-8000-000000000024',
+  position: 2,
+  planned_reps: 10,
+  planned_weight: null,
+  reps: null,
+  weight: null,
+  completed_at: null,
+};
+
+const changesWithWorkout = {
+  ...changes,
+  workouts: [workout],
+  workout_exercises: [workoutExercise],
+  workout_sets: [completedSet, pendingSet],
+};
+
 /** What the apps from before each set had its own unit upload. */
 const changesWithUnitPerExercise = {
   ...changes,
@@ -66,7 +112,7 @@ const serverDates = {
   updated_at: '2026-01-01T00:00:00+00:00',
 };
 
-type Changes = { [Table in keyof typeof changes]: object[] };
+type Changes = { [Table in keyof typeof changesWithWorkout]?: object[] };
 
 beforeAll(startPostgres, 60_000);
 afterAll(stopPostgres);
@@ -547,6 +593,64 @@ it('rejects uploads and downloads from older apps', async () => {
   expect(await pullChanges(users.owner, 0)).toEqual({ ...noChanges, cursor: 0 });
 });
 
+it('saves a workout with its exercises and sets, applied only once', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  await pushChanges(users.owner, changesWithWorkout);
+
+  expect(
+    await runSql('SELECT id, routine_id, routine_name, started_at, finished_at FROM gym.workouts'),
+  ).toEqual([
+    {
+      id: workout.id,
+      routine_id: routine.id,
+      routine_name: 'Rutina A',
+      started_at: new Date('2026-01-01T10:00:00.000Z'),
+      finished_at: new Date('2026-01-01T10:48:20.120Z'),
+    },
+  ]);
+  expect(
+    await runSql('SELECT id, workout_id, exercise_id, name, position FROM gym.workout_exercises'),
+  ).toEqual([
+    {
+      id: workoutExercise.id,
+      workout_id: workout.id,
+      exercise_id: exercise.id,
+      name: 'Press de banca',
+      position: 1,
+    },
+  ]);
+  expect(
+    await runSql(
+      `SELECT id, workout_exercise_id, position, planned_reps, planned_weight::float, weight_unit,
+         reps, weight::float, completed_at
+       FROM gym.workout_sets ORDER BY position`,
+    ),
+  ).toEqual([
+    {
+      id: completedSet.id,
+      workout_exercise_id: workoutExercise.id,
+      position: 1,
+      planned_reps: 12,
+      planned_weight: 22.5,
+      weight_unit: 'lb',
+      reps: 11,
+      weight: 25,
+      completed_at: new Date('2026-01-01T10:05:00.000Z'),
+    },
+    {
+      id: pendingSet.id,
+      workout_exercise_id: workoutExercise.id,
+      position: 2,
+      planned_reps: 10,
+      planned_weight: null,
+      weight_unit: 'lb',
+      reps: null,
+      weight: null,
+      completed_at: null,
+    },
+  ]);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -562,7 +666,7 @@ it('does not return the changes of another user', async () => {
 });
 
 function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v3(changes => $1)', [JSON.stringify(batch)]);
+  return runAsUser(userId, 'SELECT gym.push_changes_v4(changes => $1)', [JSON.stringify(batch)]);
 }
 
 function pushChangesWithUnitPerExercise(userId: string, batch: Changes) {
