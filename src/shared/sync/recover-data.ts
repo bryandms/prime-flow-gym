@@ -7,12 +7,26 @@ import { listSyncedTables, type SyncedTable } from './synced-tables';
 
 const RECOVERY_TIME_LIMIT = 10_000;
 
+const runningRecoveries = new WeakMap<SQLiteDatabase, Promise<void>>();
+
 export async function isDataRecovered(database: SQLiteDatabase) {
   const recovery = await database.getFirstAsync('SELECT completed_at FROM recoveries');
   return recovery !== null;
 }
 
-export async function recoverData(database: SQLiteDatabase) {
+/** Only one recovery runs at a time. A request made meanwhile waits for the same one. */
+export function recoverData(database: SQLiteDatabase) {
+  const runningRecovery = runningRecoveries.get(database);
+  if (runningRecovery) return runningRecovery;
+
+  const recovery = recoverMissingData(database).finally(() => runningRecoveries.delete(database));
+  runningRecoveries.set(database, recovery);
+  return recovery;
+}
+
+async function recoverMissingData(database: SQLiteDatabase) {
+  if (await isDataRecovered(database)) return;
+
   const recoveredRows = await downloadWithTimeLimit();
 
   // Saved together: if the app closes before, the next launch downloads everything again.

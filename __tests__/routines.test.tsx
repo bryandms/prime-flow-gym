@@ -597,6 +597,32 @@ it('shows that routines are being recovered under the ones on the phone', async 
   expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen();
 });
 
+it('keeps showing the progress while a recovery is running', async () => {
+  serverRoutines.push(backedUpRoutine);
+  const recoverRequests = silenceServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Recuperando tus rutinas…');
+  await act(async () => jest.advanceTimersByTimeAsync(5_000));
+
+  // Coming back asks for a recovery again, while the first one is still running.
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+  await act(async () => jest.advanceTimersByTimeAsync(5_000));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Reintentar' }));
+  await act(async () => jest.advanceTimersByTimeAsync(7_000));
+
+  expect(screen.getByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+  expect(countDownloads()).toBe(2);
+
+  await act(async () => jest.advanceTimersByTimeAsync(3_000));
+  recoverRequests();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(20_000));
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+});
+
 it('renews an expired session and backs up pending routines', async () => {
   startWithPreviousVersion();
   startWithExpiredSession();

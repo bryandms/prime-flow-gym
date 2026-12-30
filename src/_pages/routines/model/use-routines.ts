@@ -37,9 +37,11 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
       setHasRecoveryError(false);
       setHasLoadError(false);
       setHasNextPageError(false);
+      return isRecovered;
     } catch {
       setRoutines(undefined);
       setHasLoadError(true);
+      return false;
     }
   }, [database, isAvailable]);
 
@@ -64,25 +66,27 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
     }
   }
 
-  const recoverMissingRoutines = useCallback(async () => {
-    try {
-      if (await isDataRecovered(database)) return;
+  const recoverMissingRoutines = useCallback(
+    async (isRecovered: boolean) => {
+      if (isRecovered) return;
 
-      await recoverData(database);
-      await loadRoutines();
-    } catch {
-      setIsRecovering(false);
-      setHasRecoveryError(true);
-    }
-  }, [database, loadRoutines]);
+      try {
+        await recoverData(database);
+        await loadRoutines();
+      } catch {
+        setIsRecovering(false);
+        setHasRecoveryError(true);
+      }
+    },
+    [database, loadRoutines],
+  );
 
   useEffect(() => {
     if (isFocused) loadRoutines().then(recoverMissingRoutines);
   }, [isFocused, loadRoutines, recoverMissingRoutines]);
 
   async function retryLoading() {
-    await loadRoutines();
-    await recoverMissingRoutines();
+    await recoverMissingRoutines(await loadRoutines());
   }
 
   return {
