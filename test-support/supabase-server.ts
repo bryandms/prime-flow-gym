@@ -216,9 +216,11 @@ function asPostgresDate(date: string) {
 }
 
 export function countDownloads() {
-  return jest
-    .mocked(fetch)
-    .mock.calls.filter(([address]) => String(address).includes('/rest/v1/rpc/pull_changes')).length;
+  return jest.mocked(fetch).mock.calls.filter(([address]) => isDownload(address)).length;
+}
+
+function isDownload(address: RequestInfo | URL) {
+  return String(address).includes('/rest/v1/rpc/pull_changes_v2');
 }
 
 /** The rows the last download returned. */
@@ -285,6 +287,17 @@ export function loseConnection() {
 export function limitRequests() {
   const limitReached = { code: 'over_request_rate_limit', message: 'Request rate limit reached' };
   jest.mocked(fetch).mockImplementation(async () => respond(429, limitReached));
+}
+
+/** Like Supabase before its migration for downloads runs. */
+export function refuseDownloads() {
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
+  const functionNotFound = { code: 'PGRST202', message: 'Could not find the function' };
+  jest
+    .mocked(fetch)
+    .mockImplementation(async (address, request) =>
+      isDownload(address) ? respond(404, functionNotFound) : answerRequest(address, request),
+    );
 }
 
 export function breakServer() {
