@@ -262,6 +262,34 @@ it('keeps the newest version of a set', async () => {
   ]);
 });
 
+it('keeps a removed exercise deleted when a newer edit arrives', async () => {
+  const deletedAt = '2026-01-02T00:00:00.000Z';
+  await pushChanges(users.owner, changes);
+
+  // Its date is older than the one of the saved row: a deletion does not depend on it.
+  await pushChanges(users.owner, {
+    ...changes,
+    routine_exercises: [
+      { ...routineExercise, updated_at: '2025-12-31T00:00:00.000Z', deleted_at: deletedAt },
+    ],
+    planned_sets: [{ ...firstSet, updated_at: '2025-12-31T00:00:00.000Z', deleted_at: deletedAt }],
+  });
+  const newerDate = '2026-01-03T00:00:00.000Z';
+  await pushChanges(users.owner, {
+    ...changes,
+    routine_exercises: [{ ...routineExercise, weight_unit: 'kg', updated_at: newerDate }],
+    planned_sets: [{ ...firstSet, reps: 5, updated_at: newerDate }],
+  });
+
+  expect(await runSql('SELECT weight_unit, deleted_at FROM gym.routine_exercises')).toEqual([
+    { weight_unit: 'lb', deleted_at: new Date(deletedAt) },
+  ]);
+  expect(await runSql('SELECT reps, deleted_at FROM gym.planned_sets ORDER BY position')).toEqual([
+    { reps: 12, deleted_at: new Date(deletedAt) },
+    { reps: 10, deleted_at: null },
+  ]);
+});
+
 function pushChanges(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes_v2(changes => $1)', [JSON.stringify(batch)]);
 }
