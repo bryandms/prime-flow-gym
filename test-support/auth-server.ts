@@ -27,7 +27,15 @@ function addRoutines(request: RequestInit) {
   if (!isAuthorized) return respond(401, { message: 'permission denied' });
   if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
-  serverRoutines.push(...JSON.parse(String(request.body)));
+  const routines: ServerRoutine[] = JSON.parse(String(request.body));
+  const newRoutines = routines.filter(({ id }) => !serverRoutines.some((saved) => saved.id === id));
+  const ignoresDuplicates = headers.get('Prefer')?.includes('resolution=ignore-duplicates');
+  // Like Postgres, one repeated routine rejects the whole request.
+  if (newRoutines.length < routines.length && !ignoresDuplicates) {
+    return respond(409, { code: '23505', message: 'duplicate key value' });
+  }
+
+  serverRoutines.push(...newRoutines);
   return new Response(null, { status: 201 });
 }
 
@@ -68,6 +76,18 @@ export function pauseServer() {
     return answerRequest(address, request);
   });
   return resolve;
+}
+
+/** Handles requests but loses their replies, until the returned function is called. */
+export function loseReplies() {
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
+  jest.mocked(fetch).mockImplementation(async (address, request) => {
+    await answerRequest(address, request);
+    throw new TypeError('Network request failed');
+  });
+  return () => {
+    jest.mocked(fetch).mockImplementation(answerRequest);
+  };
 }
 
 /** Never answers, so requests only end when the app cancels them. */

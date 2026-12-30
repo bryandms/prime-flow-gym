@@ -7,6 +7,7 @@ import { colors } from '@/shared/ui';
 
 import {
   loseConnection,
+  loseReplies,
   pauseServer,
   serverRoutines,
   startAuthServer,
@@ -389,6 +390,22 @@ it('returns to the list without waiting for the backup', async () => {
   await act(async () => resumeServer());
   await waitFor(() =>
     expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina A' })]),
+  );
+});
+
+it('does not duplicate a routine when the reply to its upload was lost', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  const recoverReplies = loseReplies();
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await waitFor(() => expect(serverRoutines).toHaveLength(1));
+
+  recoverReplies();
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+
+  await waitFor(() =>
+    expect(serverRoutines.map((routine) => routine.name)).toEqual(['Rutina A', 'Rutina B']),
   );
 });
 
