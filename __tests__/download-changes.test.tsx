@@ -528,6 +528,26 @@ it('lists sets with the same position in the same order on every device', async 
   expect(setsOnThisDevice).toEqual(sameOrder);
 });
 
+it('restores sets with the same position in the order they were shown', async () => {
+  backUpExercise();
+  const [firstSet] = serverPlannedSets;
+  Object.assign(firstSet, { id: '9', reps: 9 });
+  // Several, because the copies get random ids that could be in order by chance.
+  for (let id = 8; id >= 1; id--) serverPlannedSets.push({ ...firstSet, id: `${id}`, reps: id });
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  const shownReps = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  expect(savedSets().map(([, reps]) => reps)).toEqual(shownReps);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar ejercicio' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Deshacer' }));
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(18));
+  await openExercise('Press de banca');
+
+  expect(savedSets().map(([, reps]) => reps)).toEqual(shownReps);
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
