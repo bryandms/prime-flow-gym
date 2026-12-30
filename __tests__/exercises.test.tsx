@@ -679,7 +679,8 @@ it('keeps exercises added on the phone when signing in again', async () => {
   startWithRejectedSession();
   await renderRouter('./app', { initialUrl: '/' });
   await signIn();
-  await waitFor(() => expect(countDownloads()).toBe(2));
+  // The second one was refused with the rejected session.
+  await waitFor(() => expect(countDownloads()).toBe(3));
   await openEditor('Rutina A');
   await screen.findByText('Aperturas');
   expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas']);
@@ -1296,7 +1297,8 @@ it('applies changes made elsewhere when signing in again', async () => {
   startWithRejectedSession();
   await renderRouter('./app', { initialUrl: '/' });
   await signIn();
-  await waitFor(() => expect(countDownloads()).toBe(2));
+  // The second one was refused with the rejected session.
+  await waitFor(() => expect(countDownloads()).toBe(3));
 
   await openEditor('Rutina A');
   await screen.findByText('Press de banca');

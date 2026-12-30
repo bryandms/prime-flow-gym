@@ -1,16 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const lastTransactions = new WeakMap<SQLiteDatabase, Promise<unknown>>();
+import { createTaskQueue } from './create-task-queue';
+
+const runInTurn = createTaskQueue();
 
 /** All transactions share one connection, so each one waits for the previous one to end. */
 export function runInTransaction<Result>(database: SQLiteDatabase, task: () => Promise<Result>) {
-  const previousTransaction = lastTransactions.get(database) ?? Promise.resolve();
-  const transaction = previousTransaction.then(() => runTask(database, task));
-  lastTransactions.set(
-    database,
-    transaction.catch(() => {}),
-  );
-  return transaction;
+  return runInTurn(database, () => runTask(database, task));
 }
 
 async function runTask<Result>(database: SQLiteDatabase, task: () => Promise<Result>) {

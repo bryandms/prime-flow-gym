@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useIsSignedIn } from '@/shared/auth';
 import { useIsOffline } from '@/shared/network';
-import { backUpChanges, registerSyncedTables } from '@/shared/sync';
+import { registerSyncedTables, syncChanges } from '@/shared/sync';
 import { LoadError, colors, spacing } from '@/shared/ui';
 
 import { migrateDatabase } from '../database/migrate-database';
@@ -40,7 +40,7 @@ export function RootLayout() {
       onError={showDatabaseError}
       onInit={migrateDatabase}
     >
-      {isSignedIn && <ChangesBackup />}
+      {isSignedIn && <ChangesSync />}
       <Stack screenOptions={{ headerShown: false, contentStyle: styles.screen }}>
         <Stack.Protected guard={isSignedIn} redirectTo="sign-in">
           <Stack.Screen name="index" />
@@ -58,17 +58,17 @@ export function RootLayout() {
   );
 }
 
-function ChangesBackup() {
+function ChangesSync() {
   const database = useSQLiteContext();
   const isOffline = useIsOffline();
 
   useEffect(() => {
-    if (!isOffline) backUpChanges(database);
+    if (!isOffline) syncChanges(database);
   }, [database, isOffline]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') backUpChanges(database);
+      if (state === 'active') syncChanges(database);
     });
     return () => subscription.remove();
   }, [database]);

@@ -4,7 +4,13 @@ import { getSupabaseClient } from '@/shared/auth';
 import { runInTransaction } from '@/shared/database';
 
 import { getBackup, recordBackupResult } from './backup';
+import { runTransfer } from './run-transfer';
 import { listSyncedTables, type SyncedTable } from './synced-tables';
+import { withTimeLimit } from './with-time-limit';
+
+// Uploads wait for the download, so without a limit two session renewals in a row could make the
+// app miss the moment when the connection returns.
+const UPLOAD_TIME_LIMIT = 15_000;
 
 type Row = Record<string, string | number | boolean | null>;
 type Changes = Record<string, Row[]>;
@@ -18,7 +24,7 @@ export async function backUpChanges(database: SQLiteDatabase) {
   backup.isRunning = true;
   while (backup.isRequested) {
     backup.isRequested = false;
-    const hasSucceeded = await backUpPendingChanges(database);
+    const hasSucceeded = await runTransfer(database, () => backUpPendingChanges(database));
     recordBackupResult(backup, !hasSucceeded);
   }
   backup.isRunning = false;
@@ -29,7 +35,7 @@ async function backUpPendingChanges(database: SQLiteDatabase) {
     const pending = await readPendingChanges(database);
     if (!pending) return true;
 
-    await uploadChanges(pending.changes);
+    await withTimeLimit(uploadChanges(pending.changes), UPLOAD_TIME_LIMIT);
     await removeEntriesUntil(database, pending.lastEntryId);
     return true;
   } catch {
