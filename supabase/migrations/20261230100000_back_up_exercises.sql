@@ -121,3 +121,44 @@ $$;
 
 revoke execute on function gym.push_changes (jsonb) from public;
 grant execute on function gym.push_changes (jsonb) to authenticated;
+
+-- Returns everything the user has, also deleted routines, as one value: the row limit of the API
+-- does not apply to it, and a single query cannot miss rows saved meanwhile. Row level security
+-- leaves out the rows of other users.
+create function gym.pull_changes() returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'routines', (
+      select coalesce(jsonb_agg(routine), '[]')
+      from (
+        select id, name, is_available, created_at, updated_at, deleted_at
+        from gym.routines
+      ) as routine
+    ),
+    'exercises', (
+      select coalesce(jsonb_agg(exercise), '[]')
+      from (select id, name, created_at, updated_at from gym.exercises) as exercise
+    ),
+    'routine_exercises', (
+      select coalesce(jsonb_agg(routine_exercise), '[]')
+      from (
+        select id, routine_id, exercise_id, position, weight_unit, created_at, updated_at
+        from gym.routine_exercises
+      ) as routine_exercise
+    ),
+    'planned_sets', (
+      select coalesce(jsonb_agg(planned_set), '[]')
+      from (
+        select id, routine_exercise_id, position, reps, weight, created_at, updated_at
+        from gym.planned_sets
+      ) as planned_set
+    )
+  );
+$$;
+
+revoke execute on function gym.pull_changes () from public;
+grant execute on function gym.pull_changes () to authenticated;

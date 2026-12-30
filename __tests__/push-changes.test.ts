@@ -118,6 +118,52 @@ it('saves nothing when part of the batch is invalid', async () => {
   ).toEqual([{ routines: 0, exercises: 0, routine_exercises: 0, planned_sets: 0 }]);
 });
 
+it('returns every row of the user, beyond 1_000', async () => {
+  const manySets = Array.from({ length: 1_001 }, (_, index) => ({
+    ...firstSet,
+    id: `00000000-0000-4000-8000-1${String(index).padStart(11, '0')}`,
+    position: index + 1,
+  }));
+  const deletedRoutine = {
+    ...routine,
+    id: '00000000-0000-4000-8000-00000000000f',
+    name: 'Rutina B',
+    is_available: false,
+    deleted_at: '2026-01-01T00:00:00.000Z',
+  };
+  await pushChanges(users.owner, {
+    ...changes,
+    routines: [routine, deletedRoutine],
+    planned_sets: manySets,
+  });
+
+  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes() AS reply');
+
+  // One value in one row, which the row limit of Supabase cannot cut.
+  expect(replies).toHaveLength(1);
+  const { reply } = replies[0] as { reply: typeof changes };
+  const serverDates = {
+    created_at: '2026-01-01T00:00:00+00:00',
+    updated_at: '2026-01-01T00:00:00+00:00',
+  };
+  expect(reply).toEqual({
+    routines: expect.any(Array),
+    exercises: [{ ...exercise, ...serverDates }],
+    routine_exercises: [{ ...routineExercise, ...serverDates }],
+    planned_sets: expect.any(Array),
+  });
+  expect(reply.routines).toHaveLength(2);
+  expect(reply.routines).toEqual(
+    expect.arrayContaining([
+      { ...routine, ...serverDates },
+      { ...deletedRoutine, ...serverDates, deleted_at: '2026-01-01T00:00:00+00:00' },
+    ]),
+  );
+  expect(reply.planned_sets).toHaveLength(1_001);
+  expect(new Set(reply.planned_sets.map(({ id }) => id)).size).toBe(1_001);
+  expect(reply.planned_sets).toContainEqual({ ...firstSet, ...serverDates, id: manySets[0].id });
+});
+
 function pushChanges(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes(changes => $1)', [JSON.stringify(batch)]);
 }
