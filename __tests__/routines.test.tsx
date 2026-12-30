@@ -13,6 +13,7 @@ import {
   loseConnection,
   loseReplies,
   pauseServer,
+  pauseUploads,
   serverRoutines,
   silenceServer,
   startSupabaseServer,
@@ -44,8 +45,10 @@ const PENDING_NOTICE = 'Hay cambios sin sincronizar.';
 const backedUpRoutine = {
   id: '1',
   name: 'Rutina A',
+  is_available: true,
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-01T00:00:00.000Z',
+  deleted_at: null,
 };
 
 beforeEach(() => {
@@ -666,7 +669,8 @@ it('backs up when the connection returns right after a failed session renewal', 
   runOnDatabase(`
     INSERT INTO routines (id, name, created_at, updated_at) VALUES
       ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
-      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z')
+      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    INSERT INTO outbox (routine_id) VALUES ('1'), ('2');
   `);
   startWithExpiredSession();
   const recoverConnection = await goOffline();
@@ -765,6 +769,378 @@ it.each([
   },
 );
 
+it('shows the new name after editing a routine, also after reopening the app', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await goOffline();
+
+  await renameRoutine('Rutina A', 'Rutina de pierna');
+
+  expect(await screen.findByText('Rutina de pierna')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('Rutina de pierna')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+});
+
+it('does not save a blank name when editing', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await openEditor('Rutina A');
+
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), '   ');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  expect(await screen.findByText('Escribe un nombre para la rutina.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('keeps the changes and shows an error when saving an edit fails', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await openEditor('Rutina A');
+  runOnDatabase(`
+    CREATE TRIGGER reject_changes BEFORE UPDATE ON routines
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Rutina de pierna');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  expect(
+    await screen.findByText('No se pudo guardar la rutina. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('Rutina de pierna')).toBeOnTheScreen();
+});
+
+it('shows an error and a retry when the routine cannot be loaded', async () => {
+  await openAppWithNewRoutine('Rutina A');
+
+  runOnDatabase('ALTER TABLE routines RENAME TO unreachable_routines');
+  await fireEvent.press(screen.getByRole('button', { name: 'Editar Rutina A' }));
+  expect(await screen.findByText('No se pudo cargar la rutina.')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Nombre')).not.toBeOnTheScreen();
+
+  runOnDatabase('ALTER TABLE unreachable_routines RENAME TO routines');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByDisplayValue('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudo cargar la rutina.')).not.toBeOnTheScreen();
+});
+
+it('backs up an offline edit when the connection returns', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  const recoverConnection = await goOffline();
+  await renameRoutine('Rutina A', 'Rutina de pierna');
+  await screen.findByText('Rutina de pierna');
+
+  await recoverConnection();
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina de pierna' })]),
+  );
+});
+
+it('backs up an edit made while the same routine is uploading', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  const resumeServer = pauseServer();
+  await renameRoutine('Rutina A', 'Rutina B');
+  await screen.findByText('Rutina B');
+  await waitFor(() => expect(listUploads()).toEqual([['Rutina A'], ['Rutina B']]));
+
+  await renameRoutine('Rutina B', 'Rutina C');
+  await screen.findByText('Rutina C');
+  await act(async () => resumeServer());
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina C' })]),
+  );
+});
+
+it('keeps pending routines when updating from the previous version', async () => {
+  runOnDatabase(`
+    CREATE TABLE routines (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      is_backed_up INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE recoveries (completed_at TEXT NOT NULL);
+    INSERT INTO recoveries (completed_at) VALUES ('2026-01-01T00:00:00.000Z');
+    INSERT INTO routines (id, name, created_at, updated_at, is_backed_up) VALUES
+      ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 1),
+      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z', 0);
+    PRAGMA user_version = 3;
+  `);
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina B' })]),
+  );
+});
+
+it('does not record a change when nothing was edited', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  const recoverConnection = await goOffline();
+  const uploadsBefore = listUploads().length;
+
+  await openEditor('Rutina A');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  await recoverConnection();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(listUploads()).toHaveLength(uploadsBefore);
+});
+
+it('moves a routine to the unavailable ones and back', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  expect(screen.queryByText(/^No disponibles/)).not.toBeOnTheScreen();
+
+  await changeAvailability('Rutina A', false);
+  expect(await screen.findByText('No disponibles (1)')).toBeOnTheScreen();
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'No disponibles (1)' }));
+  expect(await screen.findByRole('header', { name: 'No disponibles' })).toBeOnTheScreen();
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina B')).not.toBeOnTheScreen();
+
+  await changeAvailability('Rutina A', true);
+  expect(await screen.findByText('Todas tus rutinas están disponibles.')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByText('Rutina A');
+  expect(routineNamesFromTopToBottom().sort()).toEqual(['Rutina A', 'Rutina B']);
+  expect(screen.queryByText(/^No disponibles/)).not.toBeOnTheScreen();
+});
+
+it('shows a message when every routine is unavailable', async () => {
+  await openAppWithNewRoutine('Rutina A');
+
+  await changeAvailability('Rutina A', false);
+
+  expect(await screen.findByText('No tienes rutinas disponibles.')).toBeOnTheScreen();
+  expect(screen.queryByText('Aún no tienes rutinas.')).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'No disponibles (1)' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
+});
+
+it('recovers which routines are unavailable on another device', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  await changeAvailability('Rutina A', false);
+  await screen.findByText('No disponibles (1)');
+  await waitFor(() => expect(listUploads()).toEqual([['Rutina A'], ['Rutina B'], ['Rutina A']]));
+  await screen.unmount();
+
+  await signInOnAnotherDevice();
+
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']);
+  await fireEvent.press(screen.getByRole('button', { name: 'No disponibles (1)' }));
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('removes a routine after confirming, also after reopening the app', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  await goOffline();
+
+  await askToDelete('Rutina A');
+  expect(screen.getByText('No podrás recuperarla.')).toBeOnTheScreen();
+  await confirmDeletion();
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  await waitFor(() => expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']));
+
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']);
+});
+
+it('keeps the routine when the deletion is cancelled', async () => {
+  await openAppWithNewRoutine('Rutina A');
+
+  await askToDelete('Rutina A');
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+
+  expect(screen.queryByText('¿Eliminar Rutina A?')).not.toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Editar rutina' })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('keeps the routine and shows an error when deleting fails', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await askToDelete('Rutina A');
+  runOnDatabase(`
+    CREATE TRIGGER reject_changes BEFORE UPDATE ON routines
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await confirmDeletion();
+
+  expect(
+    await screen.findByText('No se pudo eliminar la rutina. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('backs up an offline deletion when the connection returns', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  const recoverConnection = await goOffline();
+  await askToDelete('Rutina A');
+  await confirmDeletion();
+  await screen.findByText('Aún no tienes rutinas.');
+
+  await recoverConnection();
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([
+      expect.objectContaining({ name: 'Rutina A', deleted_at: expect.any(String) }),
+    ]),
+  );
+});
+
+it('does not recover deleted routines on another device', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  await askToDelete('Rutina A');
+  await confirmDeletion();
+  await waitFor(() =>
+    expect(serverRoutines).toContainEqual(
+      expect.objectContaining({ name: 'Rutina A', deleted_at: expect.any(String) }),
+    ),
+  );
+  await screen.unmount();
+
+  await signInOnAnotherDevice();
+
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']);
+});
+
+it('dates an edit after the version it replaces when the clock of the phone moved back', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  const [{ updated_at: replacedDate }] = serverRoutines;
+  jest.setSystemTime(Date.parse(replacedDate) - 3_600_000);
+
+  await renameRoutine('Rutina A', 'Rutina de pierna');
+  await screen.findByText('Rutina de pierna');
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina de pierna' })]),
+  );
+  expect(Date.parse(serverRoutines[0].updated_at)).toBeGreaterThan(Date.parse(replacedDate));
+});
+
+it('removes a routine deleted elsewhere when a restored device signs in', async () => {
+  serverRoutines.push(backedUpRoutine);
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  await screen.unmount();
+
+  damageStoredValues();
+  serverRoutines[0] = { ...backedUpRoutine, deleted_at: '2026-01-02T00:00:00.000Z' };
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+});
+
+it('shows the newest version of a routine when a restored device signs in', async () => {
+  serverRoutines.push(backedUpRoutine);
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  await screen.unmount();
+
+  damageStoredValues();
+  serverRoutines[0] = {
+    ...backedUpRoutine,
+    name: 'Rutina de pierna',
+    updated_at: '2026-01-02T00:00:00.000Z',
+  };
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+
+  expect(await screen.findByText('Rutina de pierna')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+});
+
+it('does not keep a change that could not be added to the outbox', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await renameRoutine('Rutina A', 'Rutina de pierna');
+
+  expect(
+    await screen.findByText('No se pudo guardar la rutina. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina de pierna')).not.toBeOnTheScreen();
+});
+
+it('keeps offline changes when signing in again', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  await waitFor(() => expect(serverRoutines).toHaveLength(2));
+  const recoverConnection = await goOffline();
+  await askToDelete('Rutina A');
+  await confirmDeletion();
+  await waitFor(() => expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen());
+  await renameRoutine('Rutina B', 'Rutina de pierna');
+  await screen.findByText('Rutina de pierna');
+  await screen.unmount();
+
+  // Edited later on another device: the deletion still wins.
+  serverRoutines[0].updated_at = new Date(Date.now() + 3_600_000).toISOString();
+  await recoverConnection();
+  // The download ends first, so it still has the versions from before the changes.
+  const resumeUploads = pauseUploads();
+  startWithRejectedSession();
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(countDownloads()).toBe(2);
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina de pierna']);
+
+  await act(async () => resumeUploads());
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([
+      expect.objectContaining({ name: 'Rutina A', deleted_at: expect.any(String) }),
+      expect.objectContaining({ name: 'Rutina de pierna', deleted_at: null }),
+    ]),
+  );
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -811,6 +1187,45 @@ async function createRoutine(name: string) {
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
 }
 
+/** The routine is already backed up, so later requests come only from what each test does. */
+async function openAppWithNewRoutine(name: string) {
+  await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine(name);
+  await screen.findByText(name);
+  await waitFor(() => expect(serverRoutines).toHaveLength(1));
+}
+
+async function openEditor(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: `Editar ${name}` }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await screen.findByDisplayValue(name);
+}
+
+async function renameRoutine(name: string, newName: string) {
+  await openEditor(name);
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), newName);
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
+async function changeAvailability(name: string, isAvailable: boolean) {
+  await openEditor(name);
+  const availability = screen.getByRole('switch', { name: 'Disponible para entrenar' });
+  expect(availability).toHaveProp('value', !isAvailable);
+  await fireEvent(availability, 'valueChange', isAvailable);
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
+async function askToDelete(name: string) {
+  await openEditor(name);
+  await fireEvent.press(screen.getByRole('button', { name: 'Eliminar rutina' }));
+  await screen.findByRole('header', { name: `¿Eliminar ${name}?` });
+}
+
+/** The panel repeats the label of the button that opened it, and is the last one on the screen. */
+async function confirmDeletion() {
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Eliminar rutina' }).at(-1)!);
+}
+
 // The list does not really move in Jest, so its scroll orders are what can be checked.
 function watchListScroll() {
   const listScroll = jest.mocked(ScrollView.prototype.scrollTo);
@@ -827,7 +1242,8 @@ async function openAppWithRoutines(count: number, creationDate = oneDayPerRoutin
     const createdAt = creationDate(position);
     runOnDatabase(`
       INSERT INTO routines (id, name, created_at, updated_at)
-      VALUES ('${position}', '${routineName(position)}', '${createdAt}', '${createdAt}')
+      VALUES ('${position}', '${routineName(position)}', '${createdAt}', '${createdAt}');
+      INSERT INTO outbox (routine_id) VALUES ('${position}');
     `);
   }
 

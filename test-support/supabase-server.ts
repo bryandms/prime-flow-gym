@@ -3,7 +3,14 @@ import { randomUUID } from 'node:crypto';
 
 export const account = { email: 'persona@example.com', password: 'correct-password' };
 
-type ServerRoutine = { id: string; name: string; created_at: string; updated_at: string };
+type ServerRoutine = {
+  id: string;
+  name: string;
+  is_available: boolean;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+};
 
 export let serverRoutines: ServerRoutine[] = [];
 
@@ -16,8 +23,10 @@ export function startSupabaseServer() {
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/routines' && request?.method === 'POST') return addRoutines(request);
-    if (pathname === '/rest/v1/routines' && request?.method === 'GET') return sendRoutines(request);
+    if (pathname === '/rest/v1/rpc/push_routines') return receiveChanges(request);
+    if (pathname === '/rest/v1/routines' && request?.method === 'GET') {
+      return sendRoutines(request, searchParams);
+    }
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -57,34 +66,49 @@ function renewSession(request?: RequestInit) {
   return respond(200, newSession());
 }
 
-function addRoutines(request: RequestInit) {
-  const headers = new Headers(request.headers);
+/** Follows the rules of `gym.push_routines`: the newest version wins, and deletions always win. */
+function receiveChanges(request?: RequestInit) {
+  const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
   if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
-  const routines: ServerRoutine[] = JSON.parse(String(request.body));
-  const newRoutines = routines.filter(({ id }) => !serverRoutines.some((saved) => saved.id === id));
-  const ignoresDuplicates = headers.get('Prefer')?.includes('resolution=ignore-duplicates');
-  // Like Postgres, one repeated routine rejects the whole request.
-  if (newRoutines.length < routines.length && !ignoresDuplicates) {
-    return respond(409, { code: '23505', message: 'duplicate key value' });
-  }
-
-  serverRoutines.push(...newRoutines);
-  return new Response(null, { status: 201 });
+  const { changes }: { changes: ServerRoutine[] } = JSON.parse(String(request?.body));
+  changes.forEach(applyChange);
+  return new Response(null, { status: 204 });
 }
 
-function sendRoutines(request: RequestInit) {
+function applyChange(change: ServerRoutine) {
+  const savedRoutine = serverRoutines.find(({ id }) => id === change.id);
+  if (!savedRoutine) serverRoutines.push(change);
+  else if (replaces(change, savedRoutine)) Object.assign(savedRoutine, change);
+}
+
+function replaces(change: ServerRoutine, savedRoutine: ServerRoutine) {
+  if (savedRoutine.deleted_at) return false;
+  if (change.deleted_at) return true;
+  return Date.parse(change.updated_at) > Date.parse(savedRoutine.updated_at);
+}
+
+function sendRoutines(request: RequestInit, searchParams: URLSearchParams) {
   const headers = new Headers(request.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
   if (headers.get('Accept-Profile') !== 'gym') throw new Error('Unexpected schema');
 
+  const columns = searchParams.get('select')?.split(',') ?? [];
   const routines = serverRoutines.map((routine) => ({
     ...routine,
     created_at: asPostgresDate(routine.created_at),
     updated_at: asPostgresDate(routine.updated_at),
+    deleted_at: routine.deleted_at && asPostgresDate(routine.deleted_at),
   }));
-  return respond(200, routines);
+  return respond(
+    200,
+    routines.map((routine) => selectColumns(routine, columns)),
+  );
+}
+
+function selectColumns(routine: ServerRoutine, columns: string[]) {
+  return Object.fromEntries(Object.entries(routine).filter(([column]) => columns.includes(column)));
 }
 
 function isAuthorized(headers: Headers) {
@@ -109,14 +133,15 @@ export function countDownloads() {
 export function listUploads(): string[][] {
   return jest
     .mocked(fetch)
-    .mock.calls.filter(
-      ([address, request]) =>
-        String(address).includes('/rest/v1/routines') && request?.method === 'POST',
-    )
+    .mock.calls.filter(([address]) => isUpload(address))
     .map(([, request]) => {
-      const routines: ServerRoutine[] = JSON.parse(String(request?.body));
-      return routines.map((routine) => routine.name);
+      const { changes }: { changes: ServerRoutine[] } = JSON.parse(String(request?.body));
+      return changes.map((routine) => routine.name);
     });
+}
+
+function isUpload(address: RequestInfo | URL) {
+  return String(address).includes('/rest/v1/rpc/push_routines');
 }
 
 export function countSignInRequests() {
@@ -166,10 +191,19 @@ export function breakServer() {
 
 /** Makes requests wait, like a slow connection would, until the returned function is called. */
 export function pauseServer() {
+  return pauseRequests(() => true);
+}
+
+/** Makes only uploads wait, so downloads end first. */
+export function pauseUploads() {
+  return pauseRequests(isUpload);
+}
+
+function pauseRequests(isPaused: (address: RequestInfo | URL) => boolean) {
   const { promise, resolve } = Promise.withResolvers<void>();
   const answerRequest = jest.mocked(fetch).getMockImplementation()!;
   jest.mocked(fetch).mockImplementation(async (address, request) => {
-    await promise;
+    if (isPaused(address)) await promise;
     return answerRequest(address, request);
   });
   return resolve;

@@ -1,46 +1,29 @@
-import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { Lucide } from '@react-native-vector-icons/lucide';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useHasBackupFailed } from '@/entities/routine';
 import { useIsOffline } from '@/shared/network';
-import {
-  Button,
-  ErrorMessage,
-  IconButton,
-  LoadError,
-  colors,
-  fonts,
-  fontSizes,
-  radii,
-  spacing,
-} from '@/shared/ui';
+import { Button, IconButton, colors, fonts, fontSizes, opacities, spacing } from '@/shared/ui';
 
-import type { Routine } from '../api/list-routines';
 import { useRoutines } from '../model/use-routines';
+import { EmptyMessage } from './empty-message';
+import { RoutineList } from './routine-list';
 
 export function RoutinesScreen() {
+  const loadedRoutines = useRoutines({ isAvailable: true });
   const {
     routines,
+    unavailableCount,
     isRecovering,
     hasRecoveryError,
     hasLoadError,
     hasNextPageError,
-    retryLoading,
-    loadNextRoutines,
-  } = useRoutines();
-  const listRef = useRef<FlashListRef<Routine>>(null);
-  const newestRoutineId = routines?.[0]?.id;
+  } = loadedRoutines;
   const isEmpty = routines?.length === 0;
-  const showsRecoveryError = isEmpty && hasRecoveryError;
-  const showsError = hasLoadError || showsRecoveryError || hasNextPageError;
-  const hasNoRoutines = isEmpty && !isRecovering && !hasRecoveryError;
-
-  useEffect(() => {
-    listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [newestRoutineId]);
+  const showsError = hasLoadError || (isEmpty && hasRecoveryError) || hasNextPageError;
+  const hasNoRoutines = isEmpty && unavailableCount === 0 && !isRecovering && !hasRecoveryError;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -53,28 +36,13 @@ export function RoutinesScreen() {
         </View>
         {!showsError && <SyncNotice />}
       </View>
-      {hasLoadError && (
-        <LoadError message="No se pudieron cargar tus rutinas." onRetry={retryLoading} />
-      )}
-      {isEmpty && isRecovering && <RecoveringState />}
-      {showsRecoveryError && (
-        <LoadError message="No se pudieron recuperar tus rutinas." onRetry={retryLoading} />
-      )}
-      {hasNoRoutines && <EmptyState />}
-      {routines && routines.length > 0 && (
-        <FlashList
-          ref={listRef}
-          testID="routine-list"
-          data={routines}
-          keyExtractor={(routine) => routine.id}
-          maintainVisibleContentPosition={{ disabled: true }}
-          onEndReached={loadNextRoutines}
-          ListFooterComponent={
-            hasNextPageError ? <NextPageError onRetry={loadNextRoutines} /> : null
-          }
-          renderItem={({ item }) => <RoutineCard name={item.name} />}
-        />
-      )}
+      <RoutineList
+        loadedRoutines={loadedRoutines}
+        emptyState={
+          hasNoRoutines ? <NoRoutines /> : <EmptyMessage message="No tienes rutinas disponibles." />
+        }
+        footer={unavailableCount > 0 && <UnavailableRoutinesLink count={unavailableCount} />}
+      />
     </SafeAreaView>
   );
 }
@@ -106,39 +74,30 @@ function AddRoutineButton() {
   );
 }
 
-function RecoveringState() {
-  return (
-    <View style={styles.centeredContent}>
-      <Text style={styles.message}>Recuperando tus rutinas…</Text>
-    </View>
-  );
-}
-
-function EmptyState() {
+function NoRoutines() {
   const router = useRouter();
 
   return (
-    <View style={styles.centeredContent}>
-      <Text style={styles.message}>Aún no tienes rutinas.</Text>
+    <EmptyMessage message="Aún no tienes rutinas.">
       <Button label="Crear rutina" onPress={() => router.push('/routines/new')} />
-    </View>
+    </EmptyMessage>
   );
 }
 
-function NextPageError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <View style={styles.nextPageError}>
-      <ErrorMessage message="No se pudieron cargar más rutinas." style={styles.loadError} />
-      <Button label="Reintentar" onPress={onRetry} />
-    </View>
-  );
-}
+function UnavailableRoutinesLink({ count }: { count: number }) {
+  const router = useRouter();
+  const label = `No disponibles (${count})`;
 
-function RoutineCard({ name }: { name: string }) {
   return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle}>{name}</Text>
-    </View>
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      onPress={() => router.push('/routines/unavailable')}
+      style={({ pressed }) => [styles.unavailableLink, pressed && styles.pressed]}
+    >
+      <Text style={styles.unavailableLabel}>{label}</Text>
+      <Lucide color={colors.text} name="chevron-right" size={20} />
+    </Pressable>
   );
 }
 
@@ -169,35 +128,19 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: fontSizes.small,
   },
-  centeredContent: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: spacing.extraLarge,
+  unavailableLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
   },
-  message: {
-    color: colors.mutedText,
+  unavailableLabel: {
+    flex: 1,
+    color: colors.text,
     fontFamily: fonts.body,
     fontSize: fontSizes.body,
-    textAlign: 'center',
-  },
-  nextPageError: {
-    gap: spacing.medium,
-    paddingBottom: spacing.extraLarge,
-  },
-  loadError: {
-    fontSize: fontSizes.body,
-    textAlign: 'center',
-  },
-  card: {
-    marginBottom: spacing.medium,
-    padding: spacing.large,
-    borderRadius: radii.large,
-    backgroundColor: colors.surface,
-  },
-  cardTitle: {
-    color: colors.text,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.heading,
     fontWeight: '700',
+  },
+  pressed: {
+    opacity: opacities.pressed,
   },
 });

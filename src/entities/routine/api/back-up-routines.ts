@@ -1,10 +1,19 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { getSupabaseClient } from '@/shared/auth';
+import { runInTransaction } from '@/shared/database';
 
 import { getBackup, recordBackupResult } from '../model/backup';
 
-type RoutineRow = { id: string; name: string; created_at: string; updated_at: string };
+type PendingRoutine = {
+  id: string;
+  name: string;
+  is_available: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  lastEntryId: number;
+};
 
 /** Only one backup runs at a time. A request made meanwhile repeats it when it ends. */
 export async function backUpRoutines(database: SQLiteDatabase) {
@@ -24,35 +33,44 @@ export async function backUpRoutines(database: SQLiteDatabase) {
 async function backUpPendingRoutines(database: SQLiteDatabase) {
   try {
     const routines = await listPendingRoutines(database);
-    if (routines.length === 0) return true;
+    const lastEntryId = routines.at(-1)?.lastEntryId;
+    if (lastEntryId === undefined) return true;
 
     await uploadRoutines(routines);
-    await markAsBackedUp(database, routines);
+    await removeEntriesUntil(database, lastEntryId);
     return true;
   } catch {
-    // The routines stay pending, so the next backup includes them.
+    // The entries stay in the outbox, so the next backup includes them.
     return false;
   }
 }
 
+// In a transaction of its own, so it never reads a change that is still being saved.
 function listPendingRoutines(database: SQLiteDatabase) {
-  return database.getAllAsync<RoutineRow>(
-    'SELECT id, name, created_at, updated_at FROM routines WHERE is_backed_up = 0',
+  return runInTransaction(database, () =>
+    database.getAllAsync<PendingRoutine>(
+      `SELECT routines.id, name, is_available, created_at, updated_at, deleted_at,
+         max(outbox.id) AS lastEntryId
+       FROM outbox
+       JOIN routines ON routines.id = outbox.routine_id
+       GROUP BY routines.id
+       ORDER BY lastEntryId`,
+    ),
   );
 }
 
-async function uploadRoutines(routines: RoutineRow[]) {
-  const { error } = await getSupabaseClient()
-    .schema('gym')
-    .from('routines')
-    .upsert(routines, { ignoreDuplicates: true });
+async function uploadRoutines(routines: PendingRoutine[]) {
+  const changes = routines.map(({ lastEntryId, ...routine }) => ({
+    ...routine,
+    is_available: routine.is_available === 1,
+  }));
+  const { error } = await getSupabaseClient().schema('gym').rpc('push_routines', { changes });
   if (error) throw error;
 }
 
-async function markAsBackedUp(database: SQLiteDatabase, routines: RoutineRow[]) {
-  const ids = JSON.stringify(routines.map((routine) => routine.id));
-  await database.runAsync(
-    'UPDATE routines SET is_backed_up = 1 WHERE id IN (SELECT value FROM json_each(?))',
-    [ids],
+// Changes made during the upload have later entries, so they stay pending.
+async function removeEntriesUntil(database: SQLiteDatabase, lastEntryId: number) {
+  await runInTransaction(database, () =>
+    database.runAsync('DELETE FROM outbox WHERE id <= ?', [lastEntryId]),
   );
 }
