@@ -651,6 +651,23 @@ it('saves a workout with its exercises and sets, applied only once', async () =>
   ]);
 });
 
+it('saves nothing when part of a workout is invalid', async () => {
+  const orphanSet = { ...pendingSet, workout_exercise_id: '00000000-0000-4000-8000-0000000000ff' };
+
+  await expect(
+    pushChanges(users.owner, { ...changesWithWorkout, workout_sets: [completedSet, orphanSet] }),
+  ).rejects.toThrow('foreign key');
+
+  expect(
+    await runSql(`
+      SELECT (SELECT count(*) FROM gym.routines)::int AS routines,
+        (SELECT count(*) FROM gym.workouts)::int AS workouts,
+        (SELECT count(*) FROM gym.workout_exercises)::int AS workout_exercises,
+        (SELECT count(*) FROM gym.workout_sets)::int AS workout_sets
+    `),
+  ).toEqual([{ routines: 0, workouts: 0, workout_exercises: 0, workout_sets: 0 }]);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
