@@ -3,7 +3,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlatesBar, useWorkout } from '@/entities/workout';
-import { ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { useWorkoutFinish } from '@/features/finish-workout';
+import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { ExerciseRow } from './exercise-row';
 
@@ -11,36 +12,40 @@ export function WorkoutScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { workout } = useWorkout(id);
+  const { finish } = useWorkoutFinish(id);
 
   return (
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title={workout?.routineName ?? ''} onBack={() => router.back()} />
       {workout && (
-        <ScrollView contentContainerStyle={styles.content}>
-          <PlatesBar workout={workout} />
-          <View>
-            <Text accessibilityRole="header" style={styles.title}>
-              Elige un ejercicio
-            </Text>
-            <Text style={styles.hint}>
-              Hazlos en cualquier orden. Puedes dejar uno a medias y volver.
-            </Text>
-          </View>
-          <View>
-            {workout.exercises.map((exercise) => (
-              <ExerciseRow
-                key={exercise.id}
-                exercise={exercise}
-                onPress={() =>
-                  router.push({
-                    pathname: '/workouts/[id]/exercises/[workoutExerciseId]',
-                    params: { id, workoutExerciseId: exercise.id },
-                  })
-                }
-              />
-            ))}
-          </View>
-        </ScrollView>
+        <>
+          <ScrollView contentContainerStyle={styles.content}>
+            <PlatesBar workout={workout} />
+            <View>
+              <Text accessibilityRole="header" style={styles.title}>
+                Elige un ejercicio
+              </Text>
+              <Text style={styles.hint}>
+                Hazlos en cualquier orden. Puedes dejar uno a medias y volver.
+              </Text>
+            </View>
+            <View>
+              {workout.exercises.map((exercise) => (
+                <ExerciseRow
+                  key={exercise.id}
+                  exercise={exercise}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/workouts/[id]/exercises/[workoutExerciseId]',
+                      params: { id, workoutExerciseId: exercise.id },
+                    })
+                  }
+                />
+              ))}
+            </View>
+          </ScrollView>
+          <Button label="Finalizar entrenamiento" variant="secondary" onPress={finish} />
+        </>
       )}
     </SafeAreaView>
   );

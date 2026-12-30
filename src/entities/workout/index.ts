@@ -6,4 +6,5 @@ export {
   findExerciseStatus,
 } from './model/exercise-progress';
 export { useWorkout } from './model/use-workout';
+export { formatDuration } from './model/workout-duration';
 export { PlatesBar } from './ui/plates-bar';

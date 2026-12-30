@@ -15,7 +15,14 @@ export type WorkoutSet = {
 
 export type WorkoutExercise = { id: string; name: string; sets: WorkoutSet[] };
 
-export type Workout = { id: string; routineName: string; exercises: WorkoutExercise[] };
+export type Workout = {
+  id: string;
+  routineName: string;
+  startedAt: string;
+  /** Null while the workout is in progress. */
+  finishedAt: string | null;
+  exercises: WorkoutExercise[];
+};
 
 type WorkoutRow = Omit<Workout, 'exercises'>;
 type ExerciseRow = Omit<WorkoutExercise, 'sets'>;
@@ -23,7 +30,9 @@ type SetRow = WorkoutSet & { workoutExerciseId: string };
 
 export async function findWorkout(database: SQLiteDatabase, id: string): Promise<Workout> {
   const workout = await database.getFirstAsync<WorkoutRow>(
-    'SELECT id, routine_name AS routineName FROM workouts WHERE id = ?',
+    `SELECT id, routine_name AS routineName, started_at AS startedAt, finished_at AS finishedAt
+     FROM workouts
+     WHERE id = ?`,
     [id],
   );
   if (!workout) throw new Error('The workout does not exist.');

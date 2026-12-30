@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
@@ -409,6 +410,36 @@ it('keeps the values when the set cannot be saved', async () => {
   await completeSet(1);
   await waitFor(() => expect(setLabels()[0]).toBe('Serie 1, 11 reps × 22,5 kg, Hecha'));
   expect(screen.queryByText(saveError)).not.toBeOnTheScreen();
+});
+
+it('shows the summary of a workout with every exercise done', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress, flyes]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await completeSet(2);
+  await press('Elegir otro ejercicio');
+  await openExercise('Aperturas');
+  await completeSet(1);
+  await press('Elegir otro ejercicio');
+  await screen.findByRole('button', { name: 'Aperturas, 1 de 1 serie, Hecho' });
+
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 48, 20));
+  await press('Finalizar entrenamiento');
+
+  expect(await screen.findByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+  expect(screen.getByText('48:20')).toBeOnTheScreen();
+  expect(screen.getByText('Duración total, hoy lunes 28')).toBeOnTheScreen();
+  expect(progressLabel()).toBe('Progreso: 2 de 2 ejercicios resueltos');
+  expect(screen.getByLabelText('2 ejercicios completados')).toBeOnTheScreen();
+  expect(screen.getByLabelText('3 series realizadas')).toBeOnTheScreen();
+  expect(screen.queryByLabelText(/sin completar$/)).not.toBeOnTheScreen();
+  expect(screen.getByText('Guardado en este teléfono.')).toBeOnTheScreen();
+
+  await press('Listo');
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(router.canGoBack()).toBe(false);
 });
 
 /** Leaves the device as the version without workouts did, with a routine already backed up. */

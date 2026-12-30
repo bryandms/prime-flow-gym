@@ -3,7 +3,8 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useWorkout } from '@/entities/workout';
-import { ScreenHeader, colors, spacing } from '@/shared/ui';
+import { useWorkoutFinish } from '@/features/finish-workout';
+import { Button, ScreenHeader, colors, spacing } from '@/shared/ui';
 
 import { SetLog } from './set-log';
 
@@ -14,11 +15,16 @@ export function WorkoutExerciseScreen() {
     workoutExerciseId: string;
   }>();
   const { workout, loadWorkout } = useWorkout(id);
+  const { finish } = useWorkoutFinish(id);
   const exercise = workout?.exercises.find((candidate) => candidate.id === workoutExerciseId);
 
   return (
     <SafeAreaView style={styles.screen}>
-      <ScreenHeader title="Ejercicios" onBack={() => router.back()} />
+      <ScreenHeader
+        title="Ejercicios"
+        action={workout && <Button label="Finalizar" variant="compactSecondary" onPress={finish} />}
+        onBack={() => router.back()}
+      />
       {workout && exercise && (
         <SetLog workout={workout} exercise={exercise} onSaved={loadWorkout} />
       )}

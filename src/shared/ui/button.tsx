@@ -63,6 +63,14 @@ const variants = {
     button: { minHeight: 48, backgroundColor: colors.raisedSurface },
     label: { color: colors.text, fontSize: fontSizes.body },
   },
+  compactSecondary: {
+    button: {
+      minHeight: 48,
+      paddingHorizontal: spacing.medium,
+      backgroundColor: colors.raisedSurface,
+    },
+    label: { color: colors.text, fontSize: fontSizes.body },
+  },
   plain: {
     button: { minHeight: 48 },
     label: { color: colors.text, fontSize: fontSizes.body },
