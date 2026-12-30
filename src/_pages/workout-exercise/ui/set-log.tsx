@@ -53,7 +53,7 @@ export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
         <Button label="Elegir otro ejercicio" onPress={() => router.back()} />
       ) : (
         <>
-          <SetFields key={currentIndex} control={form.control} index={currentIndex} />
+          <SetFields key={currentIndex} form={form} index={currentIndex} />
           <Button label={`Completar serie ${currentIndex + 1}`} onPress={completeCurrentSet} />
         </>
       )}

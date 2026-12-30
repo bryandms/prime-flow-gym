@@ -5,11 +5,18 @@ import { colors, fonts, fontSizes, opacities, radii, spacing } from '@/shared/ui
 
 type NumberFieldProps = Omit<TextInputProps, 'onBlur' | 'onFocus' | 'style'> & {
   unit: string;
+  hasError: boolean;
   onDecrease: () => void;
   onIncrease: () => void;
 };
 
-export function NumberField({ unit, onDecrease, onIncrease, ...inputProps }: NumberFieldProps) {
+export function NumberField({
+  unit,
+  hasError,
+  onDecrease,
+  onIncrease,
+  ...inputProps
+}: NumberFieldProps) {
   const [isFocused, setIsFocused] = useState(false);
 
   return (
@@ -24,7 +31,11 @@ export function NumberField({ unit, onDecrease, onIncrease, ...inputProps }: Num
           onBlur={() => setIsFocused(false)}
           onFocus={() => setIsFocused(true)}
           selectTextOnFocus
-          style={[styles.input, isFocused && styles.focusedInput]}
+          style={[
+            styles.input,
+            isFocused && styles.focusedInput,
+            hasError && styles.inputWithError,
+          ]}
         />
         <StepButton label={`Más ${unit}`} symbol="+" onPress={onIncrease} />
       </View>
@@ -80,6 +91,9 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.heading,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  inputWithError: {
+    borderColor: colors.error,
   },
   stepButton: {
     alignItems: 'center',

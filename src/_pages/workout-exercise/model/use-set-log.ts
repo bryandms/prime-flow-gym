@@ -22,6 +22,12 @@ export function useSetLog({ sets }: WorkoutExercise, { onSaved }: SetLogOptions)
       : sets.findIndex(({ completedAt }) => completedAt === null);
 
   async function completeCurrentSet() {
+    const isValid = await form.trigger([
+      `sets.${currentIndex}.reps`,
+      `sets.${currentIndex}.weight`,
+    ]);
+    if (!isValid) return;
+
     const { reps, weight } = setSchema.parse(form.getValues(`sets.${currentIndex}`));
     await completeSet(database, { id: sets[currentIndex].id, reps, weight });
     await onSaved();

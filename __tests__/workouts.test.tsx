@@ -365,6 +365,30 @@ it('completes a set without weight', async () => {
   expect(setLabels()).toEqual(labels);
 });
 
+it('does not complete a set with invalid reps or weight', async () => {
+  const repsError = 'Escribe repeticiones entre 1 y 999.';
+  const weightError = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  for (const reps of ['', '0', '1000', '8,5']) {
+    await completeSet(1, { reps });
+    expect(await screen.findByText(repsError)).toBeOnTheScreen();
+    await fireEvent.changeText(repsInput(), '12');
+    await waitFor(() => expect(screen.queryByText(repsError)).not.toBeOnTheScreen());
+  }
+  for (const weight of ['0', '1000', '20,555', 'veinte']) {
+    await completeSet(1, { weight });
+    expect(await screen.findByText(weightError)).toBeOnTheScreen();
+    await fireEvent.changeText(weightInput(), '20');
+    await waitFor(() => expect(screen.queryByText(weightError)).not.toBeOnTheScreen());
+  }
+
+  await reopenWorkout();
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
