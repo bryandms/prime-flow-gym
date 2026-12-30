@@ -1,12 +1,15 @@
 import { usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { setSchema, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 
 import { completeSet } from '../api/complete-set';
 import { toSetsInput } from './to-sets-input';
+
+/** Longer than the time between the two taps of a double tap. */
+const PAUSE_AFTER_SAVING = 500;
 
 type SetLogOptions = { onSaved: () => Promise<void> };
 
@@ -17,6 +20,7 @@ export function useSetLog({ sets }: WorkoutExercise, { onSaved }: SetLogOptions)
   const [chosenIndex, setChosenIndex] = useState<number>();
   const [isSaving, setIsSaving] = useState(false);
   const [hasSaveFailed, setHasSaveFailed] = useState(false);
+  const lastSaveTime = useRef(-Infinity);
   usePreventRemove(isSaving, () => {});
 
   const isPending = (index: number) => sets[index].completedAt === null;
@@ -28,6 +32,12 @@ export function useSetLog({ sets }: WorkoutExercise, { onSaved }: SetLogOptions)
   // What is being saved was already read, so an edit made now would be lost.
   function editUnlessSaving(edit: () => void) {
     if (!isSaving) edit();
+  }
+
+  // The main button changes after each set, so a second tap would do what the next one says.
+  function pressMainButton(action: () => void) {
+    const timeSinceSave = performance.now() - lastSaveTime.current;
+    if (!isSaving && timeSinceSave >= PAUSE_AFTER_SAVING) action();
   }
 
   function chooseSet(index: number) {
@@ -48,6 +58,7 @@ export function useSetLog({ sets }: WorkoutExercise, { onSaved }: SetLogOptions)
     try {
       await completeSet(database, { id: sets[currentIndex].id, reps, weight });
       await onSaved();
+      lastSaveTime.current = performance.now();
     } catch {
       setHasSaveFailed(true);
     } finally {
@@ -61,6 +72,7 @@ export function useSetLog({ sets }: WorkoutExercise, { onSaved }: SetLogOptions)
     isSaving,
     hasSaveFailed,
     editUnlessSaving,
+    pressMainButton,
     chooseSet,
     completeCurrentSet,
   };

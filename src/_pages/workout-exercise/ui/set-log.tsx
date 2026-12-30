@@ -27,6 +27,7 @@ export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
     isSaving,
     hasSaveFailed,
     editUnlessSaving,
+    pressMainButton,
     chooseSet,
     completeCurrentSet,
   } = useSetLog(exercise, { onSaved });
@@ -60,7 +61,10 @@ export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
         </View>
       </ScrollView>
       {currentIndex === -1 ? (
-        <Button label="Elegir otro ejercicio" onPress={() => router.back()} />
+        <Button
+          label="Elegir otro ejercicio"
+          onPress={() => pressMainButton(() => router.back())}
+        />
       ) : (
         <>
           <SetFields
@@ -78,7 +82,7 @@ export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
           <Button
             label={`Completar serie ${currentIndex + 1}`}
             isLoading={isSaving}
-            onPress={completeCurrentSet}
+            onPress={() => pressMainButton(completeCurrentSet)}
           />
         </>
       )}

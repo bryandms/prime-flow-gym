@@ -621,6 +621,33 @@ it('shows an error and a retry when the workout cannot be loaded', async () => {
   expect(await screen.findByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
 });
 
+it('ignores a second press right after completing a set', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Completar serie 1' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Completar serie 2' }));
+  await act(async () => jest.advanceTimersByTimeAsync(300));
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps × 20 kg, Hecha',
+    'Serie 2, 10 reps × 25 kg, Ahora',
+  ]);
+  await press('Más reps');
+  expect(setValues()).toMatchObject({ reps: '11' });
+
+  await act(async () => jest.advanceTimersByTimeAsync(500));
+  await press('Completar serie 2');
+  await press('Elegir otro ejercicio');
+  await act(async () => jest.advanceTimersByTimeAsync(300));
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  expect(setLabels()[1]).toBe('Serie 2, 11 reps × 25 kg, Hecha');
+
+  await act(async () => jest.advanceTimersByTimeAsync(500));
+  await press('Elegir otro ejercicio');
+  expect(await screen.findByRole('header', { name: 'Elige un ejercicio' })).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -796,6 +823,8 @@ async function completeSet(position: number, { reps, weight }: Partial<SetValues
   if (reps !== undefined) await fireEvent.changeText(repsInput(), reps);
   if (weight !== undefined) await fireEvent.changeText(weightInput(), weight);
   await fireEvent.press(await screen.findByRole('button', { name: `Completar serie ${position}` }));
+  // Right after saving, the main button ignores presses.
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
 }
 
 /** What the bar with one plate per exercise says. */
