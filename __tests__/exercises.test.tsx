@@ -3,10 +3,11 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 import { colors } from '@/shared/ui';
 
 import { startInForeground } from '../test-support/app-state';
-import { disconnectNetwork, startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import {
+  listUploads,
   loseConnection,
   serverExercises,
   serverPlannedSets,
@@ -510,10 +511,33 @@ it('backs up an exercise with its sets after creating it', async () => {
   ]);
 });
 
-/** Turns on airplane mode. */
+it('backs up an offline exercise once when the connection returns', async () => {
+  await openNewRoutine('Rutina A');
+  await waitFor(() => expect(serverRoutines).toHaveLength(1));
+  const recoverConnection = await goOffline();
+  await addExercise('Press de banca', [{ reps: '12' }, { reps: '10' }]);
+  await screen.findByText('Press de banca');
+  expect(serverExercises).toEqual([]);
+  const uploadsWhileOffline = listUploads().length;
+
+  await recoverConnection();
+  await act(async () => jest.advanceTimersByTimeAsync(60_000));
+
+  expect(serverExercises).toEqual([expect.objectContaining({ name: 'Press de banca' })]);
+  expect(serverRoutineExercises).toHaveLength(1);
+  expect(serverPlannedSets.map(({ reps }) => reps)).toEqual([12, 10]);
+  expect(listUploads().length - uploadsWhileOffline).toBe(1);
+});
+
+/** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
-  loseConnection();
+  const recoverRequests = loseConnection();
   await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+  };
 }
 
 /** Leaves the device as the version without exercises did, with two routines already backed up. */
