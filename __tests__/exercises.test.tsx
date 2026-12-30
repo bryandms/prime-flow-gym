@@ -16,6 +16,7 @@ import {
   listUploads,
   loseConnection,
   loseReplies,
+  pauseServer,
   pauseUploads,
   serverExercises,
   serverPlannedSets,
@@ -688,6 +689,21 @@ it('keeps exercises added on the phone when signing in again', async () => {
     expect(serverExercises.map(({ name }) => name)).toEqual(['Press de banca', 'Aperturas']),
   );
   expect(serverPlannedSets.map(({ reps }) => reps)).toEqual([12, 15, 10]);
+});
+
+it('shows no routines until their exercises are recovered too', async () => {
+  serverRoutines.push(backedUpRoutine);
+  backUpExercise('1');
+  const resumeServer = pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+
+  await act(async () => resumeServer());
+  await openEditor('Rutina A');
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+  expect(countDownloads()).toBe(1);
 });
 
 /** Turns on airplane mode, until the returned function is called. */
