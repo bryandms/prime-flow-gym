@@ -13,7 +13,8 @@ export function listRoutines(
   return database.getAllAsync<Routine>(
     `SELECT id, name, created_at AS createdAt
      FROM routines
-     WHERE is_available = $isAvailable
+     WHERE deleted_at IS NULL
+       AND is_available = $isAvailable
        AND ($previousId IS NULL OR (created_at, id) < ($previousCreatedAt, $previousId))
      ORDER BY created_at DESC, id DESC
      LIMIT $limit`,

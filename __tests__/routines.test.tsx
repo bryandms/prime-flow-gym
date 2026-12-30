@@ -951,6 +951,25 @@ it('recovers which routines are unavailable on another device', async () => {
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
 });
 
+it('removes a routine after confirming, also after reopening the app', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  await goOffline();
+
+  await askToDelete('Rutina A');
+  expect(screen.getByText('No podrás recuperarla.')).toBeOnTheScreen();
+  await confirmDeletion();
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  await waitFor(() => expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']));
+
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -1023,6 +1042,17 @@ async function changeAvailability(name: string, isAvailable: boolean) {
   expect(availability).toHaveProp('value', !isAvailable);
   await fireEvent(availability, 'valueChange', isAvailable);
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
+async function askToDelete(name: string) {
+  await openEditor(name);
+  await fireEvent.press(screen.getByRole('button', { name: 'Eliminar rutina' }));
+  await screen.findByRole('header', { name: `¿Eliminar ${name}?` });
+}
+
+/** The panel repeats the label of the button that opened it, and is the last one on the screen. */
+async function confirmDeletion() {
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Eliminar rutina' }).at(-1)!);
 }
 
 // The list does not really move in Jest, so its scroll orders are what can be checked.

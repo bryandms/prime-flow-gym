@@ -8,6 +8,7 @@ import { LoadError, ScreenHeader, colors, spacing } from '@/shared/ui';
 
 import { saveChanges } from '../api/save-changes';
 import { useSavedRoutine } from '../model/use-saved-routine';
+import { DeleteRoutine } from './delete-routine';
 
 export function EditRoutineScreen() {
   const router = useRouter();
@@ -23,7 +24,9 @@ export function EditRoutineScreen() {
         <RoutineForm
           savedValues={routine}
           onSave={(values) => saveChanges(database, { ...values, id })}
-        />
+        >
+          <DeleteRoutine routine={routine} />
+        </RoutineForm>
       )}
     </SafeAreaView>
   );

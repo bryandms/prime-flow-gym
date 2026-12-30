@@ -18,6 +18,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
     if (currentVersion < 4) {
       await replaceBackupMarkWithOutbox(database);
       await addAvailability(database);
+      await addDeletionDate(database);
     }
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
@@ -60,4 +61,8 @@ function addAvailability(database: SQLiteDatabase) {
   return database.execAsync(
     'ALTER TABLE routines ADD COLUMN is_available INTEGER NOT NULL DEFAULT 1',
   );
+}
+
+function addDeletionDate(database: SQLiteDatabase) {
+  return database.execAsync('ALTER TABLE routines ADD COLUMN deleted_at TEXT');
 }

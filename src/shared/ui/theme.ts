@@ -1,5 +1,6 @@
 export const colors = {
   background: '#17191c',
+  backdrop: 'rgba(23, 25, 28, 0.65)',
   surface: '#24272c',
   raisedSurface: '#30343a',
   bar: '#454a52',
@@ -23,6 +24,7 @@ export const fontSizes = {
   button: 20,
   input: 24,
   heading: 28,
+  panelTitle: 34,
   title: 40,
   display: 52,
 };
@@ -37,6 +39,7 @@ export const radii = {
   small: 12,
   medium: 14,
   large: 16,
+  extraLarge: 24,
 };
 
 export const spacing = {
@@ -46,4 +49,5 @@ export const spacing = {
   medium: 14,
   large: 16,
   extraLarge: 20,
+  huge: 24,
 };

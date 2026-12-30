@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { usePreventRemove, useRouter } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
@@ -10,10 +11,11 @@ import { routineSchema, type RoutineValues } from '../model/routine-schema';
 type RoutineFormProps = {
   savedValues?: RoutineValues;
   onSave: (values: RoutineValues) => Promise<void>;
+  children?: ReactNode;
 };
 
 /** Saves the routine and returns to the previous screen. Without saved values, it is a new one. */
-export function RoutineForm({ savedValues, onSave }: RoutineFormProps) {
+export function RoutineForm({ savedValues, onSave, children }: RoutineFormProps) {
   const router = useRouter();
   const {
     control,
@@ -85,6 +87,7 @@ export function RoutineForm({ savedValues, onSave }: RoutineFormProps) {
             />
           </View>
         )}
+        {children}
       </View>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
       <Button
@@ -132,7 +135,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 44,
-    marginTop: spacing.medium,
+    marginVertical: spacing.medium,
   },
   availabilityLabel: {
     flex: 1,
