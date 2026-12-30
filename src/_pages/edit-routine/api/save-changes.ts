@@ -10,7 +10,9 @@ export async function saveChanges(database: SQLiteDatabase, { id, name }: SavedR
     id,
     write: () =>
       database.runAsync(
-        `UPDATE routines SET name = $name, updated_at = ${NEXT_UPDATE_DATE} WHERE id = $id`,
+        `UPDATE routines
+         SET name = $name, updated_at = ${NEXT_UPDATE_DATE}
+         WHERE id = $id AND name <> $name`,
         { $id: id, $name: name, $now: new Date().toISOString() },
       ),
   });

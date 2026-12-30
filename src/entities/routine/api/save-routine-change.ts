@@ -6,10 +6,12 @@ import { backUpRoutines } from './back-up-routines';
 
 type RoutineChange = { id: string; write: () => Promise<SQLiteRunResult> };
 
-/** Saves the change together with its outbox entry, so a saved change is never left out of the backup. */
+/** Saves the change together with its outbox entry, so a saved change is always backed up. */
 export async function saveRoutineChange(database: SQLiteDatabase, { id, write }: RoutineChange) {
   await runInTransaction(database, async () => {
-    await write();
+    const { changes } = await write();
+    if (changes === 0) return;
+
     await database.runAsync('INSERT INTO outbox (routine_id) VALUES (?)', [id]);
   });
   backUpRoutines(database);

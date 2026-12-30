@@ -882,6 +882,21 @@ it('keeps pending routines when updating from the previous version', async () =>
   );
 });
 
+it('does not record a change when nothing was edited', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  const recoverConnection = await goOffline();
+  const uploadsBefore = listUploads().length;
+
+  await openEditor('Rutina A');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  await recoverConnection();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(listUploads()).toHaveLength(uploadsBefore);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
