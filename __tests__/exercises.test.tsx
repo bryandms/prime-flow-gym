@@ -1386,6 +1386,33 @@ it('does not overwrite values from another device that were not edited', async (
   expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'lb' });
 });
 
+it('lists an exercise whose sets were all removed, to add sets or remove it', async () => {
+  serverRoutines.push(backedUpRoutine);
+  backUpExercise('1');
+  serverPlannedSets[0].deleted_at = firstDate;
+  await renderRouter('./app', { initialUrl: '/' });
+  await openEditor('Rutina A');
+
+  expect(await screen.findByText('0 series')).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  expect(screen.queryByLabelText('Repeticiones, serie 1')).not.toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await fireEvent.changeText(repsInput(1), '8');
+  await saveSets();
+  expect(await screen.findByText('1 serie')).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '8', '', 'kg']]);
+
+  await screen.unmount();
+  runOnDatabase(`UPDATE planned_sets SET deleted_at = '${firstDate}'`);
+  await renderRouter('./app', { initialUrl: '/' });
+  await openEditor('Rutina A');
+  await screen.findByText('0 series');
+  await removeExercise('Press de banca');
+  expect(await screen.findByText('Press de banca quitado')).toBeOnTheScreen();
+  await waitFor(() => expect(screen.queryByText('0 series')).not.toBeOnTheScreen());
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
