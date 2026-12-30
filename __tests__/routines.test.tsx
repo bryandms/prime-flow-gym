@@ -713,6 +713,20 @@ it('shows no notice while a normal backup is running', async () => {
   await act(async () => resumeServer());
 });
 
+it('shows the recovery error within 10 seconds offline with an expired session', async () => {
+  startWithExpiredSession();
+  await goOffline();
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+
+  await act(async () => jest.advanceTimersByTimeAsync(10_000));
+
+  expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen();
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();

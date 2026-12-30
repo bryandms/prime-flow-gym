@@ -2,19 +2,15 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { getSupabaseClient } from '@/shared/auth';
 
+const RECOVERY_TIME_LIMIT = 10_000;
+
 export async function areRoutinesRecovered(database: SQLiteDatabase) {
   const recovery = await database.getFirstAsync('SELECT completed_at FROM recoveries');
   return recovery !== null;
 }
 
 export async function recoverRoutines(database: SQLiteDatabase) {
-  const { data: routines, error } = await getSupabaseClient()
-    .schema('gym')
-    .from('routines')
-    .select('id, name, created_at, updated_at')
-    // The library would retry for seconds before failing, and the screen already offers a retry.
-    .retry(false);
-  if (error) throw error;
+  const routines = await downloadWithTimeLimit();
 
   // A single statement, so either every routine is saved or none is.
   await database.runAsync(
@@ -29,4 +25,28 @@ export async function recoverRoutines(database: SQLiteDatabase) {
   await database.runAsync('INSERT INTO recoveries (completed_at) VALUES (?)', [
     new Date().toISOString(),
   ]);
+}
+
+// Covers the session renewal too, which the library retries for about 30 seconds.
+async function downloadWithTimeLimit() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeLimit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('The recovery took too long.')), RECOVERY_TIME_LIMIT);
+  });
+  try {
+    return await Promise.race([downloadRoutines(), timeLimit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function downloadRoutines() {
+  const { data: routines, error } = await getSupabaseClient()
+    .schema('gym')
+    .from('routines')
+    .select('id, name, created_at, updated_at')
+    // The library would retry for seconds before failing, and the screen already offers a retry.
+    .retry(false);
+  if (error) throw error;
+  return routines;
 }

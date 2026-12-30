@@ -34,6 +34,8 @@ export function RoutinesScreen() {
   const listRef = useRef<FlashListRef<Routine>>(null);
   const newestRoutineId = routines?.[0]?.id;
   const isEmpty = routines?.length === 0;
+  const showsRecoveryError = isEmpty && hasRecoveryError;
+  const showsError = hasLoadError || showsRecoveryError || hasNextPageError;
   const hasNoRoutines = isEmpty && !isRecovering && !hasRecoveryError;
 
   useEffect(() => {
@@ -49,13 +51,13 @@ export function RoutinesScreen() {
           </Text>
           {routines && !hasNoRoutines && <AddRoutineButton />}
         </View>
-        <SyncNotice />
+        {!showsError && <SyncNotice />}
       </View>
       {hasLoadError && (
         <LoadError message="No se pudieron cargar tus rutinas." onRetry={retryLoading} />
       )}
       {isEmpty && isRecovering && <RecoveringState />}
-      {isEmpty && hasRecoveryError && (
+      {showsRecoveryError && (
         <LoadError message="No se pudieron recuperar tus rutinas." onRetry={retryLoading} />
       )}
       {hasNoRoutines && <EmptyState />}
