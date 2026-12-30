@@ -1260,20 +1260,22 @@ it('applies changes made elsewhere when signing in again', async () => {
     { reps: '12', weight: '20' },
     { reps: '10', weight: '25' },
     { reps: '8', weight: '30' },
+    { reps: '6', weight: '35' },
   ]);
   await addExercise('Aperturas', [{ reps: '15' }]);
-  await waitFor(() => expect(serverPlannedSets).toHaveLength(4));
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(5));
   const recoverConnection = await goOffline();
   await openExercise('Press de banca');
   await fireEvent.changeText(repsInput(3), '7');
   await saveSets();
   await screen.unmount();
   const [benchPress, flyes] = serverRoutineExercises;
-  const [firstSet, secondSet, thirdSet] = serverPlannedSets;
+  const [firstSet, secondSet, thirdSet, fourthSet] = serverPlannedSets;
   Object.assign(benchPress, { weight_unit: 'lb', updated_at: laterDate });
   Object.assign(flyes, { updated_at: laterDate, deleted_at: laterDate });
   Object.assign(firstSet, { updated_at: laterDate, deleted_at: laterDate });
-  Object.assign(secondSet, { position: 1, reps: 5, weight: null, updated_at: laterDate });
+  Object.assign(secondSet, { position: 4, reps: 5, weight: null, updated_at: laterDate });
+  Object.assign(fourthSet, { position: 2, updated_at: laterDate });
   // An older version does not replace the one on the phone.
   Object.assign(thirdSet, { reps: 1, updated_at: firstDate });
 
@@ -1290,8 +1292,9 @@ it('applies changes made elsewhere when signing in again', async () => {
   expect(exerciseNames()).toEqual(['Press de banca']);
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([
-    ['1', '5', '', 'lb'],
+    ['1', '6', '35', 'lb'],
     ['2', '7', '30', 'lb'],
+    ['3', '5', '', 'lb'],
   ]);
 });
 
