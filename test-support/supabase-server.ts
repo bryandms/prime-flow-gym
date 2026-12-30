@@ -3,7 +3,13 @@ import { randomUUID } from 'node:crypto';
 
 export const account = { email: 'persona@example.com', password: 'correct-password' };
 
-type ServerRoutine = { id: string; name: string; created_at: string; updated_at: string };
+type ServerRoutine = {
+  id: string;
+  name: string;
+  is_available: boolean;
+  created_at: string;
+  updated_at: string;
+};
 
 export let serverRoutines: ServerRoutine[] = [];
 
@@ -17,7 +23,9 @@ export function startSupabaseServer() {
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
     if (pathname === '/rest/v1/rpc/push_routines') return receiveChanges(request);
-    if (pathname === '/rest/v1/routines' && request?.method === 'GET') return sendRoutines(request);
+    if (pathname === '/rest/v1/routines' && request?.method === 'GET') {
+      return sendRoutines(request, searchParams);
+    }
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -78,17 +86,25 @@ function isNewer(change: ServerRoutine, savedRoutine: ServerRoutine) {
   return Date.parse(change.updated_at) > Date.parse(savedRoutine.updated_at);
 }
 
-function sendRoutines(request: RequestInit) {
+function sendRoutines(request: RequestInit, searchParams: URLSearchParams) {
   const headers = new Headers(request.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
   if (headers.get('Accept-Profile') !== 'gym') throw new Error('Unexpected schema');
 
+  const columns = searchParams.get('select')?.split(',') ?? [];
   const routines = serverRoutines.map((routine) => ({
     ...routine,
     created_at: asPostgresDate(routine.created_at),
     updated_at: asPostgresDate(routine.updated_at),
   }));
-  return respond(200, routines);
+  return respond(
+    200,
+    routines.map((routine) => selectColumns(routine, columns)),
+  );
+}
+
+function selectColumns(routine: ServerRoutine, columns: string[]) {
+  return Object.fromEntries(Object.entries(routine).filter(([column]) => columns.includes(column)));
 }
 
 function isAuthorized(headers: Headers) {

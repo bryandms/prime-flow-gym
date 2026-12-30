@@ -44,6 +44,7 @@ const PENDING_NOTICE = 'Hay cambios sin sincronizar.';
 const backedUpRoutine = {
   id: '1',
   name: 'Rutina A',
+  is_available: true,
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-01T00:00:00.000Z',
 };
@@ -931,6 +932,23 @@ it('shows a message when every routine is unavailable', async () => {
   expect(screen.queryByText('Aún no tienes rutinas.')).not.toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'No disponibles (1)' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
+});
+
+it('recovers which routines are unavailable on another device', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  await changeAvailability('Rutina A', false);
+  await screen.findByText('No disponibles (1)');
+  await waitFor(() => expect(listUploads()).toEqual([['Rutina A'], ['Rutina B'], ['Rutina A']]));
+  await screen.unmount();
+
+  await signInOnAnotherDevice();
+
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']);
+  await fireEvent.press(screen.getByRole('button', { name: 'No disponibles (1)' }));
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
 });
 
 /** Turns on airplane mode, until the returned function is called. */

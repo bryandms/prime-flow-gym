@@ -16,8 +16,9 @@ export async function recoverRoutines(database: SQLiteDatabase) {
   // Saved together: if the app closes before, the next launch downloads everything again.
   await runInTransaction(database, async () => {
     await database.runAsync(
-      `INSERT INTO routines (id, name, created_at, updated_at)
-       SELECT value ->> 'id', value ->> 'name', value ->> 'created_at', value ->> 'updated_at'
+      `INSERT INTO routines (id, name, is_available, created_at, updated_at)
+       SELECT value ->> 'id', value ->> 'name', value ->> 'is_available',
+         value ->> 'created_at', value ->> 'updated_at'
        FROM json_each(?)
        WHERE true
        ON CONFLICT (id) DO NOTHING`,
@@ -50,7 +51,7 @@ async function downloadRoutines() {
   const { data: routines, error } = await getSupabaseClient()
     .schema('gym')
     .from('routines')
-    .select('id, name, created_at, updated_at')
+    .select('id, name, is_available, created_at, updated_at')
     // The library would retry for seconds before failing, and the screen already offers a retry.
     .retry(false);
   if (error) throw error;

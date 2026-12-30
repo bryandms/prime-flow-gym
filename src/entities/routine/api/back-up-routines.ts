@@ -8,6 +8,7 @@ import { getBackup, recordBackupResult } from '../model/backup';
 type PendingRoutine = {
   id: string;
   name: string;
+  is_available: number;
   created_at: string;
   updated_at: string;
   lastEntryId: number;
@@ -47,7 +48,7 @@ async function backUpPendingRoutines(database: SQLiteDatabase) {
 function listPendingRoutines(database: SQLiteDatabase) {
   return runInTransaction(database, () =>
     database.getAllAsync<PendingRoutine>(
-      `SELECT routines.id, name, created_at, updated_at, max(outbox.id) AS lastEntryId
+      `SELECT routines.id, name, is_available, created_at, updated_at, max(outbox.id) AS lastEntryId
        FROM outbox
        JOIN routines ON routines.id = outbox.routine_id
        GROUP BY routines.id
@@ -57,7 +58,10 @@ function listPendingRoutines(database: SQLiteDatabase) {
 }
 
 async function uploadRoutines(routines: PendingRoutine[]) {
-  const changes = routines.map(({ lastEntryId, ...routine }) => routine);
+  const changes = routines.map(({ lastEntryId, ...routine }) => ({
+    ...routine,
+    is_available: routine.is_available === 1,
+  }));
   const { error } = await getSupabaseClient().schema('gym').rpc('push_routines', { changes });
   if (error) throw error;
 }
