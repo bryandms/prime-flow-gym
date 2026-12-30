@@ -61,7 +61,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 
 ## Offline and sync
 
-- Built so far: routine changes go to the `outbox` table and are uploaded in batches with the RPC `gym.push_routines`, when opening the app, after saving, when returning to the app and when the connection returns. Downloading happens once after signing in, recorded in `recoveries`, and leaves out deleted routines. `server_seq` and the continuous download below arrive with #28; until then, a device that already recovered its data does not see changes made on another one.
+- Built so far: routine changes go to the `outbox` table and are uploaded in batches with the RPC `gym.push_routines`, when opening the app, after saving, when returning to the app and when the connection returns. Downloading happens once after signing in, recorded in `recoveries`. It includes deleted routines, and applies the rule of `push_routines` to the ones already on the phone. `server_seq` and the continuous download below arrive with #28; until then, a device that already recovered its data does not see changes made on another one unless it signs in again.
 - Deleted routines keep their row with `deleted_at`, on the phone and in Supabase. Every query that shows routines leaves them out.
 - Login is required once, with email and password; after that the app works offline. The app has a single user, so it keeps one SQLite file.
 - Data and its outbox entry are written in the same SQLite transaction, through a single write queue (`runInTransaction` in `shared/database`) using `withTransactionAsync` (the exclusive variant opens a new connection and loses `foreign_keys=ON`).

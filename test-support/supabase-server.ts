@@ -137,11 +137,15 @@ export function countDownloads() {
 export function listUploads(): string[][] {
   return jest
     .mocked(fetch)
-    .mock.calls.filter(([address]) => String(address).includes('/rest/v1/rpc/push_routines'))
+    .mock.calls.filter(([address]) => isUpload(address))
     .map(([, request]) => {
       const { changes }: { changes: ServerRoutine[] } = JSON.parse(String(request?.body));
       return changes.map((routine) => routine.name);
     });
+}
+
+function isUpload(address: RequestInfo | URL) {
+  return String(address).includes('/rest/v1/rpc/push_routines');
 }
 
 export function countSignInRequests() {
@@ -191,10 +195,19 @@ export function breakServer() {
 
 /** Makes requests wait, like a slow connection would, until the returned function is called. */
 export function pauseServer() {
+  return pauseRequests(() => true);
+}
+
+/** Makes only uploads wait, so downloads end first. */
+export function pauseUploads() {
+  return pauseRequests(isUpload);
+}
+
+function pauseRequests(isPaused: (address: RequestInfo | URL) => boolean) {
   const { promise, resolve } = Promise.withResolvers<void>();
   const answerRequest = jest.mocked(fetch).getMockImplementation()!;
   jest.mocked(fetch).mockImplementation(async (address, request) => {
-    await promise;
+    if (isPaused(address)) await promise;
     return answerRequest(address, request);
   });
   return resolve;

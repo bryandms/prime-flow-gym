@@ -13,6 +13,7 @@ import {
   loseConnection,
   loseReplies,
   pauseServer,
+  pauseUploads,
   serverRoutines,
   silenceServer,
   startSupabaseServer,
@@ -1102,6 +1103,42 @@ it('does not keep a change that could not be added to the outbox', async () => {
   await screen.findByRole('header', { name: 'Tus rutinas' });
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
   expect(screen.queryByText('Rutina de pierna')).not.toBeOnTheScreen();
+});
+
+it('keeps offline changes when signing in again', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  await waitFor(() => expect(serverRoutines).toHaveLength(2));
+  const recoverConnection = await goOffline();
+  await askToDelete('Rutina A');
+  await confirmDeletion();
+  await waitFor(() => expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen());
+  await renameRoutine('Rutina B', 'Rutina de pierna');
+  await screen.findByText('Rutina de pierna');
+  await screen.unmount();
+
+  // Edited later on another device: the deletion still wins.
+  serverRoutines[0].updated_at = new Date(Date.now() + 3_600_000).toISOString();
+  await recoverConnection();
+  // The download ends first, so it still has the versions from before the changes.
+  const resumeUploads = pauseUploads();
+  startWithRejectedSession();
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(countDownloads()).toBe(2);
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina de pierna']);
+
+  await act(async () => resumeUploads());
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([
+      expect.objectContaining({ name: 'Rutina A', deleted_at: expect.any(String) }),
+      expect.objectContaining({ name: 'Rutina de pierna', deleted_at: null }),
+    ]),
+  );
 });
 
 /** Turns on airplane mode, until the returned function is called. */
