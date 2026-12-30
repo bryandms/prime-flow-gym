@@ -1,8 +1,7 @@
 import type { SQLiteDatabase, SQLiteRunResult } from 'expo-sqlite';
 
 import { runInTransaction } from '@/shared/database';
-
-import { backUpRoutines } from './back-up-routines';
+import { backUpChanges } from '@/shared/sync';
 
 type RoutineChange = { id: string; write: () => Promise<SQLiteRunResult> };
 
@@ -14,5 +13,5 @@ export async function saveRoutineChange(database: SQLiteDatabase, { id, write }:
 
     await database.runAsync('INSERT INTO outbox (routine_id) VALUES (?)', [id]);
   });
-  backUpRoutines(database);
+  backUpChanges(database);
 }

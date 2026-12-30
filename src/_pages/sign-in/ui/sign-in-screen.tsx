@@ -13,8 +13,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { forgetRecovery } from '@/entities/routine';
 import { getSupabaseClient } from '@/shared/auth';
+import { forgetRecovery } from '@/shared/sync';
 import {
   Button,
   ErrorMessage,

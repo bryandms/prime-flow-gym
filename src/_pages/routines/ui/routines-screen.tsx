@@ -3,8 +3,8 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useHasBackupFailed } from '@/entities/routine';
 import { useIsOffline } from '@/shared/network';
+import { useHasBackupFailed } from '@/shared/sync';
 import { Button, IconButton, colors, fonts, fontSizes, opacities, spacing } from '@/shared/ui';
 
 import { useRoutines } from '../model/use-routines';

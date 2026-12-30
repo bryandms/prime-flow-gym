@@ -2,9 +2,10 @@ import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { isDataRecovered, recoverData } from '@/shared/sync';
+
 import { countUnavailableRoutines } from '../api/count-unavailable-routines';
 import { ROUTINES_PER_PAGE, listRoutines, type Routine } from '../api/list-routines';
-import { areRoutinesRecovered, recoverRoutines } from '../api/recover-routines';
 
 export type LoadedRoutines = ReturnType<typeof useRoutines>;
 
@@ -29,7 +30,7 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
       const limit = Math.max(loadedCount.current, ROUTINES_PER_PAGE);
       const savedRoutines = await listRoutines(database, { isAvailable, limit });
       const savedUnavailableCount = await countUnavailableRoutines(database);
-      const isRecovered = await areRoutinesRecovered(database);
+      const isRecovered = await isDataRecovered(database);
       setRoutines(savedRoutines);
       setUnavailableCount(savedUnavailableCount);
       setIsRecovering(!isRecovered);
@@ -65,9 +66,9 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
 
   const recoverMissingRoutines = useCallback(async () => {
     try {
-      if (await areRoutinesRecovered(database)) return;
+      if (await isDataRecovered(database)) return;
 
-      await recoverRoutines(database);
+      await recoverData(database);
       await loadRoutines();
     } catch {
       setIsRecovering(false);

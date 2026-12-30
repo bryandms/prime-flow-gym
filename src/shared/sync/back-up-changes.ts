@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { getSupabaseClient } from '@/shared/auth';
 import { runInTransaction } from '@/shared/database';
 
-import { getBackup, recordBackupResult } from '../model/backup';
+import { getBackup, recordBackupResult } from './backup';
 
 type PendingRoutine = {
   id: string;
@@ -16,7 +16,7 @@ type PendingRoutine = {
 };
 
 /** Only one backup runs at a time. A request made meanwhile repeats it when it ends. */
-export async function backUpRoutines(database: SQLiteDatabase) {
+export async function backUpChanges(database: SQLiteDatabase) {
   const backup = getBackup(database);
   backup.isRequested = true;
   if (backup.isRunning) return;
@@ -24,13 +24,13 @@ export async function backUpRoutines(database: SQLiteDatabase) {
   backup.isRunning = true;
   while (backup.isRequested) {
     backup.isRequested = false;
-    const hasSucceeded = await backUpPendingRoutines(database);
+    const hasSucceeded = await backUpPendingChanges(database);
     recordBackupResult(backup, !hasSucceeded);
   }
   backup.isRunning = false;
 }
 
-async function backUpPendingRoutines(database: SQLiteDatabase) {
+async function backUpPendingChanges(database: SQLiteDatabase) {
   try {
     const routines = await listPendingRoutines(database);
     const lastEntryId = routines.at(-1)?.lastEntryId;

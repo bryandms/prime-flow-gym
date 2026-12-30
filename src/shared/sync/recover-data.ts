@@ -5,12 +5,12 @@ import { runInTransaction } from '@/shared/database';
 
 const RECOVERY_TIME_LIMIT = 10_000;
 
-export async function areRoutinesRecovered(database: SQLiteDatabase) {
+export async function isDataRecovered(database: SQLiteDatabase) {
   const recovery = await database.getFirstAsync('SELECT completed_at FROM recoveries');
   return recovery !== null;
 }
 
-export async function recoverRoutines(database: SQLiteDatabase) {
+export async function recoverData(database: SQLiteDatabase) {
   const routines = await downloadWithTimeLimit();
 
   // Saved together: if the app closes before, the next launch downloads everything again.
