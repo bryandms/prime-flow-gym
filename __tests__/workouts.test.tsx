@@ -351,6 +351,20 @@ it('changes the weight in steps of 2.5 and the reps one by one', async () => {
   expect(setValues()).toMatchObject({ reps: '999', weight: '999,99' });
 });
 
+it('completes a set without weight', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  await completeSet(1, { weight: '' });
+
+  const labels = ['Serie 1, 12 reps, Hecha', 'Serie 2, 10 reps × 25 kg, Ahora'];
+  await waitFor(() => expect(setLabels()).toEqual(labels));
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual(labels);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
