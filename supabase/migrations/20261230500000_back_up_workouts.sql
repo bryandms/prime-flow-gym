@@ -208,3 +208,85 @@ $$;
 
 revoke execute on function gym.push_changes_v4 (jsonb) from public;
 grant execute on function gym.push_changes_v4 (jsonb) to authenticated;
+
+-- Like gym.pull_changes_v3, with the workouts.
+create function gym.pull_changes_v4(previous_cursor bigint) returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'cursor', greatest(
+      previous_cursor,
+      (select max(server_seq) from gym.routines),
+      (select max(server_seq) from gym.exercises),
+      (select max(server_seq) from gym.routine_exercises),
+      (select max(server_seq) from gym.planned_sets),
+      (select max(server_seq) from gym.workouts),
+      (select max(server_seq) from gym.workout_exercises),
+      (select max(server_seq) from gym.workout_sets)
+    ),
+    'routines', (
+      select coalesce(jsonb_agg(routine), '[]')
+      from (
+        select id, name, is_available, created_at, updated_at, deleted_at
+        from gym.routines
+        where server_seq > previous_cursor
+      ) as routine
+    ),
+    'exercises', (
+      select coalesce(jsonb_agg(exercise), '[]')
+      from (
+        select id, name, created_at, updated_at
+        from gym.exercises
+        where server_seq > previous_cursor
+      ) as exercise
+    ),
+    'routine_exercises', (
+      select coalesce(jsonb_agg(routine_exercise), '[]')
+      from (
+        select id, routine_id, exercise_id, position, created_at, updated_at, deleted_at
+        from gym.routine_exercises
+        where server_seq > previous_cursor
+      ) as routine_exercise
+    ),
+    'planned_sets', (
+      select coalesce(jsonb_agg(planned_set), '[]')
+      from (
+        select id, routine_exercise_id, position, reps, weight, weight_unit, created_at, updated_at,
+          deleted_at
+        from gym.planned_sets
+        where server_seq > previous_cursor
+      ) as planned_set
+    ),
+    'workouts', (
+      select coalesce(jsonb_agg(workout), '[]')
+      from (
+        select id, routine_id, routine_name, started_at, finished_at, created_at, updated_at
+        from gym.workouts
+        where server_seq > previous_cursor
+      ) as workout
+    ),
+    'workout_exercises', (
+      select coalesce(jsonb_agg(workout_exercise), '[]')
+      from (
+        select id, workout_id, exercise_id, name, position, created_at, updated_at
+        from gym.workout_exercises
+        where server_seq > previous_cursor
+      ) as workout_exercise
+    ),
+    'workout_sets', (
+      select coalesce(jsonb_agg(workout_set), '[]')
+      from (
+        select id, workout_exercise_id, position, planned_reps, planned_weight, weight_unit, reps,
+          weight, completed_at, created_at, updated_at
+        from gym.workout_sets
+        where server_seq > previous_cursor
+      ) as workout_set
+    )
+  );
+$$;
+
+revoke execute on function gym.pull_changes_v4 (bigint) from public;
+grant execute on function gym.pull_changes_v4 (bigint) to authenticated;

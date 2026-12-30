@@ -104,7 +104,15 @@ const changesWithUnitPerExercise = {
   routine_exercises: [{ ...routineExercise, weight_unit: 'lb' }],
 };
 
-const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
+const noChanges = {
+  routines: [],
+  exercises: [],
+  routine_exercises: [],
+  planned_sets: [],
+  workouts: [],
+  workout_exercises: [],
+  workout_sets: [],
+};
 
 /** Postgres writes the dates of the rows above in another way. */
 const serverDates = {
@@ -199,12 +207,13 @@ it('returns every row of the user, beyond 1_000', async () => {
     planned_sets: manySets,
   });
 
-  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v3(0) AS reply');
+  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v4(0) AS reply');
 
   // One value in one row, which the row limit of Supabase cannot cut.
   expect(replies).toHaveLength(1);
   const { reply } = replies[0] as { reply: typeof changes };
   expect(reply).toEqual({
+    ...noChanges,
     cursor: expect.any(Number),
     routines: expect.any(Array),
     exercises: [{ ...exercise, ...serverDates }],
@@ -678,6 +687,47 @@ it('rejects a workout in progress', async () => {
   expect(await runSql('SELECT id FROM gym.workouts')).toEqual([]);
 });
 
+it('returns only the workouts saved after the cursor', async () => {
+  await pushChanges(users.owner, changes);
+  const { cursor } = await pullChanges(users.owner, 0);
+
+  await pushChanges(users.owner, changesWithWorkout);
+
+  const news = await pullChanges(users.owner, cursor);
+  expect(news).toEqual({
+    ...noChanges,
+    cursor: expect.any(Number),
+    workouts: [
+      {
+        ...workout,
+        ...serverDates,
+        started_at: '2026-01-01T10:00:00+00:00',
+        finished_at: '2026-01-01T10:48:20.12+00:00',
+      },
+    ],
+    workout_exercises: [{ ...workoutExercise, ...serverDates }],
+    workout_sets: expect.any(Array),
+  });
+  expect(news.workout_sets).toHaveLength(2);
+  expect(news.workout_sets).toEqual(
+    expect.arrayContaining([
+      { ...completedSet, ...serverDates, completed_at: '2026-01-01T10:05:00+00:00' },
+      { ...pendingSet, ...serverDates },
+    ]),
+  );
+  expect(await pullChanges(users.owner, news.cursor)).toEqual({
+    ...noChanges,
+    cursor: news.cursor,
+  });
+
+  // A repeated upload does not make the phones download the workout again.
+  await pushChanges(users.owner, changesWithWorkout);
+  expect(await pullChanges(users.owner, news.cursor)).toEqual({
+    ...noChanges,
+    cursor: news.cursor,
+  });
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -700,12 +750,12 @@ function pushChangesWithUnitPerExercise(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes_v2(changes => $1)', [JSON.stringify(batch)]);
 }
 
-type Download = typeof changes & { cursor: number };
+type Download = typeof changesWithWorkout & { cursor: number };
 
 async function pullChanges(userId: string, previousCursor: number) {
   const [{ reply }] = await runAsUser(
     userId,
-    'SELECT gym.pull_changes_v3(previous_cursor => $1) AS reply',
+    'SELECT gym.pull_changes_v4(previous_cursor => $1) AS reply',
     [previousCursor],
   );
   return reply as Download;
