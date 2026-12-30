@@ -61,6 +61,25 @@ it('lists exercises in the order they were added', async () => {
   ]);
 });
 
+it('keeps unsaved routine changes when adding an exercise', async () => {
+  await openNewRoutine('Rutina A');
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Rutina de pecho');
+  await fireEvent(
+    screen.getByRole('switch', { name: 'Disponible para entrenar' }),
+    'valueChange',
+    false,
+  );
+
+  await addExercise('Press de banca', [{ reps: '12' }]);
+
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('Rutina de pecho')).toBeOnTheScreen();
+  expect(screen.getByRole('switch', { name: 'Disponible para entrenar' })).toHaveProp(
+    'value',
+    false,
+  );
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
