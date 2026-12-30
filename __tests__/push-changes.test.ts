@@ -770,6 +770,39 @@ it('does not let a user read the workouts of another or add to them', async () =
   ]);
 });
 
+it('still accepts changes from the previous app', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  const newRoutine = { ...routine, id: '00000000-0000-4000-8000-00000000000f', name: 'Rutina B' };
+  const batchOfPreviousApp = {
+    routines: [newRoutine],
+    exercises: [],
+    routine_exercises: [],
+    planned_sets: [{ ...firstSet, reps: 8, updated_at: '2026-01-02T00:00:00.000Z' }],
+  };
+
+  await runAsUser(users.owner, 'SELECT gym.push_changes_v3(changes => $1)', [
+    JSON.stringify(batchOfPreviousApp),
+  ]);
+
+  const [{ reply }] = await runAsUser(
+    users.owner,
+    'SELECT gym.pull_changes_v3(previous_cursor => 0) AS reply',
+  );
+  expect(reply).toEqual({
+    cursor: expect.any(Number),
+    routines: expect.arrayContaining([
+      { ...routine, ...serverDates },
+      { ...newRoutine, ...serverDates },
+    ]),
+    exercises: [{ ...exercise, ...serverDates }],
+    routine_exercises: [{ ...routineExercise, ...serverDates }],
+    planned_sets: expect.arrayContaining([
+      { ...firstSet, ...serverDates, reps: 8, updated_at: '2026-01-02T00:00:00+00:00' },
+      { ...secondSet, ...serverDates },
+    ]),
+  });
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
