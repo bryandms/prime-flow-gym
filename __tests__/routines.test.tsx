@@ -840,6 +840,22 @@ it('backs up an offline edit when the connection returns', async () => {
   );
 });
 
+it('backs up an edit made while the same routine is uploading', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  const resumeServer = pauseServer();
+  await renameRoutine('Rutina A', 'Rutina B');
+  await screen.findByText('Rutina B');
+  await waitFor(() => expect(listUploads()).toEqual([['Rutina A'], ['Rutina B']]));
+
+  await renameRoutine('Rutina B', 'Rutina C');
+  await screen.findByText('Rutina C');
+  await act(async () => resumeServer());
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina C' })]),
+  );
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
