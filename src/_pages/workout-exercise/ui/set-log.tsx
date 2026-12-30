@@ -7,7 +7,7 @@ import {
   type Workout,
   type WorkoutExercise,
 } from '@/entities/workout';
-import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { useSetLog } from '../model/use-set-log';
 import { SetFields } from './set-fields';
@@ -19,7 +19,15 @@ export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
   const router = useRouter();
   const { name, sets } = exercise;
   const doneCount = countDoneExercises(workout.exercises);
-  const { form, currentIndex, chooseSet, completeCurrentSet } = useSetLog(exercise, { onSaved });
+  const {
+    form,
+    currentIndex,
+    isSaving,
+    hasSaveFailed,
+    editUnlessSaving,
+    chooseSet,
+    completeCurrentSet,
+  } = useSetLog(exercise, { onSaved });
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
@@ -44,7 +52,7 @@ export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
               position={index + 1}
               set={set}
               isCurrent={index === currentIndex}
-              onPress={() => chooseSet(index)}
+              onPress={() => editUnlessSaving(() => chooseSet(index))}
             />
           ))}
         </View>
@@ -53,8 +61,23 @@ export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
         <Button label="Elegir otro ejercicio" onPress={() => router.back()} />
       ) : (
         <>
-          <SetFields key={currentIndex} form={form} index={currentIndex} />
-          <Button label={`Completar serie ${currentIndex + 1}`} onPress={completeCurrentSet} />
+          <SetFields
+            key={currentIndex}
+            form={form}
+            index={currentIndex}
+            onEdit={editUnlessSaving}
+          />
+          {hasSaveFailed && (
+            <ErrorMessage
+              message="No se pudo guardar la serie. Inténtalo de nuevo."
+              style={styles.saveError}
+            />
+          )}
+          <Button
+            label={`Completar serie ${currentIndex + 1}`}
+            isLoading={isSaving}
+            onPress={completeCurrentSet}
+          />
         </>
       )}
     </KeyboardAvoidingView>
@@ -76,6 +99,9 @@ const styles = StyleSheet.create({
     color: colors.mutedText,
     fontFamily: fonts.body,
     fontSize: fontSizes.small,
+  },
+  saveError: {
+    textAlign: 'center',
   },
   title: {
     color: colors.text,

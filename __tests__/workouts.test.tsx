@@ -389,6 +389,28 @@ it('does not complete a set with invalid reps or weight', async () => {
   expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
 });
 
+it('keeps the values when the set cannot be saved', async () => {
+  const saveError = 'No se pudo guardar la serie. Inténtalo de nuevo.';
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  runOnDatabase(`
+    CREATE TRIGGER reject_sets BEFORE UPDATE ON workout_sets
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await completeSet(1, { reps: '11', weight: '22,5' });
+
+  expect(await screen.findByText(saveError)).toBeOnTheScreen();
+  expect(setValues()).toEqual({ reps: '11', weight: '22,5', weightUnit: 'kg' });
+  expect(setLabels()[0]).toBe('Serie 1, 12 reps × 20 kg, Ahora');
+
+  runOnDatabase('DROP TRIGGER reject_sets');
+  await completeSet(1);
+  await waitFor(() => expect(setLabels()[0]).toBe('Serie 1, 11 reps × 22,5 kg, Hecha'));
+  expect(screen.queryByText(saveError)).not.toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';

@@ -9,9 +9,14 @@ import { NumberField } from './number-field';
 
 const WEIGHT_STEP = 2.5;
 
-type SetFieldsProps = { form: SetsFormState; index: number };
+type SetFieldsProps = {
+  form: SetsFormState;
+  index: number;
+  /** Runs the change of a field, or ignores it when the sets cannot change. */
+  onEdit: (edit: () => void) => void;
+};
 
-export function SetFields({ form: { control, setValue }, index }: SetFieldsProps) {
+export function SetFields({ form: { control, setValue }, index, onEdit }: SetFieldsProps) {
   const reps = useController({ control, name: `sets.${index}.reps` });
   const weight = useController({ control, name: `sets.${index}.weight` });
   const weightUnit = useWatch({ control, name: `sets.${index}.weightUnit` });
@@ -20,11 +25,13 @@ export function SetFields({ form: { control, setValue }, index }: SetFieldsProps
   const weightError = weight.fieldState.error;
 
   function changeReps(text: string) {
-    setValue(`sets.${index}.reps`, text, { shouldValidate: repsError !== undefined });
+    onEdit(() => setValue(`sets.${index}.reps`, text, { shouldValidate: repsError !== undefined }));
   }
 
   function changeWeight(text: string) {
-    setValue(`sets.${index}.weight`, text, { shouldValidate: weightError !== undefined });
+    onEdit(() =>
+      setValue(`sets.${index}.weight`, text, { shouldValidate: weightError !== undefined }),
+    );
   }
 
   return (

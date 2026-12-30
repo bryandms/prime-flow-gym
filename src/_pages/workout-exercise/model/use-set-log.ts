@@ -1,3 +1,4 @@
+import { usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
@@ -14,12 +15,25 @@ export function useSetLog({ sets }: WorkoutExercise, { onSaved }: SetLogOptions)
   const database = useSQLiteContext();
   const form = useSetsForm(toSetsInput(sets));
   const [chosenIndex, setChosenIndex] = useState<number>();
+  const [isSaving, setIsSaving] = useState(false);
+  const [hasSaveFailed, setHasSaveFailed] = useState(false);
+  usePreventRemove(isSaving, () => {});
 
   const isPending = (index: number) => sets[index].completedAt === null;
   const currentIndex =
     chosenIndex !== undefined && isPending(chosenIndex)
       ? chosenIndex
       : sets.findIndex(({ completedAt }) => completedAt === null);
+
+  // What is being saved was already read, so an edit made now would be lost.
+  function editUnlessSaving(edit: () => void) {
+    if (!isSaving) edit();
+  }
+
+  function chooseSet(index: number) {
+    setChosenIndex(index);
+    setHasSaveFailed(false);
+  }
 
   async function completeCurrentSet() {
     const isValid = await form.trigger([
@@ -29,9 +43,25 @@ export function useSetLog({ sets }: WorkoutExercise, { onSaved }: SetLogOptions)
     if (!isValid) return;
 
     const { reps, weight } = setSchema.parse(form.getValues(`sets.${currentIndex}`));
-    await completeSet(database, { id: sets[currentIndex].id, reps, weight });
-    await onSaved();
+    setIsSaving(true);
+    setHasSaveFailed(false);
+    try {
+      await completeSet(database, { id: sets[currentIndex].id, reps, weight });
+      await onSaved();
+    } catch {
+      setHasSaveFailed(true);
+    } finally {
+      setIsSaving(false);
+    }
   }
 
-  return { form, currentIndex, chooseSet: setChosenIndex, completeCurrentSet };
+  return {
+    form,
+    currentIndex,
+    isSaving,
+    hasSaveFailed,
+    editUnlessSaving,
+    chooseSet,
+    completeCurrentSet,
+  };
 }
