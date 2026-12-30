@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 
 import { colors } from '@/shared/ui';
 
-import { startInForeground } from '../test-support/app-state';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
@@ -529,6 +529,34 @@ it('backs up an offline exercise once when the connection returns', async () => 
   expect(listUploads().length - uploadsWhileOffline).toBe(1);
 });
 
+it('backs up exercises created before this version', async () => {
+  startWithExercisesOnlyOnThePhone();
+  serverRoutines.push({
+    id: '1',
+    name: 'Rutina A',
+    is_available: true,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+    deleted_at: null,
+  });
+
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  await waitFor(() => expect(serverExercises).not.toEqual([]));
+  await act(async () => leaveAndReturnToApp());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(serverExercises).toEqual([expect.objectContaining({ id: '2', name: 'Press de banca' })]);
+  expect(serverRoutineExercises).toEqual([
+    expect.objectContaining({ routine_id: '1', exercise_id: '2', position: 1, weight_unit: 'lb' }),
+  ]);
+  expect(serverPlannedSets).toEqual([
+    expect.objectContaining({ routine_exercise_id: '3', position: 1, reps: 12, weight: 22.5 }),
+    expect.objectContaining({ routine_exercise_id: '3', position: 2, reps: 10, weight: null }),
+  ]);
+  expect(listUploads()).toHaveLength(1);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -558,6 +586,61 @@ function startWithPreviousVersion() {
       ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 1),
       ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z', 0);
     PRAGMA user_version = 4;
+  `);
+}
+
+/** Leaves the device as the version that did not back up exercises did, with one of them. */
+function startWithExercisesOnlyOnThePhone() {
+  runOnDatabase(`
+    CREATE TABLE routines (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      is_available INTEGER NOT NULL DEFAULT 1,
+      deleted_at TEXT
+    );
+    CREATE TABLE recoveries (completed_at TEXT NOT NULL);
+    CREATE TABLE outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, routine_id TEXT NOT NULL);
+    CREATE TABLE exercises (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE routine_exercises (
+      id TEXT PRIMARY KEY NOT NULL,
+      routine_id TEXT NOT NULL REFERENCES routines (id),
+      exercise_id TEXT NOT NULL REFERENCES exercises (id),
+      position INTEGER NOT NULL,
+      weight_unit TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX routine_exercises_by_routine ON routine_exercises (routine_id, position);
+    CREATE TABLE planned_sets (
+      id TEXT PRIMARY KEY NOT NULL,
+      routine_exercise_id TEXT NOT NULL REFERENCES routine_exercises (id),
+      position INTEGER NOT NULL,
+      reps INTEGER NOT NULL,
+      weight REAL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX planned_sets_by_exercise ON planned_sets (routine_exercise_id, position);
+    INSERT INTO recoveries (completed_at) VALUES ('2026-01-01T00:00:00.000Z');
+    INSERT INTO routines (id, name, created_at, updated_at)
+      VALUES ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+    INSERT INTO exercises (id, name, created_at, updated_at)
+      VALUES ('2', 'Press de banca', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    INSERT INTO routine_exercises
+      (id, routine_id, exercise_id, position, weight_unit, created_at, updated_at)
+      VALUES ('3', '1', '2', 1, 'lb', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    INSERT INTO planned_sets
+      (id, routine_exercise_id, position, reps, weight, created_at, updated_at) VALUES
+      ('4', '3', 1, 12, 22.5, '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z'),
+      ('5', '3', 2, 10, NULL, '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    PRAGMA user_version = 5;
   `);
 }
 
