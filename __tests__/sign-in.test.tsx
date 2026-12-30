@@ -159,6 +159,20 @@ it('shows and hides the password', async () => {
   expect(screen.getByLabelText('Contraseña')).toHaveProp('secureTextEntry', true);
 });
 
+it('signs in from the keyboard only once', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  const resumeServer = pauseServer();
+  await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+
+  await fireEvent(screen.getByLabelText('Contraseña'), 'submitEditing');
+  await fireEvent(screen.getByLabelText('Contraseña'), 'submitEditing');
+  await act(async () => resumeServer());
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
 async function signIn({ email, password }: typeof account) {
   await fireEvent.changeText(await screen.findByLabelText('Correo'), email);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), password);

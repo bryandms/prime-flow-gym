@@ -1,7 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getSupabaseClient } from '@/shared/auth';
@@ -18,8 +26,10 @@ import {
 
 import { credentialsSchema, type Credentials } from '../model/credentials-schema';
 import { signInErrorMessage } from '../model/sign-in-error-message';
+import { LoadedBar } from './loaded-bar';
 
 export function SignInScreen() {
+  const passwordInputRef = useRef<TextInputInstance>(null);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const {
     control,
@@ -40,65 +50,98 @@ export function SignInScreen() {
     }
   }
 
+  const submit = handleSubmit(signIn);
+
   return (
     <SafeAreaView style={styles.screen}>
-      <Text accessibilityRole="header" style={styles.title}>
-        PrimeFlow Gym
-      </Text>
-      <Text style={styles.label}>Correo</Text>
-      <Controller
-        control={control}
-        name="email"
-        render={({ field, fieldState }) => (
-          <>
-            <TextInput
-              accessibilityLabel="Correo"
-              onBlur={field.onBlur}
-              onChangeText={field.onChange}
-              style={[styles.input, fieldState.error && styles.inputWithError]}
-              value={field.value}
-            />
-            {fieldState.error && <ErrorMessage message={fieldState.error.message} />}
-          </>
-        )}
-      />
-      <Text style={styles.label}>Contraseña</Text>
-      <Controller
-        control={control}
-        name="password"
-        render={({ field, fieldState }) => (
-          <>
-            <View>
-              <TextInput
-                accessibilityLabel="Contraseña"
-                onBlur={field.onBlur}
-                onChangeText={field.onChange}
-                secureTextEntry={!isPasswordVisible}
-                style={[
-                  styles.input,
-                  styles.passwordInput,
-                  fieldState.error && styles.inputWithError,
-                ]}
-                value={field.value}
-              />
-              <View style={styles.passwordToggle}>
-                <IconButton
-                  icon={isPasswordVisible ? 'eye-off' : 'eye'}
-                  label={isPasswordVisible ? 'Ocultar contraseña' : 'Ver contraseña'}
-                  onPress={() => setIsPasswordVisible(!isPasswordVisible)}
-                />
-              </View>
+      <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
+        <View style={styles.content}>
+          <ScrollView
+            contentContainerStyle={styles.form}
+            keyboardShouldPersistTaps="handled"
+            style={styles.scroll}
+          >
+            <LoadedBar />
+            <View style={styles.heading}>
+              <Text accessibilityRole="header" style={styles.title}>
+                PrimeFlow Gym
+              </Text>
+              <Text style={styles.introduction}>
+                Entra una vez. Después puedes entrenar sin conexión.
+              </Text>
             </View>
-            {fieldState.error && <ErrorMessage message={fieldState.error.message} />}
-          </>
-        )}
-      />
-      {errors.root && <ErrorMessage message={errors.root.message} style={styles.signInError} />}
-      <Button
-        label={isSubmitting ? 'Entrando…' : 'Entrar'}
-        isLoading={isSubmitting}
-        onPress={handleSubmit(signIn)}
-      />
+            <Text style={styles.label}>Correo</Text>
+            <Controller
+              control={control}
+              name="email"
+              render={({ field, fieldState }) => (
+                <>
+                  <TextInput
+                    accessibilityLabel="Correo"
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    onBlur={field.onBlur}
+                    onChangeText={field.onChange}
+                    onSubmitEditing={() => passwordInputRef.current?.focus()}
+                    returnKeyType="next"
+                    style={[styles.input, fieldState.error && styles.inputWithError]}
+                    submitBehavior="submit"
+                    value={field.value}
+                  />
+                  {fieldState.error && <ErrorMessage message={fieldState.error.message} />}
+                </>
+              )}
+            />
+            <Text style={[styles.label, styles.passwordLabel]}>Contraseña</Text>
+            <Controller
+              control={control}
+              name="password"
+              render={({ field, fieldState }) => (
+                <>
+                  <View>
+                    <TextInput
+                      ref={passwordInputRef}
+                      accessibilityLabel="Contraseña"
+                      autoCapitalize="none"
+                      autoComplete="current-password"
+                      autoCorrect={false}
+                      onBlur={field.onBlur}
+                      onChangeText={field.onChange}
+                      onSubmitEditing={() => {
+                        if (!isSubmitting) submit();
+                      }}
+                      returnKeyType="done"
+                      secureTextEntry={!isPasswordVisible}
+                      style={[
+                        styles.input,
+                        styles.passwordInput,
+                        fieldState.error && styles.inputWithError,
+                      ]}
+                      value={field.value}
+                    />
+                    <View style={styles.passwordToggle}>
+                      <IconButton
+                        icon={isPasswordVisible ? 'eye-off' : 'eye'}
+                        label={isPasswordVisible ? 'Ocultar contraseña' : 'Ver contraseña'}
+                        onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+                      />
+                    </View>
+                  </View>
+                  {fieldState.error && <ErrorMessage message={fieldState.error.message} />}
+                </>
+              )}
+            />
+          </ScrollView>
+          {errors.root && <ErrorMessage message={errors.root.message} style={styles.signInError} />}
+          <Button
+            label={isSubmitting ? 'Entrando…' : 'Entrar'}
+            isLoading={isSubmitting}
+            onPress={submit}
+          />
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -106,21 +149,51 @@ export function SignInScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    gap: spacing.medium,
-    padding: spacing.extraLarge,
     backgroundColor: colors.background,
+  },
+  keyboardArea: {
+    flex: 1,
+  },
+  // Separate from the keyboard area, which replaces its own bottom padding.
+  content: {
+    flex: 1,
+    gap: spacing.extraLarge,
+    paddingHorizontal: spacing.extraLarge,
+    paddingBottom: spacing.extraLarge,
+  },
+  // Takes only the height it needs, and shrinks so the keyboard never covers the button.
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  form: {
+    gap: spacing.extraSmall,
+    paddingTop: 88,
+  },
+  heading: {
+    gap: spacing.small,
+    marginTop: 32,
+    marginBottom: spacing.extraLarge,
   },
   title: {
     color: colors.text,
     fontFamily: fonts.heading,
-    fontSize: fontSizes.title,
+    fontSize: fontSizes.display,
     fontWeight: '700',
+  },
+  introduction: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
   },
   label: {
     color: colors.text,
     fontFamily: fonts.body,
     fontSize: fontSizes.small,
     fontWeight: '700',
+  },
+  passwordLabel: {
+    marginTop: spacing.small,
   },
   input: {
     minHeight: 56,
