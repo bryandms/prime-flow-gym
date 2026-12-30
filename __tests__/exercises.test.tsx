@@ -260,7 +260,7 @@ it('does not save a set with an invalid weight', async () => {
 
   expect(await screen.findAllByText(message)).toHaveLength(1);
   expect(weightInput(2)).toHaveStyle({ borderColor: colors.error });
-  for (const invalidWeight of ['1000', '-5', '1,2,3', 'veinte']) {
+  for (const invalidWeight of ['1000', '-5', '1,2,3', ',', '.', '1,125', ',125', 'veinte']) {
     await fireEvent.changeText(weightInput(2), '');
     await waitFor(() => expect(screen.queryByText(message)).not.toBeOnTheScreen());
     await fireEvent.changeText(weightInput(2), invalidWeight);
@@ -347,6 +347,21 @@ it('stays on the sets until saving ends', async () => {
   await act(async () => resumeQueries());
   expect(await screen.findByRole('header', { name: 'Editar rutina' })).toBeOnTheScreen();
   expect(await screen.findAllByText('Press de banca')).toHaveLength(1);
+});
+
+it('accepts a weight without its leading zero', async () => {
+  await openNewRoutine('Rutina A');
+
+  await addExercise('Elevaciones', [
+    { reps: '12', weight: ',5' },
+    { reps: '10', weight: '.25' },
+  ]);
+
+  await openExercise('Elevaciones');
+  expect(savedSets()).toEqual([
+    ['1', '12', '0,5 kg'],
+    ['2', '10', '0,25 kg'],
+  ]);
 });
 
 /** Turns on airplane mode. */

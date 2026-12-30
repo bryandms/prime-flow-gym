@@ -15,7 +15,7 @@ const setSchema = z.object({
   weight: z
     .string()
     .trim()
-    .regex(/^(\d+([.,]\d{0,2})?)?$/, WEIGHT_MESSAGE)
+    .regex(/^(\d+([.,]\d{0,2})?|[.,]\d{1,2})?$/, WEIGHT_MESSAGE)
     .transform((text) => (text === '' ? null : Number(text.replace(',', '.'))))
     .pipe(z.number().min(0.01, WEIGHT_MESSAGE).max(999.99, WEIGHT_MESSAGE).nullable()),
 });
