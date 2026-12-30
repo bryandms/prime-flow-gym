@@ -893,6 +893,29 @@ it('discards the changes when leaving without saving', async () => {
   ]);
 });
 
+it('does not save invalid sets of a saved exercise', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12', weight: '20' }]);
+
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(1), '0');
+  await fireEvent.changeText(weightInput(1), '1000');
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  expect(await screen.findByText('Escribe repeticiones entre 1 y 999.')).toBeOnTheScreen();
+  expect(
+    screen.getByText('Escribe un peso entre 0,01 y 999,99, o déjalo vacío.'),
+  ).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  expect(await screen.findByText('Agrega al menos una serie.')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+
+  await reopenRoutine('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '12', '20', 'kg']]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
