@@ -958,6 +958,34 @@ it('keeps the workout in progress when it cannot be added to the outbox', async 
   expect(serverWorkoutSets).toHaveLength(2);
 });
 
+it('backs up workouts finished before this version', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  const recoverRequests = loseConnection();
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11', weight: '22,5' });
+  await returnToExercises();
+  await finishWithPendingExercises();
+  await press('Listo');
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  await screen.unmount();
+  returnToVersionWithoutBackup();
+  recoverRequests();
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await waitFor(() => expect(serverWorkouts).toHaveLength(2));
+  expect(serverWorkoutExercises).toHaveLength(2);
+  expect(serverWorkoutSets).toHaveLength(4);
+  expect(serverWorkoutSets.filter(({ completed_at: completedAt }) => completedAt)).toEqual([
+    expect.objectContaining({ planned_reps: 12, planned_weight: 20, reps: 11, weight: 22.5 }),
+  ]);
+  const uploads = listWorkoutUploads();
+  await returnToApp();
+  expect(listWorkoutUploads()).toEqual(uploads);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -1019,6 +1047,14 @@ function startWithPreviousVersion() {
       ('4', '3', 1, 12, 20, '${date}', '${date}'),
       ('5', '3', 2, 10, NULL, '${date}', '${date}');
     PRAGMA user_version = 9;
+  `);
+}
+
+/** Leaves the device as the version that did workouts but did not back them up. */
+function returnToVersionWithoutBackup() {
+  runOnDatabase(`
+    DELETE FROM outbox WHERE table_name IN ('workouts', 'workout_exercises', 'workout_sets');
+    PRAGMA user_version = 10;
   `);
 }
 

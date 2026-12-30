@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 10;
+const DATABASE_VERSION = 11;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -32,6 +32,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await queueSetsOfPendingExercises(database);
     }
     if (currentVersion < 10) await createWorkouts(database);
+    if (currentVersion < 11) await queueFinishedWorkouts(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -214,5 +215,28 @@ function createWorkouts(database: SQLiteDatabase) {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX workout_sets_by_exercise ON workout_sets (workout_exercise_id, position);
+  `);
+}
+
+// One in progress is queued when it finishes.
+function queueFinishedWorkouts(database: SQLiteDatabase) {
+  return database.execAsync(`
+    INSERT INTO outbox (table_name, row_id)
+      SELECT 'workouts', id FROM workouts
+      WHERE finished_at IS NOT NULL
+      ORDER BY finished_at;
+    INSERT INTO outbox (table_name, row_id)
+      SELECT 'workout_exercises', workout_exercises.id
+      FROM workout_exercises
+      JOIN workouts ON workouts.id = workout_exercises.workout_id
+      WHERE workouts.finished_at IS NOT NULL
+      ORDER BY workouts.finished_at, workout_exercises.position;
+    INSERT INTO outbox (table_name, row_id)
+      SELECT 'workout_sets', workout_sets.id
+      FROM workout_sets
+      JOIN workout_exercises ON workout_exercises.id = workout_sets.workout_exercise_id
+      JOIN workouts ON workouts.id = workout_exercises.workout_id
+      WHERE workouts.finished_at IS NOT NULL
+      ORDER BY workouts.finished_at, workout_exercises.position, workout_sets.position;
   `);
 }
