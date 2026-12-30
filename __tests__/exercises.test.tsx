@@ -9,6 +9,7 @@ import { startSignedIn } from '../test-support/secure-store';
 import {
   listUploads,
   loseConnection,
+  loseReplies,
   serverExercises,
   serverPlannedSets,
   serverRoutineExercises,
@@ -568,6 +569,24 @@ it('keeps pending routine changes when updating from the previous version', asyn
     expect(serverRoutines).toEqual([expect.objectContaining({ id: '1', name: 'Rutina A' })]),
   );
   expect(serverRoutineExercises).toEqual([expect.objectContaining({ routine_id: '1' })]);
+});
+
+it('does not duplicate an exercise when the reply to its upload was lost', async () => {
+  await openNewRoutine('Rutina A');
+  await waitFor(() => expect(serverRoutines).toHaveLength(1));
+  const recoverReplies = loseReplies();
+  await addExercise('Press de banca', [{ reps: '12' }, { reps: '10' }]);
+  await waitFor(() => expect(serverExercises).toHaveLength(1));
+  const uploadsWithoutReply = listUploads().length;
+
+  recoverReplies();
+  await act(async () => leaveAndReturnToApp());
+  await waitFor(() => expect(listUploads()).toHaveLength(uploadsWithoutReply + 1));
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(serverExercises).toEqual([expect.objectContaining({ name: 'Press de banca' })]);
+  expect(serverRoutineExercises).toHaveLength(1);
+  expect(serverPlannedSets.map(({ reps }) => reps)).toEqual([12, 10]);
 });
 
 /** Turns on airplane mode, until the returned function is called. */
