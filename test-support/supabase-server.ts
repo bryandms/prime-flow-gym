@@ -25,17 +25,48 @@ type ServerPlannedSet = DeletableRow & {
   weight_unit: string;
 };
 
+type ServerWorkout = ServerRow & {
+  routine_id: string;
+  routine_name: string;
+  started_at: string;
+  finished_at: string;
+};
+
+type ServerWorkoutExercise = ServerRow & {
+  workout_id: string;
+  exercise_id: string;
+  name: string;
+  position: number;
+};
+
+type ServerWorkoutSet = ServerRow & {
+  workout_exercise_id: string;
+  position: number;
+  planned_reps: number;
+  planned_weight: number | null;
+  weight_unit: string;
+  reps: number | null;
+  weight: number | null;
+  completed_at: string | null;
+};
+
 type Changes = {
   routines: ServerRoutine[];
   exercises: ServerExercise[];
   routine_exercises: ServerRoutineExercise[];
   planned_sets: ServerPlannedSet[];
+  workouts: ServerWorkout[];
+  workout_exercises: ServerWorkoutExercise[];
+  workout_sets: ServerWorkoutSet[];
 };
 
 export let serverRoutines: ServerRoutine[] = [];
 export let serverExercises: ServerExercise[] = [];
 export let serverRoutineExercises: ServerRoutineExercise[] = [];
 export let serverPlannedSets: ServerPlannedSet[] = [];
+export let serverWorkouts: ServerWorkout[] = [];
+export let serverWorkoutExercises: ServerWorkoutExercise[] = [];
+export let serverWorkoutSets: ServerWorkoutSet[] = [];
 
 type Numbering = { content: string; serverSeq: number };
 
@@ -54,14 +85,17 @@ export function startSupabaseServer() {
   serverExercises = [];
   serverRoutineExercises = [];
   serverPlannedSets = [];
+  serverWorkouts = [];
+  serverWorkoutExercises = [];
+  serverWorkoutSets = [];
   numberings.clear();
   downloads = [];
   refreshTokens = ['refresh-token'];
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/rpc/push_changes_v3') return receiveChanges(request);
-    if (pathname === '/rest/v1/rpc/pull_changes_v3') return sendChanges(request);
+    if (pathname === '/rest/v1/rpc/push_changes_v4') return receiveChanges(request);
+    if (pathname === '/rest/v1/rpc/pull_changes_v4') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -102,8 +136,9 @@ function renewSession(request?: RequestInit) {
 }
 
 /**
- * Follows the rules of `gym.push_changes_v3`: everything is saved or nothing is. The newest version
- * of each row wins, and its deletion always wins. The names of exercises are only added.
+ * Follows the rules of `gym.push_changes_v4`: everything is saved or nothing is. The newest version
+ * of each row wins, and its deletion always wins. The names of exercises and the workouts are only
+ * added, and only finished workouts are accepted.
  */
 function receiveChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
@@ -115,7 +150,9 @@ function receiveChanges(request?: RequestInit) {
     return respond(409, { code: '23503', message: 'violates foreign key constraint' });
   }
 
-  if (changes.planned_sets.some((row) => !row.weight_unit)) {
+  const hasSetWithoutUnit = changes.planned_sets.some((row) => !row.weight_unit);
+  const hasWorkoutInProgress = changes.workouts.some((row) => !row.finished_at);
+  if (hasSetWithoutUnit || hasWorkoutInProgress) {
     return respond(400, { code: '23502', message: 'violates not-null constraint' });
   }
 
@@ -123,6 +160,9 @@ function receiveChanges(request?: RequestInit) {
   addMissingRows(serverExercises, changes.exercises);
   saveNewestRows(serverRoutineExercises, changes.routine_exercises);
   saveNewestRows(serverPlannedSets, changes.planned_sets);
+  addMissingRows(serverWorkouts, changes.workouts);
+  addMissingRows(serverWorkoutExercises, changes.workout_exercises);
+  addMissingRows(serverWorkoutSets, changes.workout_sets);
   return new Response(null, { status: 204 });
 }
 
@@ -130,10 +170,18 @@ function hasMissingParent(changes: Changes) {
   const routineIds = listIds(serverRoutines, changes.routines);
   const exerciseIds = listIds(serverExercises, changes.exercises);
   const routineExerciseIds = listIds(serverRoutineExercises, changes.routine_exercises);
+  const workoutIds = listIds(serverWorkouts, changes.workouts);
+  const workoutExerciseIds = listIds(serverWorkoutExercises, changes.workout_exercises);
   return (
     changes.routine_exercises.some(
       (row) => !routineIds.has(row.routine_id) || !exerciseIds.has(row.exercise_id),
-    ) || changes.planned_sets.some((row) => !routineExerciseIds.has(row.routine_exercise_id))
+    ) ||
+    changes.planned_sets.some((row) => !routineExerciseIds.has(row.routine_exercise_id)) ||
+    changes.workouts.some((row) => !routineIds.has(row.routine_id)) ||
+    changes.workout_exercises.some(
+      (row) => !workoutIds.has(row.workout_id) || !exerciseIds.has(row.exercise_id),
+    ) ||
+    changes.workout_sets.some((row) => !workoutExerciseIds.has(row.workout_exercise_id))
   );
 }
 
@@ -161,7 +209,7 @@ function replaces(change: DeletableRow, savedRow: DeletableRow) {
   return Date.parse(change.updated_at) > Date.parse(savedRow.updated_at);
 }
 
-/** Like `gym.pull_changes_v3`, replies with the rows changed after the cursor, in no order. */
+/** Like `gym.pull_changes_v4`, replies with the rows changed after the cursor, in no order. */
 function sendChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
@@ -175,6 +223,9 @@ function sendChanges(request?: RequestInit) {
     exercises: listChangedRows(serverExercises, previousCursor),
     routine_exercises: listChangedRows(serverRoutineExercises, previousCursor),
     planned_sets: listChangedRows(serverPlannedSets, previousCursor),
+    workouts: listChangedRows(serverWorkouts, previousCursor),
+    workout_exercises: listChangedRows(serverWorkoutExercises, previousCursor),
+    workout_sets: listChangedRows(serverWorkoutSets, previousCursor),
   };
   downloads.push(changes);
   const cursor = Math.max(
@@ -186,7 +237,15 @@ function sendChanges(request?: RequestInit) {
 
 /** Tests change the rows directly, so the changes get their numbers when a download asks for them. */
 function numberChanges() {
-  const rows = [serverRoutines, serverExercises, serverRoutineExercises, serverPlannedSets].flat();
+  const rows = [
+    serverRoutines,
+    serverExercises,
+    serverRoutineExercises,
+    serverPlannedSets,
+    serverWorkouts,
+    serverWorkoutExercises,
+    serverWorkoutSets,
+  ].flat();
   for (const row of rows) {
     const content = JSON.stringify(row);
     if (numberings.get(row)?.content === content) continue;
@@ -201,13 +260,12 @@ function listChangedRows<Row extends ServerRow>(rows: Row[], previousCursor: num
     .reverse();
 }
 
-function withPostgresDates<Row extends ServerRow & { deleted_at?: string | null }>(row: Row): Row {
-  return {
-    ...row,
-    created_at: asPostgresDate(row.created_at),
-    updated_at: asPostgresDate(row.updated_at),
-    ...(row.deleted_at && { deleted_at: asPostgresDate(row.deleted_at) }),
-  };
+function withPostgresDates<Row extends ServerRow>(row: Row): Row {
+  const values = Object.entries(row).map(([column, value]) => [
+    column,
+    column.endsWith('_at') && value ? asPostgresDate(value) : value,
+  ]);
+  return Object.fromEntries(values);
 }
 
 function isAuthorized(headers: Headers) {
@@ -224,7 +282,7 @@ export function countDownloads() {
 }
 
 function isDownload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/pull_changes_v3');
+  return String(address).includes('/rest/v1/rpc/pull_changes_v4');
 }
 
 /** The rows the last download returned. */
@@ -249,7 +307,7 @@ function readUploads(): Changes[] {
 }
 
 function isUpload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/push_changes_v3');
+  return String(address).includes('/rest/v1/rpc/push_changes_v4');
 }
 
 export function countSignInRequests() {

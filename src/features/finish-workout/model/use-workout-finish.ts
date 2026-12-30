@@ -19,20 +19,20 @@ export function useWorkoutFinish() {
   const [isFinishing, setIsFinishing] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
 
-  async function finish({ id }: Workout) {
+  async function finish(workout: Workout) {
     if (isFinishing) return;
 
     setIsFinishing(true);
     setHasFailed(false);
     try {
-      await finishWorkout(database, id);
+      await finishWorkout(database, workout);
     } catch {
       setIsFinishing(false);
       setHasFailed(true);
       return;
     }
     router.dismissTo('/');
-    router.push({ pathname: '/workouts/[id]/summary', params: { id } });
+    router.push({ pathname: '/workouts/[id]/summary', params: { id: workout.id } });
   }
 
   function finishOrAsk(workout: Workout) {

@@ -39,4 +39,36 @@ export const SYNCED_TABLES: SyncedTable[] = [
     ],
     editableColumns: ['position', 'reps', 'weight', 'weight_unit', 'updated_at', 'deleted_at'],
   },
+  {
+    name: 'workouts',
+    columns: [
+      'id',
+      'routine_id',
+      'routine_name',
+      'started_at',
+      'finished_at',
+      'created_at',
+      'updated_at',
+    ],
+  },
+  {
+    name: 'workout_exercises',
+    columns: ['id', 'workout_id', 'exercise_id', 'name', 'position', 'created_at', 'updated_at'],
+  },
+  {
+    name: 'workout_sets',
+    columns: [
+      'id',
+      'workout_exercise_id',
+      'position',
+      'planned_reps',
+      'planned_weight',
+      'weight_unit',
+      'reps',
+      'weight',
+      'completed_at',
+      'created_at',
+      'updated_at',
+    ],
+  },
 ];

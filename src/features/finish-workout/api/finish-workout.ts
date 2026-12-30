@@ -1,15 +1,26 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { runInTransaction } from '@/shared/database';
+import type { Workout } from '@/entities/workout';
+import { saveWithBackup } from '@/shared/sync';
 
-export async function finishWorkout(database: SQLiteDatabase, id: string) {
-  const now = new Date().toISOString();
-  await runInTransaction(database, () =>
-    database.runAsync(
+/** The workout is backed up now, because one in progress exists only on its device. */
+export async function finishWorkout(database: SQLiteDatabase, workout: Workout) {
+  await saveWithBackup(database, async () => {
+    const { changes } = await database.runAsync(
       `UPDATE workouts
        SET finished_at = $now, updated_at = $now
        WHERE id = $id AND finished_at IS NULL`,
-      { $id: id, $now: now },
-    ),
-  );
+      { $id: workout.id, $now: new Date().toISOString() },
+    );
+    return changes === 0 ? [] : listRows(workout);
+  });
+}
+
+function listRows({ id, exercises }: Workout) {
+  const sets = exercises.flatMap((exercise) => exercise.sets);
+  return [
+    { table: 'workouts', id },
+    ...exercises.map((exercise) => ({ table: 'workout_exercises', id: exercise.id })),
+    ...sets.map((set) => ({ table: 'workout_sets', id: set.id })),
+  ];
 }

@@ -1240,6 +1240,9 @@ it('backs up a removed exercise', async () => {
     exercises: [],
     routine_exercises: [expect.objectContaining({ id: serverRoutineExercises[0].id })],
     planned_sets: [],
+    workouts: [],
+    workout_exercises: [],
+    workout_sets: [],
   });
   await signInOnAnotherDevice();
   await openEditor('Rutina A');

@@ -5,7 +5,15 @@ import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
+import {
+  loseConnection,
+  serverExercises,
+  serverRoutines,
+  serverWorkoutExercises,
+  serverWorkoutSets,
+  serverWorkouts,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 type SetValues = { reps: string; weight?: string };
 type ExerciseValues = { name: string; weightUnit?: 'kg' | 'lb'; sets: SetValues[] };
@@ -766,6 +774,102 @@ it('rejects a second workout in progress in the database', async () => {
     `);
 
   expect(insertAnotherWorkout).toThrow(/UNIQUE constraint failed: .*one_workout_in_progress/);
+});
+
+it('backs up a workout with its exercises and sets when it finishes', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress, flyes]);
+  jest.setSystemTime(new Date('2026-12-28T10:00:00.000Z'));
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  jest.setSystemTime(new Date('2026-12-28T10:05:00.000Z'));
+  await completeSet(1, { reps: '11', weight: '22,5' });
+  await screen.findByRole('button', { name: 'Completar serie 2' });
+
+  jest.setSystemTime(new Date('2026-12-28T10:48:20.000Z'));
+  await press('Finalizar');
+  await confirmFinish();
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+
+  await waitFor(() =>
+    expect(serverWorkouts).toEqual([
+      {
+        id: expect.any(String),
+        routine_id: serverRoutines[0].id,
+        routine_name: 'Rutina A',
+        started_at: expect.stringMatching(/^2026-12-28T10:00:0/),
+        finished_at: expect.stringMatching(/^2026-12-28T10:48:2/),
+        created_at: expect.any(String),
+        updated_at: expect.any(String),
+      },
+    ]),
+  );
+  const [benchPressId, flyesId] = ['Press de banca', 'Aperturas'].map(
+    (exerciseName) => serverExercises.find(({ name }) => name === exerciseName)!.id,
+  );
+  const dates = { created_at: expect.any(String), updated_at: expect.any(String) };
+  expect(serverWorkoutExercises).toHaveLength(2);
+  expect(serverWorkoutExercises).toEqual(
+    expect.arrayContaining([
+      {
+        ...dates,
+        id: expect.any(String),
+        workout_id: serverWorkouts[0].id,
+        exercise_id: benchPressId,
+        name: 'Press de banca',
+        position: 1,
+      },
+      {
+        ...dates,
+        id: expect.any(String),
+        workout_id: serverWorkouts[0].id,
+        exercise_id: flyesId,
+        name: 'Aperturas',
+        position: 2,
+      },
+    ]),
+  );
+  const [benchPressCopyId, flyesCopyId] = [benchPressId, flyesId].map(
+    (exerciseId) =>
+      serverWorkoutExercises.find(({ exercise_id: savedId }) => savedId === exerciseId)!.id,
+  );
+  const notDone = { reps: null, weight: null, completed_at: null };
+  expect(serverWorkoutSets).toHaveLength(3);
+  expect(serverWorkoutSets).toEqual(
+    expect.arrayContaining([
+      {
+        ...dates,
+        id: expect.any(String),
+        workout_exercise_id: benchPressCopyId,
+        position: 1,
+        planned_reps: 12,
+        planned_weight: 20,
+        weight_unit: 'kg',
+        reps: 11,
+        weight: 22.5,
+        completed_at: expect.stringMatching(/^2026-12-28T10:05:0/),
+      },
+      {
+        ...dates,
+        ...notDone,
+        id: expect.any(String),
+        workout_exercise_id: benchPressCopyId,
+        position: 2,
+        planned_reps: 10,
+        planned_weight: 25,
+        weight_unit: 'kg',
+      },
+      {
+        ...dates,
+        ...notDone,
+        id: expect.any(String),
+        workout_exercise_id: flyesCopyId,
+        position: 1,
+        planned_reps: 15,
+        planned_weight: null,
+        weight_unit: 'kg',
+      },
+    ]),
+  );
 });
 
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
