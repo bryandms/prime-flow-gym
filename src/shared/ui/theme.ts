@@ -27,6 +27,7 @@ export const fontSizes = {
   panelTitle: 34,
   title: 40,
   display: 52,
+  hero: 132,
 };
 
 export const opacities = {

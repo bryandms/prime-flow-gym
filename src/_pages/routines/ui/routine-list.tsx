@@ -23,10 +23,18 @@ const RECOVERY_ERROR = 'No se pudieron recuperar tus rutinas.';
 type RoutineListProps = {
   loadedRoutines: LoadedRoutines;
   emptyState: ReactNode;
+  header?: ReactNode;
+  renderAction?: (routine: Routine) => ReactNode;
   footer?: ReactNode;
 };
 
-export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListProps) {
+export function RoutineList({
+  loadedRoutines,
+  emptyState,
+  header,
+  renderAction,
+  footer,
+}: RoutineListProps) {
   const {
     routines,
     isRecovering,
@@ -51,6 +59,7 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
   if (routines.length === 0) {
     return (
       <>
+        {header}
         {isRecovering && <EmptyMessage message={RECOVERY_PROGRESS} />}
         {hasRecoveryError && <LoadError message={RECOVERY_ERROR} onRetry={retryLoading} />}
         {!isRecovering && !hasRecoveryError && emptyState}
@@ -67,6 +76,7 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
       keyExtractor={(routine) => routine.id}
       maintainVisibleContentPosition={{ disabled: true }}
       onEndReached={loadNextRoutines}
+      ListHeaderComponent={<>{header}</>}
       ListFooterComponent={
         <>
           {isRecovering && <Text style={styles.recoveryProgress}>{RECOVERY_PROGRESS}</Text>}
@@ -77,7 +87,7 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
           {footer}
         </>
       }
-      renderItem={({ item }) => <RoutineCard routine={item} />}
+      renderItem={({ item }) => <RoutineCard routine={item}>{renderAction?.(item)}</RoutineCard>}
     />
   );
 }

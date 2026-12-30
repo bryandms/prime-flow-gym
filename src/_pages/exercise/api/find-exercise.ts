@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { WeightUnit } from '@/entities/exercise';
+import type { WeightUnit } from '@/shared/weight';
 
 export type SavedSet = {
   id: string;

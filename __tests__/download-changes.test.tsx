@@ -99,6 +99,9 @@ it('downloads everything once when updating from the previous version', async ()
   await openAppWithTwoRoutines();
   await screen.unmount();
   runOnDatabase(`
+    DROP TABLE workout_sets;
+    DROP TABLE workout_exercises;
+    DROP TABLE workouts;
     ALTER TABLE routine_exercises ADD COLUMN weight_unit TEXT NOT NULL DEFAULT 'kg';
     ALTER TABLE planned_sets DROP COLUMN weight_unit;
     ALTER TABLE recoveries DROP COLUMN last_server_seq;

@@ -1,34 +1,44 @@
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, ErrorMessage, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
+import { Button } from './button';
+import { ErrorMessage } from './error-message';
+import { colors, fonts, fontSizes, radii, spacing } from './theme';
 
-type DeletePanelProps = {
-  routineName: string;
-  isDeleting: boolean;
-  hasFailed: boolean;
+type ConfirmationPanelProps = {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  /** While it runs, the panel cannot be closed. */
+  isRunning: boolean;
+  errorMessage?: string;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-export function DeletePanel({
-  routineName,
-  isDeleting,
-  hasFailed,
+/** Asks at the bottom of the screen, over it, before doing something. */
+export function ConfirmationPanel({
+  title,
+  message,
+  confirmLabel,
+  cancelLabel,
+  isRunning,
+  errorMessage,
   onConfirm,
   onCancel,
-}: DeletePanelProps) {
+}: ConfirmationPanelProps) {
   const insets = useSafeAreaInsets();
 
-  function cancelUnlessDeleting() {
-    if (!isDeleting) onCancel();
+  function cancelUnlessRunning() {
+    if (!isRunning) onCancel();
   }
 
   return (
     <Modal
       animationType="fade"
       navigationBarTranslucent
-      onRequestClose={cancelUnlessDeleting}
+      onRequestClose={cancelUnlessRunning}
       statusBarTranslucent
       transparent
     >
@@ -38,14 +48,12 @@ export function DeletePanel({
           style={[styles.panel, { paddingBottom: spacing.extraLarge + insets.bottom }]}
         >
           <Text accessibilityRole="header" style={styles.title}>
-            {`¿Eliminar ${routineName}?`}
+            {title}
           </Text>
-          <Text style={styles.message}>No podrás recuperarla.</Text>
-          {hasFailed && (
-            <ErrorMessage message="No se pudo eliminar la rutina. Inténtalo de nuevo." />
-          )}
-          <Button label="Eliminar rutina" isLoading={isDeleting} onPress={onConfirm} />
-          <Button label="Cancelar" variant="plain" onPress={cancelUnlessDeleting} />
+          <Text style={styles.message}>{message}</Text>
+          {errorMessage !== undefined && <ErrorMessage message={errorMessage} />}
+          <Button label={confirmLabel} isLoading={isRunning} onPress={onConfirm} />
+          <Button label={cancelLabel} variant="plain" onPress={cancelUnlessRunning} />
         </View>
       </View>
     </Modal>

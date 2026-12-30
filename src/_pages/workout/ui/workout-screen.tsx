@@ -1,0 +1,89 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ElapsedTime, PlatesBar, WorkoutLoadError, useWorkout } from '@/entities/workout';
+import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
+import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+
+import { ExerciseRow } from './exercise-row';
+
+export function WorkoutScreen() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { workout, hasLoadError, loadWorkout } = useWorkout(id);
+  const workoutFinish = useWorkoutFinish();
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <ScreenHeader
+        title={workout?.routineName ?? ''}
+        action={workout && <ElapsedTime workout={workout} />}
+        onBack={() => router.back()}
+      />
+      {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
+      {workout && (
+        <>
+          <ScrollView contentContainerStyle={styles.content}>
+            <PlatesBar workout={workout} />
+            <View>
+              <Text accessibilityRole="header" style={styles.title}>
+                Elige un ejercicio
+              </Text>
+              <Text style={styles.hint}>
+                Hazlos en cualquier orden. Puedes dejar uno a medias y volver.
+              </Text>
+            </View>
+            <View>
+              {workout.exercises.map((exercise) => (
+                <ExerciseRow
+                  key={exercise.id}
+                  exercise={exercise}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/workouts/[id]/exercises/[workoutExerciseId]',
+                      params: { id, workoutExerciseId: exercise.id },
+                    })
+                  }
+                />
+              ))}
+            </View>
+          </ScrollView>
+          <FinishError workoutFinish={workoutFinish} />
+          <Button
+            label="Finalizar entrenamiento"
+            isLoading={workoutFinish.isFinishing}
+            variant="secondary"
+            onPress={() => workoutFinish.finishOrAsk(workout)}
+          />
+          <FinishPanel workout={workout} workoutFinish={workoutFinish} />
+        </>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    paddingHorizontal: spacing.extraLarge,
+    paddingTop: spacing.small,
+    paddingBottom: spacing.extraLarge,
+    backgroundColor: colors.background,
+  },
+  content: {
+    gap: spacing.medium,
+    paddingBottom: spacing.medium,
+  },
+  title: {
+    color: colors.text,
+    fontFamily: fonts.heading,
+    fontSize: fontSizes.title,
+    fontWeight: '700',
+  },
+  hint: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+  },
+});

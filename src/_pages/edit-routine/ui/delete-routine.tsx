@@ -2,11 +2,10 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
-import { Button } from '@/shared/ui';
+import { Button, ConfirmationPanel } from '@/shared/ui';
 
 import { deleteRoutine } from '../api/delete-routine';
 import type { SavedRoutine } from '../api/find-routine';
-import { DeletePanel } from './delete-panel';
 
 export function DeleteRoutine({ routine }: { routine: SavedRoutine }) {
   const router = useRouter();
@@ -37,10 +36,15 @@ export function DeleteRoutine({ routine }: { routine: SavedRoutine }) {
     <>
       <Button label="Eliminar rutina" variant="secondary" onPress={askForConfirmation} />
       {isConfirming && (
-        <DeletePanel
-          routineName={routine.name}
-          isDeleting={isDeleting}
-          hasFailed={hasFailed}
+        <ConfirmationPanel
+          title={`¿Eliminar ${routine.name}?`}
+          message="No podrás recuperarla."
+          confirmLabel="Eliminar rutina"
+          cancelLabel="Cancelar"
+          isRunning={isDeleting}
+          errorMessage={
+            hasFailed ? 'No se pudo eliminar la rutina. Inténtalo de nuevo.' : undefined
+          }
           onConfirm={deleteAndReturn}
           onCancel={() => setIsConfirming(false)}
         />

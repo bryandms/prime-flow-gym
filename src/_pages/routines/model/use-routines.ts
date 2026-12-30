@@ -2,6 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { findWorkoutInProgress, type Workout } from '@/entities/workout';
 import { isDataRecovered, recoverData, useDownloadCount } from '@/shared/sync';
 
 import { countUnavailableRoutines } from '../api/count-unavailable-routines';
@@ -14,6 +15,7 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
   const isFocused = useIsFocused();
   const downloadCount = useDownloadCount();
   const [routines, setRoutines] = useState<Routine[]>();
+  const [workoutInProgress, setWorkoutInProgress] = useState<Workout | null>(null);
   const [unavailableCount, setUnavailableCount] = useState(0);
   const [isRecovering, setIsRecovering] = useState(false);
   const [hasRecoveryError, setHasRecoveryError] = useState(false);
@@ -31,8 +33,10 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
       const limit = Math.max(loadedCount.current, ROUTINES_PER_PAGE);
       const savedRoutines = await listRoutines(database, { isAvailable, limit });
       const savedUnavailableCount = await countUnavailableRoutines(database);
+      const savedWorkout = await findWorkoutInProgress(database);
       const isRecovered = await isDataRecovered(database);
       setRoutines(savedRoutines);
+      setWorkoutInProgress(savedWorkout);
       setUnavailableCount(savedUnavailableCount);
       setIsRecovering(!isRecovered);
       setHasRecoveryError(false);
@@ -92,12 +96,14 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
 
   return {
     routines,
+    workoutInProgress,
     unavailableCount,
     isRecovering,
     hasRecoveryError,
     hasLoadError,
     // Only one error fits under the list, and retrying the recovery reloads the pages too.
     hasNextPageError: hasNextPageError && !hasRecoveryError,
+    loadRoutines,
     retryLoading,
     loadNextRoutines,
   };

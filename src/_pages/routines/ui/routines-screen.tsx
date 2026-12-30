@@ -17,18 +17,26 @@ import {
 } from '@/shared/ui';
 
 import { useRoutines } from '../model/use-routines';
+import { useWorkoutStart } from '../model/use-workout-start';
 import { RoutineList } from './routine-list';
+import { StartWorkout } from './start-workout';
+import { WorkoutInProgressCard } from './workout-in-progress-card';
 
 export function RoutinesScreen() {
   const loadedRoutines = useRoutines({ isAvailable: true });
   const {
     routines,
+    workoutInProgress,
     unavailableCount,
     isRecovering,
     hasRecoveryError,
     hasLoadError,
     hasNextPageError,
+    loadRoutines,
   } = loadedRoutines;
+  const { startingRoutineId, failedRoutineId, startAndOpen } = useWorkoutStart({
+    onStarted: loadRoutines,
+  });
   const hasNoSavedRoutines = routines?.length === 0 && unavailableCount === 0;
   const showsError = hasLoadError || (hasNoSavedRoutines && hasRecoveryError) || hasNextPageError;
   const hasNoRoutines = hasNoSavedRoutines && !isRecovering && !hasRecoveryError;
@@ -49,6 +57,16 @@ export function RoutinesScreen() {
         emptyState={
           hasNoRoutines ? <NoRoutines /> : <EmptyMessage message="No tienes rutinas disponibles." />
         }
+        header={workoutInProgress && <WorkoutInProgressCard workout={workoutInProgress} />}
+        renderAction={(routine) => (
+          <StartWorkout
+            routine={routine}
+            canStart={!workoutInProgress}
+            isStarting={startingRoutineId === routine.id}
+            hasFailed={failedRoutineId === routine.id}
+            onStart={() => startAndOpen(routine.id)}
+          />
+        )}
         footer={unavailableCount > 0 && <UnavailableRoutinesLink count={unavailableCount} />}
       />
     </SafeAreaView>

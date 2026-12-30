@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 9;
+const DATABASE_VERSION = 10;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -31,6 +31,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await moveWeightUnitToSets(database);
       await queueSetsOfPendingExercises(database);
     }
+    if (currentVersion < 10) await createWorkouts(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -172,5 +173,46 @@ function queueSetsOfPendingExercises(database: SQLiteDatabase) {
       WHERE sets_to_upload.id = planned_sets.id;
     INSERT INTO outbox (table_name, row_id) SELECT 'planned_sets', id FROM sets_to_upload;
     DROP TABLE sets_to_upload;
+  `);
+}
+
+// Names and planned values are copies, so changes to the routine never reach them.
+function createWorkouts(database: SQLiteDatabase) {
+  return database.execAsync(`
+    CREATE TABLE workouts (
+      id TEXT PRIMARY KEY NOT NULL,
+      routine_id TEXT NOT NULL REFERENCES routines (id),
+      routine_name TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      finished_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX one_workout_in_progress
+      ON workouts (finished_at IS NULL) WHERE finished_at IS NULL;
+    CREATE TABLE workout_exercises (
+      id TEXT PRIMARY KEY NOT NULL,
+      workout_id TEXT NOT NULL REFERENCES workouts (id),
+      exercise_id TEXT NOT NULL REFERENCES exercises (id),
+      name TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX workout_exercises_by_workout ON workout_exercises (workout_id, position);
+    CREATE TABLE workout_sets (
+      id TEXT PRIMARY KEY NOT NULL,
+      workout_exercise_id TEXT NOT NULL REFERENCES workout_exercises (id),
+      position INTEGER NOT NULL,
+      planned_reps INTEGER NOT NULL,
+      planned_weight REAL,
+      weight_unit TEXT NOT NULL,
+      reps INTEGER,
+      weight REAL,
+      completed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX workout_sets_by_exercise ON workout_sets (workout_exercise_id, position);
   `);
 }

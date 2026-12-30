@@ -1,4 +1,5 @@
 import type { SetsInput } from '@/entities/exercise';
+import { formatWeight } from '@/shared/weight';
 
 import type { SavedExercise } from '../api/find-exercise';
 
@@ -8,7 +9,7 @@ export function toSetsInput({ sets }: SavedExercise): SetsInput {
     sets: sets.map(({ id, reps, weight, weightUnit }) => ({
       savedId: id,
       reps: String(reps),
-      weight: weight === null ? '' : String(weight).replace('.', ','),
+      weight: formatWeight(weight),
       weightUnit,
     })),
   };

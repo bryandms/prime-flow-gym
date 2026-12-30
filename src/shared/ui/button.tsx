@@ -51,8 +51,24 @@ const variants = {
     button: { minHeight: 64, backgroundColor: colors.accent },
     label: { color: colors.textOnAccent, fontSize: fontSizes.button },
   },
+  compactPrimary: {
+    button: {
+      minHeight: 52,
+      paddingHorizontal: spacing.huge,
+      backgroundColor: colors.accent,
+    },
+    label: { color: colors.textOnAccent, fontSize: fontSizes.body },
+  },
   secondary: {
     button: { minHeight: 48, backgroundColor: colors.raisedSurface },
+    label: { color: colors.text, fontSize: fontSizes.body },
+  },
+  compactSecondary: {
+    button: {
+      minHeight: 48,
+      paddingHorizontal: spacing.medium,
+      backgroundColor: colors.raisedSurface,
+    },
     label: { color: colors.text, fontSize: fontSizes.body },
   },
   plain: {
