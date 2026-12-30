@@ -256,6 +256,42 @@ it('leaves an exercise unfinished and resumes it later', async () => {
   ]);
 });
 
+it('completes the sets of an exercise in any order', async () => {
+  const threeSets: ExerciseValues = {
+    name: 'Fondos',
+    sets: [{ reps: '12' }, { reps: '10' }, { reps: '8' }],
+  };
+  await openAppWithRoutine('Rutina A', [threeSets]);
+  await startWorkout('Rutina A');
+  await openExercise('Fondos');
+
+  await fireEvent.changeText(repsInput(), '11');
+  await chooseSet(3);
+  await completeSet(3, { reps: '7' });
+
+  await waitFor(() =>
+    expect(setLabels()).toEqual([
+      'Serie 1, 12 reps, Ahora',
+      'Serie 2, 10 reps, Pendiente',
+      'Serie 3, 7 reps, Hecha',
+    ]),
+  );
+  expect(setValues()).toMatchObject({ reps: '11' });
+  await chooseSet(2);
+  await completeSet(2);
+  await waitFor(() =>
+    expect(setLabels()).toEqual([
+      'Serie 1, 12 reps, Ahora',
+      'Serie 2, 10 reps, Hecha',
+      'Serie 3, 7 reps, Hecha',
+    ]),
+  );
+
+  await chooseSet(3);
+  expect(setLabels()[0]).toBe('Serie 1, 12 reps, Ahora');
+  expect(setValues()).toMatchObject({ reps: '11' });
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
