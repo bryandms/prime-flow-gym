@@ -325,6 +325,54 @@ it('limits future dates of exercises and sets', async () => {
   ]);
 });
 
+it('does not let a user change or remove the exercises of another', async () => {
+  await pushChanges(users.owner, changes);
+  const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
+  const laterDate = '2026-01-02T00:00:00.000Z';
+  const removal = { updated_at: laterDate, deleted_at: laterDate };
+  const strangerRoutine = { ...routine, id: '10000000-0000-4000-8000-00000000000a' };
+  const strangerExercise = { ...exercise, id: '10000000-0000-4000-8000-00000000000b' };
+  const strangerParents = { routine_id: strangerRoutine.id, exercise_id: strangerExercise.id };
+  const strangerRoutineExercise = {
+    ...routineExercise,
+    ...strangerParents,
+    id: '10000000-0000-4000-8000-00000000000c',
+  };
+
+  // Their own parents pass the references, so only row level security can stop them.
+  await expect(
+    pushChanges(users.stranger, {
+      ...noChanges,
+      routines: [strangerRoutine],
+      exercises: [strangerExercise],
+      routine_exercises: [{ ...routineExercise, ...strangerParents, ...removal }],
+    }),
+  ).rejects.toThrow('row-level security');
+  await expect(
+    pushChanges(users.stranger, {
+      routines: [strangerRoutine],
+      exercises: [strangerExercise],
+      routine_exercises: [strangerRoutineExercise],
+      planned_sets: [{ ...firstSet, routine_exercise_id: strangerRoutineExercise.id, ...removal }],
+    }),
+  ).rejects.toThrow('row-level security');
+  for (const table of ['routine_exercises', 'planned_sets']) {
+    // Without reading any column, so the rule for reading does not hide the rows.
+    await runAsUser(users.stranger, `UPDATE gym.${table} SET deleted_at = now()`);
+    await expect(
+      runAsUser(users.owner, `UPDATE gym.${table} SET user_id = '${users.stranger}'`),
+    ).rejects.toThrow('permission denied');
+  }
+
+  expect(await runSql('SELECT id, weight_unit, deleted_at FROM gym.routine_exercises')).toEqual([
+    { id: routineExercise.id, weight_unit: 'lb', deleted_at: null },
+  ]);
+  expect(await runSql('SELECT id, reps, deleted_at FROM gym.planned_sets ORDER BY id')).toEqual([
+    { id: firstSet.id, reps: 12, deleted_at: null },
+    { id: secondSet.id, reps: 10, deleted_at: null },
+  ]);
+});
+
 function pushChanges(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes_v2(changes => $1)', [JSON.stringify(batch)]);
 }
