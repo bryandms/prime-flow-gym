@@ -992,6 +992,20 @@ it('backs up offline set changes when the connection returns', async () => {
   expect(uploadedSetIds).not.toContain(firstSetId);
 });
 
+it('does not record a change when no set was edited', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12', weight: '22,5' }, { reps: '10' }]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(2));
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  const uploads = listUploads().length;
+
+  await openExercise('Press de banca');
+  await saveSets();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(listUploads()).toHaveLength(uploads);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
