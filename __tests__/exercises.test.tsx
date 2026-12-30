@@ -1202,6 +1202,30 @@ it('backs up a removed exercise', async () => {
   expect(exerciseNames()).toEqual(['Aperturas']);
 });
 
+it('restores an exercise whose removal was already backed up', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12', weight: '20' }, { reps: '10' }]);
+  await addExercise('Aperturas', [{ reps: '15' }]);
+  await removeExercise('Press de banca');
+  await screen.findByText('Press de banca quitado');
+  await waitFor(() =>
+    expect(serverRoutineExercises[0]).toMatchObject({ deleted_at: expect.any(String) }),
+  );
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(5));
+
+  await signInOnAnotherDevice();
+  await openEditor('Rutina A');
+  await screen.findByText('Press de banca');
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas']);
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '10', '', 'kg'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
