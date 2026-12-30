@@ -52,6 +52,11 @@ export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved
     if (!isLocked) handleSubmit(saveAndLeave)();
   }
 
+  // What is being saved was already read, so an edit made now would be lost.
+  function editUnlessSaving(edit: () => void) {
+    if (!isSaving) edit();
+  }
+
   function addSet() {
     const { reps, weight } = getValues('sets').at(-1) ?? EMPTY_SET;
     append({ reps, weight });
@@ -89,7 +94,10 @@ export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved
           control={control}
           name="weightUnit"
           render={({ field }) => (
-            <WeightUnitSelector value={field.value} onChange={field.onChange} />
+            <WeightUnitSelector
+              value={field.value}
+              onChange={(unit) => editUnlessSaving(() => field.onChange(unit))}
+            />
           )}
         />
         <SetTableHeader />
@@ -99,17 +107,26 @@ export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved
             control={control}
             index={index}
             weightUnit={weightUnit}
-            onRemove={() => removeSet(index)}
+            onRemove={() => editUnlessSaving(() => removeSet(index))}
           />
         ))}
         {errors.sets?.root && <ErrorMessage message={errors.sets.root.message} />}
         <View style={styles.setActions}>
           <View style={styles.setAction}>
-            <Button label="Agregar serie" icon="plus" variant="secondary" onPress={addSet} />
+            <Button
+              label="Agregar serie"
+              icon="plus"
+              variant="secondary"
+              onPress={() => editUnlessSaving(addSet)}
+            />
           </View>
           {fields.length > 1 && (
             <View style={styles.setAction}>
-              <Button label="Igualar todas" variant="secondary" onPress={equalizeSets} />
+              <Button
+                label="Igualar todas"
+                variant="secondary"
+                onPress={() => editUnlessSaving(equalizeSets)}
+              />
             </View>
           )}
         </View>
@@ -120,7 +137,8 @@ export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved
           key={removedSet.fieldId}
           message={`Serie ${removedSet.index + 1} quitada`}
           actionLabel="Deshacer"
-          onAction={() => restoreSet(removedSet)}
+          isTimed={!isSaving}
+          onAction={() => editUnlessSaving(() => restoreSet(removedSet))}
           onTimeout={() => setRemovedSet(undefined)}
         />
       )}

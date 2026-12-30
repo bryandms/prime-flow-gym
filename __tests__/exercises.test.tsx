@@ -1413,6 +1413,44 @@ it('lists an exercise whose sets were all removed, to add sets or remove it', as
   await waitFor(() => expect(screen.queryByText('0 series')).not.toBeOnTheScreen());
 });
 
+it('does not change the sets while they are being saved', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }, { reps: '10' }, { reps: '8' }]);
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+  const setsBeingSaved = [
+    ['1', '12', '', 'kg'],
+    ['2', '8', '', 'kg'],
+  ];
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+  expect(savedSets()).toEqual(setsBeingSaved);
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+  expect(savedSets()).toEqual(setsBeingSaved);
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  expect(savedSets()).toEqual(setsBeingSaved);
+  await fireEvent.press(screen.getByRole('button', { name: 'Igualar todas' }));
+  expect(savedSets()).toEqual(setsBeingSaved);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  expect(savedSets()).toEqual(setsBeingSaved);
+  await act(async () => jest.advanceTimersByTimeAsync(10_000));
+  await act(async () => resumeQueries());
+
+  await screen.findByText('No se pudo guardar el ejercicio. Inténtalo de nuevo.');
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+  expect(savedSets()).toEqual([
+    ['1', '12', '', 'kg'],
+    ['2', '10', '', 'kg'],
+    ['3', '8', '', 'kg'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
