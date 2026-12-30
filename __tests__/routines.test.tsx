@@ -1019,6 +1019,25 @@ it('backs up an offline deletion when the connection returns', async () => {
   );
 });
 
+it('does not recover deleted routines on another device', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  await askToDelete('Rutina A');
+  await confirmDeletion();
+  await waitFor(() =>
+    expect(serverRoutines).toContainEqual(
+      expect.objectContaining({ name: 'Rutina A', deleted_at: expect.any(String) }),
+    ),
+  );
+  await screen.unmount();
+
+  await signInOnAnotherDevice();
+
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();

@@ -95,7 +95,11 @@ function sendRoutines(request: RequestInit, searchParams: URLSearchParams) {
   if (headers.get('Accept-Profile') !== 'gym') throw new Error('Unexpected schema');
 
   const columns = searchParams.get('select')?.split(',') ?? [];
-  const routines = serverRoutines.map((routine) => ({
+  const leavesOutDeleted = searchParams.get('deleted_at') === 'is.null';
+  const requestedRoutines = serverRoutines.filter(
+    (routine) => !leavesOutDeleted || routine.deleted_at === null,
+  );
+  const routines = requestedRoutines.map((routine) => ({
     ...routine,
     created_at: asPostgresDate(routine.created_at),
     updated_at: asPostgresDate(routine.updated_at),

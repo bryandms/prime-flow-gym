@@ -52,6 +52,7 @@ async function downloadRoutines() {
     .schema('gym')
     .from('routines')
     .select('id, name, is_available, created_at, updated_at')
+    .is('deleted_at', null)
     // The library would retry for seconds before failing, and the screen already offers a retry.
     .retry(false);
   if (error) throw error;
