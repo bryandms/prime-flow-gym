@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ElapsedTime, WorkoutLoadError, useWorkout } from '@/entities/workout';
+import { ElapsedTime, WorkoutLoadError, useWorkout, type Workout } from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, spacing } from '@/shared/ui';
 
@@ -16,7 +17,13 @@ export function WorkoutExerciseScreen() {
   }>();
   const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
+  const [isSavingSet, setIsSavingSet] = useState(false);
   const exercise = workout?.exercises.find((candidate) => candidate.id === workoutExerciseId);
+
+  // Until the set is saved, the workout still shows it as pending.
+  function finishUnlessSaving(loadedWorkout: Workout) {
+    if (!isSavingSet) workoutFinish.finishOrAsk(loadedWorkout);
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -30,7 +37,7 @@ export function WorkoutExerciseScreen() {
                 label="Finalizar"
                 isLoading={workoutFinish.isFinishing}
                 variant="compactSecondary"
-                onPress={() => workoutFinish.finishOrAsk(workout)}
+                onPress={() => finishUnlessSaving(workout)}
               />
             </View>
           )
@@ -40,7 +47,13 @@ export function WorkoutExerciseScreen() {
       <FinishError workoutFinish={workoutFinish} />
       {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
       {workout && exercise && (
-        <SetLog workout={workout} exercise={exercise} onSaved={loadWorkout} />
+        <SetLog
+          workout={workout}
+          exercise={exercise}
+          isSaving={isSavingSet}
+          onSavingChange={setIsSavingSet}
+          onSaved={loadWorkout}
+        />
       )}
       {workout && <FinishPanel workout={workout} workoutFinish={workoutFinish} />}
     </SafeAreaView>

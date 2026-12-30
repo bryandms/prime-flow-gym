@@ -674,6 +674,27 @@ it('shows no error when the button is pressed again before the list reloads', as
   expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
 });
 
+it('does not ask before finishing while the last set is being saved', async () => {
+  const question = '¿Finalizar con ejercicios pendientes?';
+  await openAppWithRoutine('Rutina A', [flyes]);
+  await startWorkout('Rutina A');
+  await openExercise('Aperturas');
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Completar serie 1' }));
+  await press('Finalizar');
+  expect(screen.queryByText(question)).not.toBeOnTheScreen();
+  await act(async () => resumeQueries());
+
+  expect(await screen.findByRole('button', { name: 'Elegir otro ejercicio' })).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(screen.queryByText(question)).not.toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Aperturas' })).toBeOnTheScreen();
+
+  await press('Finalizar');
+  expect(await screen.findByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';

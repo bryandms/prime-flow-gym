@@ -9,12 +9,13 @@ type FinishPanelProps = { workout: Workout; workoutFinish: WorkoutFinish };
 /** Asks before finishing, only when something is pending. */
 export function FinishPanel({ workout, workoutFinish }: FinishPanelProps) {
   const { isConfirming, isFinishing, hasFailed, finish, keepTraining } = workoutFinish;
-  if (!isConfirming) return null;
+  const pendingExercises = describePendingExercises(workout);
+  if (!isConfirming || !pendingExercises) return null;
 
   return (
     <ConfirmationPanel
       title="¿Finalizar con ejercicios pendientes?"
-      message={describePendingExercises(workout) ?? ''}
+      message={pendingExercises}
       confirmLabel="Finalizar entrenamiento"
       cancelLabel="Seguir entrenando"
       isRunning={isFinishing}

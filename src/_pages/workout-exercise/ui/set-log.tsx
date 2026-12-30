@@ -10,13 +10,13 @@ import {
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
-import { useSetLog } from '../model/use-set-log';
+import { useSetLog, type SetLogOptions } from '../model/use-set-log';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
 
-type SetLogProps = { workout: Workout; exercise: WorkoutExercise; onSaved: () => Promise<void> };
+type SetLogProps = SetLogOptions & { workout: Workout; exercise: WorkoutExercise };
 
-export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
+export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const router = useRouter();
   const isKeyboardOpen = useIsKeyboardOpen();
   const { name, sets } = exercise;
@@ -24,13 +24,12 @@ export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
   const {
     form,
     currentIndex,
-    isSaving,
     hasSaveFailed,
     editUnlessSaving,
     pressMainButton,
     chooseSet,
     completeCurrentSet,
-  } = useSetLog(exercise, { onSaved });
+  } = useSetLog(exercise, options);
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
@@ -81,7 +80,7 @@ export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
           )}
           <Button
             label={`Completar serie ${currentIndex + 1}`}
-            isLoading={isSaving}
+            isLoading={options.isSaving}
             onPress={() => pressMainButton(completeCurrentSet)}
           />
         </>

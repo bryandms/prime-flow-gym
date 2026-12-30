@@ -11,14 +11,20 @@ import { toSetsInput } from './to-sets-input';
 /** Longer than the time between the two taps of a double tap. */
 const PAUSE_AFTER_SAVING = 500;
 
-type SetLogOptions = { onSaved: () => Promise<void> };
+export type SetLogOptions = {
+  isSaving: boolean;
+  onSavingChange: (isSaving: boolean) => void;
+  onSaved: () => Promise<void>;
+};
 
 /** The form keeps what the user wrote in each set, also when they choose another one. */
-export function useSetLog({ sets }: WorkoutExercise, { onSaved }: SetLogOptions) {
+export function useSetLog(
+  { sets }: WorkoutExercise,
+  { isSaving, onSavingChange, onSaved }: SetLogOptions,
+) {
   const database = useSQLiteContext();
   const form = useSetsForm(toSetsInput(sets));
   const [chosenIndex, setChosenIndex] = useState<number>();
-  const [isSaving, setIsSaving] = useState(false);
   const [hasSaveFailed, setHasSaveFailed] = useState(false);
   const lastSaveTime = useRef(-Infinity);
   usePreventRemove(isSaving, () => {});
@@ -53,7 +59,7 @@ export function useSetLog({ sets }: WorkoutExercise, { onSaved }: SetLogOptions)
     if (!isValid) return;
 
     const { reps, weight } = setSchema.parse(form.getValues(`sets.${currentIndex}`));
-    setIsSaving(true);
+    onSavingChange(true);
     setHasSaveFailed(false);
     try {
       await completeSet(database, { id: sets[currentIndex].id, reps, weight });
@@ -62,14 +68,13 @@ export function useSetLog({ sets }: WorkoutExercise, { onSaved }: SetLogOptions)
     } catch {
       setHasSaveFailed(true);
     } finally {
-      setIsSaving(false);
+      onSavingChange(false);
     }
   }
 
   return {
     form,
     currentIndex,
-    isSaving,
     hasSaveFailed,
     editUnlessSaving,
     pressMainButton,

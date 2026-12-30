@@ -36,8 +36,9 @@ export function useWorkoutFinish() {
   }
 
   function finishOrAsk(workout: Workout) {
-    if (describePendingExercises(workout)) setIsConfirming(true);
-    else finish(workout);
+    const hasPendingExercises = describePendingExercises(workout) !== undefined;
+    setIsConfirming(hasPendingExercises);
+    if (!hasPendingExercises) finish(workout);
   }
 
   function keepTraining() {
