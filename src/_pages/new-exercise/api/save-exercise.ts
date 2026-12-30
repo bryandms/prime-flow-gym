@@ -1,0 +1,45 @@
+import { randomUUID } from 'expo-crypto';
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+import { runInTransaction } from '@/shared/database';
+
+type NewExercise = { routineId: string; name: string; sets: { reps: number }[] };
+
+/** Saves the exercise at the end of the routine. */
+export async function saveExercise(
+  database: SQLiteDatabase,
+  { routineId, name, sets }: NewExercise,
+) {
+  const exerciseId = randomUUID();
+  const routineExerciseId = randomUUID();
+  const now = new Date().toISOString();
+
+  await runInTransaction(database, async () => {
+    await database.runAsync(
+      'INSERT INTO exercises (id, name, created_at, updated_at) VALUES ($id, $name, $now, $now)',
+      { $id: exerciseId, $name: name, $now: now },
+    );
+    await database.runAsync(
+      `INSERT INTO routine_exercises
+         (id, routine_id, exercise_id, position, created_at, updated_at)
+       SELECT $id, $routineId, $exerciseId, coalesce(max(position), 0) + 1, $now, $now
+       FROM routine_exercises
+       WHERE routine_id = $routineId`,
+      { $id: routineExerciseId, $routineId: routineId, $exerciseId: exerciseId, $now: now },
+    );
+    for (const [index, { reps }] of sets.entries()) {
+      await database.runAsync(
+        `INSERT INTO planned_sets
+           (id, routine_exercise_id, position, reps, created_at, updated_at)
+         VALUES ($id, $routineExerciseId, $position, $reps, $now, $now)`,
+        {
+          $id: randomUUID(),
+          $routineExerciseId: routineExerciseId,
+          $position: index + 1,
+          $reps: reps,
+          $now: now,
+        },
+      );
+    }
+  });
+}

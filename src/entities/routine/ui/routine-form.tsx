@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { usePreventRemove, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, StyleSheet, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, ErrorMessage, TextField, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
@@ -44,7 +44,11 @@ export function RoutineForm({ savedValues, onSave, children }: RoutineFormProps)
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.content}>
-      <View style={styles.form}>
+      <ScrollView
+        contentContainerStyle={styles.form}
+        keyboardShouldPersistTaps="handled"
+        style={styles.scroll}
+      >
         <Controller
           control={control}
           name="name"
@@ -82,7 +86,7 @@ export function RoutineForm({ savedValues, onSave, children }: RoutineFormProps)
           </View>
         )}
         {children}
-      </View>
+      </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
       <Button
         label={isSaving ? 'Guardando…' : 'Guardar rutina'}
@@ -97,14 +101,17 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
-  form: {
+  scroll: {
     flex: 1,
+  },
+  form: {
+    gap: spacing.medium,
+    paddingBottom: spacing.medium,
   },
   availability: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 44,
-    marginVertical: spacing.medium,
   },
   availabilityLabel: {
     flex: 1,

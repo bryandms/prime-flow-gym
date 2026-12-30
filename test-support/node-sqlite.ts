@@ -18,7 +18,10 @@ class NativeDatabase {
   connection: DatabaseSync;
 
   constructor(databasePath: string) {
-    this.connection = new DatabaseSync(databasePath);
+    this.connection = new DatabaseSync(databasePath, {
+      // Off by default in the SQLite of the phone, unlike in Node's.
+      enableForeignKeyConstraints: false,
+    });
     if (isMigrationInterrupted) this.connection.setAuthorizer(rejectVersionChange);
   }
 

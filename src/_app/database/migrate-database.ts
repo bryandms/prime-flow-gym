@@ -1,8 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
+  // SQLite forgets it when the connection closes, and ignores it inside a transaction.
+  await database.execAsync('PRAGMA foreign_keys = ON');
+
   const row = await database.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const currentVersion = row?.user_version ?? 0;
   if (currentVersion >= DATABASE_VERSION) return;
@@ -20,6 +23,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await addAvailability(database);
       await addDeletionDate(database);
     }
+    if (currentVersion < 5) await createExercises(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -65,4 +69,33 @@ function addAvailability(database: SQLiteDatabase) {
 
 function addDeletionDate(database: SQLiteDatabase) {
   return database.execAsync('ALTER TABLE routines ADD COLUMN deleted_at TEXT');
+}
+
+function createExercises(database: SQLiteDatabase) {
+  return database.execAsync(`
+    CREATE TABLE exercises (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE routine_exercises (
+      id TEXT PRIMARY KEY NOT NULL,
+      routine_id TEXT NOT NULL REFERENCES routines (id),
+      exercise_id TEXT NOT NULL REFERENCES exercises (id),
+      position INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX routine_exercises_by_routine ON routine_exercises (routine_id, position);
+    CREATE TABLE planned_sets (
+      id TEXT PRIMARY KEY NOT NULL,
+      routine_exercise_id TEXT NOT NULL REFERENCES routine_exercises (id),
+      position INTEGER NOT NULL,
+      reps INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX planned_sets_by_exercise ON planned_sets (routine_exercise_id, position);
+  `);
 }
