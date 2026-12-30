@@ -8,6 +8,7 @@ import { startSignedIn } from '../test-support/secure-store';
 import {
   listWorkoutUploads,
   loseConnection,
+  loseReplies,
   serverExercises,
   serverPlannedSets,
   serverRoutines,
@@ -911,6 +912,24 @@ it('backs up a workout finished offline once when the connection returns', async
   expect(serverWorkoutSets).toHaveLength(2);
   await returnToApp();
   expect(listWorkoutUploads()).toHaveLength(failedUploads + 1);
+});
+
+it('does not duplicate a workout when the reply to its upload was lost', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  const recoverReplies = loseReplies();
+  await finishWithPendingExercises();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+
+  recoverReplies();
+  await returnToApp();
+
+  await waitFor(() => expect(listWorkoutUploads()).toHaveLength(2));
+  expect(serverWorkouts).toHaveLength(1);
+  expect(serverWorkoutExercises).toHaveLength(1);
+  expect(serverWorkoutSets).toHaveLength(2);
+  await returnToApp();
+  expect(listWorkoutUploads()).toHaveLength(2);
 });
 
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
