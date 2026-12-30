@@ -1151,6 +1151,22 @@ it('shows in the summary that there is no connection until it returns', async ()
   expect(screen.getByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
 });
 
+it('shows in the summary that changes are pending until they are backed up', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  const recoverRequests = loseConnection();
+
+  await finishWithPendingExercises();
+  expect(await screen.findByText(PENDING_NOTICE)).toBeOnTheScreen();
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+
+  recoverRequests();
+  await returnToApp();
+  await waitFor(() => expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen());
+  expect(serverWorkouts).toHaveLength(1);
+  expect(screen.getByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
