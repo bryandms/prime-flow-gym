@@ -38,7 +38,9 @@ export function RoutinesScreen() {
       </View>
       <RoutineList
         loadedRoutines={loadedRoutines}
-        emptyState={<EmptyState />}
+        emptyState={
+          hasNoRoutines ? <NoRoutines /> : <EmptyMessage message="No tienes rutinas disponibles." />
+        }
         footer={unavailableCount > 0 && <UnavailableRoutinesLink count={unavailableCount} />}
       />
     </SafeAreaView>
@@ -72,7 +74,7 @@ function AddRoutineButton() {
   );
 }
 
-function EmptyState() {
+function NoRoutines() {
   const router = useRouter();
 
   return (

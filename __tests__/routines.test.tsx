@@ -922,6 +922,17 @@ it('moves a routine to the unavailable ones and back', async () => {
   expect(screen.queryByText(/^No disponibles/)).not.toBeOnTheScreen();
 });
 
+it('shows a message when every routine is unavailable', async () => {
+  await openAppWithNewRoutine('Rutina A');
+
+  await changeAvailability('Rutina A', false);
+
+  expect(await screen.findByText('No tienes rutinas disponibles.')).toBeOnTheScreen();
+  expect(screen.queryByText('Aún no tienes rutinas.')).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'No disponibles (1)' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
