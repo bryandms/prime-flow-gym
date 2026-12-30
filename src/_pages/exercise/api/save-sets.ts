@@ -1,18 +1,22 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { addPlannedSet, type SetsValues } from '@/entities/exercise';
+import { addPlannedSet, type SetsValues, type WeightUnit } from '@/entities/exercise';
 import { NEXT_UPDATE_DATE } from '@/shared/database';
 import { saveWithBackup } from '@/shared/sync';
 
-type SavedSets = { routineExerciseId: string; sets: SetsValues['sets'] };
+type SavedSets = SetsValues & { routineExerciseId: string };
 type PlacedSet = SetsValues['sets'][number] & { position: number };
 
-export async function saveSets(database: SQLiteDatabase, { routineExerciseId, sets }: SavedSets) {
+export async function saveSets(
+  database: SQLiteDatabase,
+  { routineExerciseId, weightUnit, sets }: SavedSets,
+) {
   const now = new Date().toISOString();
   const keptIds = sets.flatMap(({ savedId }) => savedId ?? []);
 
   await saveWithBackup(database, async () => {
+    await changeWeightUnit(database, { routineExerciseId, weightUnit, now });
     await removeMissingSets(database, { routineExerciseId, keptIds, now });
     for (const [index, set] of sets.entries()) {
       const placedSet = { ...set, position: index + 1 };
@@ -29,6 +33,20 @@ export async function saveSets(database: SQLiteDatabase, { routineExerciseId, se
     }
     return [];
   });
+}
+
+type UnitChange = { routineExerciseId: string; weightUnit: WeightUnit; now: string };
+
+function changeWeightUnit(
+  database: SQLiteDatabase,
+  { routineExerciseId, weightUnit, now }: UnitChange,
+) {
+  return database.runAsync(
+    `UPDATE routine_exercises
+     SET weight_unit = $weightUnit, updated_at = ${NEXT_UPDATE_DATE}
+     WHERE id = $id`,
+    { $id: routineExerciseId, $weightUnit: weightUnit, $now: now },
+  );
 }
 
 type MissingSets = { routineExerciseId: string; keptIds: string[]; now: string };

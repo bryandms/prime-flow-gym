@@ -38,7 +38,7 @@ function SavedSets({ exercise, routineExerciseId }: SavedSetsProps) {
     <SetsForm
       exerciseName={exercise.name}
       form={form}
-      onSave={({ sets }) => saveSets(database, { routineExerciseId, sets })}
+      onSave={(values) => saveSets(database, { routineExerciseId, ...values })}
       onSaved={() =>
         router.dismissTo({ pathname: '/routines/[id]', params: { id: exercise.routineId } })
       }

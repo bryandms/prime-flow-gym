@@ -783,6 +783,23 @@ it('adds and removes sets of a saved exercise', async () => {
   ]);
 });
 
+it('changes the weight unit without converting the weights', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12', weight: '22,5' }, { reps: '10' }]);
+
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  await saveSets();
+
+  await reopenRoutine('Rutina A');
+  await openExercise('Press de banca');
+  expect(screen.getByRole('radio', { name: 'lb' })).toBeChecked();
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5', 'lb'],
+    ['2', '10', '', 'lb'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
