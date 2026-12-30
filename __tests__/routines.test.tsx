@@ -970,6 +970,19 @@ it('removes a routine after confirming, also after reopening the app', async () 
   expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']);
 });
 
+it('keeps the routine when the deletion is cancelled', async () => {
+  await openAppWithNewRoutine('Rutina A');
+
+  await askToDelete('Rutina A');
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+
+  expect(screen.queryByText('¿Eliminar Rutina A?')).not.toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Editar rutina' })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
