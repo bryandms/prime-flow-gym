@@ -1,14 +1,15 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Button, ErrorMessage, LoadError, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, LoadError, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import type { Routine } from '../api/list-routines';
 import type { LoadedRoutines } from '../model/use-routines';
 import { EmptyMessage } from './empty-message';
 import { RoutineCard } from './routine-card';
 
+const RECOVERY_PROGRESS = 'Recuperando tus rutinas…';
 const RECOVERY_ERROR = 'No se pudieron recuperar tus rutinas.';
 
 type RoutineListProps = {
@@ -42,7 +43,7 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
   if (routines.length === 0) {
     return (
       <>
-        {isRecovering && <EmptyMessage message="Recuperando tus rutinas…" />}
+        {isRecovering && <EmptyMessage message={RECOVERY_PROGRESS} />}
         {hasRecoveryError && <LoadError message={RECOVERY_ERROR} onRetry={retryLoading} />}
         {!isRecovering && !hasRecoveryError && emptyState}
         {footer}
@@ -60,6 +61,7 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
       onEndReached={loadNextRoutines}
       ListFooterComponent={
         <>
+          {isRecovering && <Text style={styles.recoveryProgress}>{RECOVERY_PROGRESS}</Text>}
           {hasRecoveryError && <FooterError message={RECOVERY_ERROR} onRetry={retryLoading} />}
           {hasNextPageError && !hasRecoveryError && (
             <FooterError message="No se pudieron cargar más rutinas." onRetry={loadNextRoutines} />
@@ -84,6 +86,13 @@ function FooterError({ message, onRetry }: FooterErrorProps) {
 }
 
 const styles = StyleSheet.create({
+  recoveryProgress: {
+    paddingBottom: spacing.extraLarge,
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+    textAlign: 'center',
+  },
   footerError: {
     gap: spacing.medium,
     paddingBottom: spacing.extraLarge,

@@ -570,6 +570,33 @@ it('keeps showing the recovery error after creating a routine', async () => {
   expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
 });
 
+it('shows that routines are being recovered under the ones on the phone', async () => {
+  startWithPreviousVersion();
+  const recoverRequests = loseConnection();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('No se pudieron recuperar tus rutinas.');
+  expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen();
+
+  recoverRequests();
+  const resumeServer = pauseServer();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+
+  await act(async () => resumeServer());
+  await waitFor(() => expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen());
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+  await screen.unmount();
+
+  pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen();
+});
+
 it('renews an expired session and backs up pending routines', async () => {
   startWithPreviousVersion();
   startWithExpiredSession();
