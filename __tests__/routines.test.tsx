@@ -654,7 +654,15 @@ it('backs up a routine created while another backup is running', async () => {
 });
 
 it('backs up when the connection returns right after a failed session renewal', async () => {
-  startWithPreviousVersion();
+  // The recovery is already completed, so its time limit cannot be what replaces the client.
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  await screen.unmount();
+  runOnDatabase(`
+    INSERT INTO routines (id, name, created_at, updated_at) VALUES
+      ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
+      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z')
+  `);
   startWithExpiredSession();
   const recoverConnection = await goOffline();
   await renderRouter('./app', { initialUrl: '/' });
