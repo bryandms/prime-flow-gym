@@ -1442,6 +1442,10 @@ it('does not change the sets while they are being saved', async () => {
   expect(savedSets()).toEqual(setsBeingSaved);
   await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
   expect(savedSets()).toEqual(setsBeingSaved);
+  await fireEvent.changeText(repsInput(1), '99');
+  expect(savedSets()).toEqual(setsBeingSaved);
+  await fireEvent.changeText(weightInput(1), '99');
+  expect(savedSets()).toEqual(setsBeingSaved);
   await act(async () => jest.advanceTimersByTimeAsync(10_000));
   await act(async () => resumeQueries());
 

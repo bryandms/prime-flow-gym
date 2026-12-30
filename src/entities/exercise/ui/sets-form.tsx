@@ -107,6 +107,7 @@ export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved
             control={control}
             index={index}
             weightUnit={weightUnit}
+            onEdit={editUnlessSaving}
             onRemove={() => editUnlessSaving(() => removeSet(index))}
           />
         ))}
