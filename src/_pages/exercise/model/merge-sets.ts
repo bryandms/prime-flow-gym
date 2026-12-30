@@ -3,8 +3,8 @@ import type { SetsInput } from '@/entities/exercise';
 type SetInput = SetsInput['sets'][number];
 
 /**
- * The weight that each saved set shows without the user having written it. Any other weight on the
- * screen was written. It may differ from the saved weight, while the form keeps another unit.
+ * The weight that each saved set shows unless the user writes another one, so a different weight on
+ * the screen was written. It is the saved weight, except while the form keeps another unit.
  */
 export type UnwrittenWeights = Map<SetInput['savedId'], string>;
 
@@ -43,17 +43,19 @@ export function mergeSets({ previous, shown, unwrittenWeights, incoming }: Merge
     const shownSet = shownSets.get(savedId);
     if (previousSet && !shownSet) return [];
 
-    if (shownSet && isWritten(shownSet)) {
-      return [{ savedId, reps: mergeReps(shownSet), weight: shownSet.weight }];
-    }
+    const unwrittenWeight = keepsWeights
+      ? (unwrittenWeights.get(savedId) ?? '')
+      : incomingSet.weight;
+    mergedUnwrittenWeights.set(savedId, unwrittenWeight);
+    if (!shownSet) return [{ ...incomingSet, weight: unwrittenWeight }];
 
-    const weight = keepsWeights ? (shownSet?.weight ?? '') : incomingSet.weight;
-    mergedUnwrittenWeights.set(savedId, weight);
-    return [{ savedId, reps: shownSet ? mergeReps(shownSet) : incomingSet.reps, weight }];
-
-    function mergeReps({ reps }: SetInput) {
-      return reps === previousSet?.reps ? incomingSet.reps : reps;
-    }
+    return [
+      {
+        savedId,
+        reps: shownSet.reps === previousSet?.reps ? incomingSet.reps : shownSet.reps,
+        weight: isWritten(shownSet) ? shownSet.weight : unwrittenWeight,
+      },
+    ];
   });
 
   return {

@@ -792,6 +792,24 @@ it('does not save the unit when a weight is cleared', async () => {
   expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'lb' });
 });
 
+it('shows a weight from another device after the written one was undone', async () => {
+  await openExerciseWithOneSet();
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '25');
+  Object.assign(serverPlannedSets[0], { reps: 8, updated_at: laterDate });
+  await returnToApp();
+  expect(savedSets()).toEqual([['1', '8', '25', 'kg']]);
+
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '20');
+  const newestDate = '2026-01-03T00:00:00.000Z';
+  Object.assign(serverPlannedSets[0], { weight: 30, updated_at: newestDate });
+  await returnToApp();
+
+  expect(savedSets()).toEqual([['1', '8', '30', 'kg']]);
+  await saveSets();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(serverPlannedSets[0]).toMatchObject({ weight: 30, updated_at: newestDate });
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
