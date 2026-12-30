@@ -318,6 +318,22 @@ it('shows an error and a retry when the exercise cannot be loaded', async () => 
   expect(screen.queryByText('No se pudo cargar el ejercicio.')).not.toBeOnTheScreen();
 });
 
+it('shows an error and a retry when the exercises of a routine cannot be loaded', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+
+  runOnDatabase('ALTER TABLE planned_sets RENAME TO unreachable_sets');
+  await openEditor('Rutina A');
+  expect(await screen.findByText('No se pudieron cargar los ejercicios.')).toBeOnTheScreen();
+
+  runOnDatabase('ALTER TABLE unreachable_sets RENAME TO planned_sets');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron cargar los ejercicios.')).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
