@@ -778,6 +778,20 @@ it('closes the undo of a set left without weight when its unit is chosen', async
   expect(savedSets()).toEqual([['1', '12', '22,5', 'lb']]);
 });
 
+it('does not save the unit when a weight is cleared', async () => {
+  await openExerciseWithOneSet();
+  const recoverConnection = await goOffline();
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '');
+  await saveSets();
+  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+
+  await recoverConnection();
+
+  await waitFor(() => expect(serverPlannedSets[0]).toMatchObject({ weight: null }));
+  expect(lastUpload().routine_exercises).toEqual([]);
+  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'lb' });
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
