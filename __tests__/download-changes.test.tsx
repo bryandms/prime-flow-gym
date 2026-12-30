@@ -810,6 +810,20 @@ it('shows a weight from another device after the written one was undone', async 
   expect(serverPlannedSets[0]).toMatchObject({ weight: 30, updated_at: newestDate });
 });
 
+it('keeps the unit of the weight written in a new set', async () => {
+  await openExerciseWithOneSet();
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 2'), '25');
+
+  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  await returnToApp();
+
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '12', '25', 'kg'],
+  ]);
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
