@@ -16,13 +16,27 @@ type SetsFormProps = {
   form: SetsFormState;
   /** Ignores the save button while the screen does something else with the exercise. */
   isLocked?: boolean;
+  /** Changes when the sets are replaced from outside, which closes the pending undo. */
+  version?: number;
   onSave: (values: SetsValues) => Promise<void>;
   onSaved: () => void;
 };
 
-type RemovedSet = { fieldId: string; index: number; values: SetsInput['sets'][number] };
+type RemovedSet = {
+  fieldId: string;
+  index: number;
+  values: SetsInput['sets'][number];
+  version: number;
+};
 
-export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved }: SetsFormProps) {
+export function SetsForm({
+  exerciseName,
+  form,
+  isLocked = false,
+  version = 0,
+  onSave,
+  onSaved,
+}: SetsFormProps) {
   const {
     control,
     formState: { errors, isSubmitted, isSubmitting, isSubmitSuccessful },
@@ -34,6 +48,7 @@ export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved
   const { fields, append, insert, remove } = useFieldArray({ control, name: 'sets' });
   const weightUnit = useWatch({ control, name: 'weightUnit' });
   const [removedSet, setRemovedSet] = useState<RemovedSet>();
+  const canRestoreSet = removedSet?.version === version;
   const isSaving = isSubmitting || isSubmitSuccessful;
   const disablePrevention = usePreventRemove(isSubmitting, () => {});
 
@@ -63,7 +78,8 @@ export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved
   }
 
   function removeSet(index: number) {
-    setRemovedSet({ fieldId: fields[index].id, index, values: getValues(`sets.${index}`) });
+    const values = getValues(`sets.${index}`);
+    setRemovedSet({ fieldId: fields[index].id, index, values, version });
     remove(index);
   }
 
@@ -133,7 +149,7 @@ export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved
         </View>
       </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
-      {removedSet && (
+      {canRestoreSet && (
         <Snackbar
           key={removedSet.fieldId}
           message={`Serie ${removedSet.index + 1} quitada`}

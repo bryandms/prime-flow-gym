@@ -14,7 +14,7 @@ export function SavedSets({ exercise }: { exercise: SavedExercise }) {
   const { name, routineId, routineName } = exercise;
   const router = useRouter();
   const database = useSQLiteContext();
-  const { form, loadedExercise } = useSavedSetsForm(exercise);
+  const { form, loadedExercise, version } = useSavedSetsForm(exercise);
   const { isSubmitting, isSubmitSuccessful } = form.formState;
   const { isRemoving, hasRemovalFailed, removeAndReturn } = useExerciseRemoval(exercise);
 
@@ -46,6 +46,7 @@ export function SavedSets({ exercise }: { exercise: SavedExercise }) {
         exerciseName={name}
         form={form}
         isLocked={isRemoving}
+        version={version}
         onSave={(edited) => saveSets(database, { loaded: loadedExercise.current, edited })}
         onSaved={() => router.dismissTo({ pathname: '/routines/[id]', params: { id: routineId } })}
       />

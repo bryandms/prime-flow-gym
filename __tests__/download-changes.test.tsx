@@ -468,6 +468,40 @@ it('keeps the weights on screen when a second download has another unit', async 
   expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' });
 });
 
+it.each([
+  {
+    change: 'deletes the set',
+    changeElsewhere: () => Object.assign(serverPlannedSets[1], { deleted_at: laterDate }),
+  },
+  {
+    change: 'changes the unit',
+    changeElsewhere: () => Object.assign(serverRoutineExercises[0], { weight_unit: 'lb' }),
+  },
+])('closes the undo of a removed set when a download $change', async ({ changeElsewhere }) => {
+  backUpExercise();
+  serverPlannedSets.push({ ...serverPlannedSets[0], id: '5', position: 2 });
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+
+  // A download that does not change the exercise keeps the undo.
+  serverRoutines.push({ ...backedUpRoutine, id: '2', name: 'Rutina B' });
+  await returnToApp();
+  expect(screen.getByRole('button', { name: 'Deshacer' })).toBeOnTheScreen();
+
+  changeElsewhere();
+  await returnToApp();
+
+  expect(screen.queryByText('Serie 2 quitada')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeOnTheScreen();
+  expect(savedSets()).toHaveLength(1);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+  expect(screen.getByRole('button', { name: 'Deshacer' })).toBeOnTheScreen();
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
