@@ -45,6 +45,25 @@ it('applies a repeated batch only once', async () => {
   ]);
 });
 
+it('limits future dates to the server time', async () => {
+  const future = '2100-01-01T00:00:00.000Z';
+
+  await pushRoutines(users.owner, [
+    { ...routine, updated_at: future },
+    { ...otherRoutine, updated_at: future, deleted_at: future },
+  ]);
+
+  expect(
+    await runSql(`
+      SELECT name, updated_at <= now() AS is_update_limited, deleted_at <= now() AS is_deletion_limited
+      FROM gym.routines ORDER BY name
+    `),
+  ).toEqual([
+    { name: 'Rutina A', is_update_limited: true, is_deletion_limited: null },
+    { name: 'Rutina B', is_update_limited: true, is_deletion_limited: true },
+  ]);
+});
+
 function pushRoutines(userId: string, changes: Routine[]) {
   return runAsUser(userId, 'SELECT gym.push_routines(changes => $1)', [JSON.stringify(changes)]);
 }
