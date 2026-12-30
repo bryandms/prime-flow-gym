@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { discardSupabaseClient, getSupabaseClient } from '@/shared/auth';
+import { runInTransaction } from '@/shared/database';
 
 const RECOVERY_TIME_LIMIT = 10_000;
 
@@ -12,19 +13,20 @@ export async function areRoutinesRecovered(database: SQLiteDatabase) {
 export async function recoverRoutines(database: SQLiteDatabase) {
   const routines = await downloadWithTimeLimit();
 
-  // A single statement, so either every routine is saved or none is.
-  await database.runAsync(
-    `INSERT INTO routines (id, name, created_at, updated_at, is_backed_up)
-     SELECT value ->> 'id', value ->> 'name', value ->> 'created_at', value ->> 'updated_at', 1
-     FROM json_each(?)
-     WHERE true
-     ON CONFLICT (id) DO NOTHING`,
-    [JSON.stringify(routines)],
-  );
-  // Saved last: if the app closes before, the next launch downloads again without duplicating.
-  await database.runAsync('INSERT INTO recoveries (completed_at) VALUES (?)', [
-    new Date().toISOString(),
-  ]);
+  // Saved together: if the app closes before, the next launch downloads everything again.
+  await runInTransaction(database, async () => {
+    await database.runAsync(
+      `INSERT INTO routines (id, name, created_at, updated_at)
+       SELECT value ->> 'id', value ->> 'name', value ->> 'created_at', value ->> 'updated_at'
+       FROM json_each(?)
+       WHERE true
+       ON CONFLICT (id) DO NOTHING`,
+      [JSON.stringify(routines)],
+    );
+    await database.runAsync('INSERT INTO recoveries (completed_at) VALUES (?)', [
+      new Date().toISOString(),
+    ]);
+  });
 }
 
 // Covers the session renewal too, which the library retries for about 30 seconds.

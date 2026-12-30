@@ -16,7 +16,7 @@ export function startSupabaseServer() {
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/routines' && request?.method === 'POST') return addRoutines(request);
+    if (pathname === '/rest/v1/rpc/push_routines') return receiveChanges(request);
     if (pathname === '/rest/v1/routines' && request?.method === 'GET') return sendRoutines(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
@@ -57,21 +57,25 @@ function renewSession(request?: RequestInit) {
   return respond(200, newSession());
 }
 
-function addRoutines(request: RequestInit) {
-  const headers = new Headers(request.headers);
+/** Follows the rules of `gym.push_routines`: the newest version of each routine wins. */
+function receiveChanges(request?: RequestInit) {
+  const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
   if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
-  const routines: ServerRoutine[] = JSON.parse(String(request.body));
-  const newRoutines = routines.filter(({ id }) => !serverRoutines.some((saved) => saved.id === id));
-  const ignoresDuplicates = headers.get('Prefer')?.includes('resolution=ignore-duplicates');
-  // Like Postgres, one repeated routine rejects the whole request.
-  if (newRoutines.length < routines.length && !ignoresDuplicates) {
-    return respond(409, { code: '23505', message: 'duplicate key value' });
-  }
+  const { changes }: { changes: ServerRoutine[] } = JSON.parse(String(request?.body));
+  changes.forEach(applyChange);
+  return new Response(null, { status: 204 });
+}
 
-  serverRoutines.push(...newRoutines);
-  return new Response(null, { status: 201 });
+function applyChange(change: ServerRoutine) {
+  const savedRoutine = serverRoutines.find(({ id }) => id === change.id);
+  if (!savedRoutine) serverRoutines.push(change);
+  else if (isNewer(change, savedRoutine)) Object.assign(savedRoutine, change);
+}
+
+function isNewer(change: ServerRoutine, savedRoutine: ServerRoutine) {
+  return Date.parse(change.updated_at) > Date.parse(savedRoutine.updated_at);
 }
 
 function sendRoutines(request: RequestInit) {
@@ -109,13 +113,10 @@ export function countDownloads() {
 export function listUploads(): string[][] {
   return jest
     .mocked(fetch)
-    .mock.calls.filter(
-      ([address, request]) =>
-        String(address).includes('/rest/v1/routines') && request?.method === 'POST',
-    )
+    .mock.calls.filter(([address]) => String(address).includes('/rest/v1/rpc/push_routines'))
     .map(([, request]) => {
-      const routines: ServerRoutine[] = JSON.parse(String(request?.body));
-      return routines.map((routine) => routine.name);
+      const { changes }: { changes: ServerRoutine[] } = JSON.parse(String(request?.body));
+      return changes.map((routine) => routine.name);
     });
 }
 

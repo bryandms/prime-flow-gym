@@ -666,7 +666,8 @@ it('backs up when the connection returns right after a failed session renewal', 
   runOnDatabase(`
     INSERT INTO routines (id, name, created_at, updated_at) VALUES
       ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
-      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z')
+      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    INSERT INTO outbox (routine_id) VALUES ('1'), ('2');
   `);
   startWithExpiredSession();
   const recoverConnection = await goOffline();
@@ -769,9 +770,7 @@ it('shows the new name after editing a routine, also after reopening the app', a
   await openAppWithNewRoutine('Rutina A');
   await goOffline();
 
-  await openEditor('Rutina A');
-  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Rutina de pierna');
-  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  await renameRoutine('Rutina A', 'Rutina de pierna');
 
   expect(await screen.findByText('Rutina de pierna')).toBeOnTheScreen();
   expect(screen.getByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
@@ -826,6 +825,19 @@ it('shows an error and a retry when the routine cannot be loaded', async () => {
 
   expect(await screen.findByDisplayValue('Rutina A')).toBeOnTheScreen();
   expect(screen.queryByText('No se pudo cargar la rutina.')).not.toBeOnTheScreen();
+});
+
+it('backs up an offline edit when the connection returns', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  const recoverConnection = await goOffline();
+  await renameRoutine('Rutina A', 'Rutina de pierna');
+  await screen.findByText('Rutina de pierna');
+
+  await recoverConnection();
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina de pierna' })]),
+  );
 });
 
 /** Turns on airplane mode, until the returned function is called. */
@@ -888,6 +900,12 @@ async function openEditor(name: string) {
   await screen.findByDisplayValue(name);
 }
 
+async function renameRoutine(name: string, newName: string) {
+  await openEditor(name);
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), newName);
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
 // The list does not really move in Jest, so its scroll orders are what can be checked.
 function watchListScroll() {
   const listScroll = jest.mocked(ScrollView.prototype.scrollTo);
@@ -904,7 +922,8 @@ async function openAppWithRoutines(count: number, creationDate = oneDayPerRoutin
     const createdAt = creationDate(position);
     runOnDatabase(`
       INSERT INTO routines (id, name, created_at, updated_at)
-      VALUES ('${position}', '${routineName(position)}', '${createdAt}', '${createdAt}')
+      VALUES ('${position}', '${routineName(position)}', '${createdAt}', '${createdAt}');
+      INSERT INTO outbox (routine_id) VALUES ('${position}');
     `);
   }
 
