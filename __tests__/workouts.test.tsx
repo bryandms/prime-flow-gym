@@ -1092,6 +1092,25 @@ it('downloads a workout finished on another device', async () => {
   await expectSummaryOfWorkoutFromElsewhere();
 });
 
+it('keeps the workout in progress when others are downloaded', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await returnToExercises();
+  await press('Volver');
+  await screen.findByRole('button', { name: 'Continuar entrenamiento' });
+
+  backUpWorkoutElsewhere();
+  await returnToApp();
+
+  await continueWorkout();
+  expect(screen.getByRole('header', { name: 'Rutina A' })).toBeOnTheScreen();
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 de 2 series, En curso']);
+  await openLink('/workouts/10/summary');
+  await expectSummaryOfWorkoutFromElsewhere();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
