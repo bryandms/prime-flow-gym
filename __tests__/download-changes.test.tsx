@@ -388,6 +388,30 @@ it.each(['name', 'sets'])(
   },
 );
 
+it('lists exercises with the same position in the same order on every device', async () => {
+  backUpExercise();
+  const [exercise] = serverExercises;
+  const [routineExercise] = serverRoutineExercises;
+  // Added on two devices without connection. Each one saves its own first.
+  serverExercises.push({ ...exercise, id: '9', name: 'Aperturas' });
+  await openAppWithRoutine();
+  serverRoutineExercises.push({ ...routineExercise, id: '1', exercise_id: '9' });
+  await returnToApp();
+  await openEditor('Rutina A');
+  await screen.findByText('Press de banca');
+  const namesOnThisDevice = exerciseNames();
+
+  await screen.unmount();
+  startWithEmptyDatabase();
+  serverRoutineExercises.reverse();
+  await renderRouter('./app', { initialUrl: '/' });
+  await openEditor('Rutina A');
+  await screen.findByText('Press de banca');
+
+  expect(exerciseNames()).toEqual(['Aperturas', 'Press de banca']);
+  expect(namesOnThisDevice).toEqual(['Aperturas', 'Press de banca']);
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
@@ -497,4 +521,8 @@ function savedSets() {
     )!;
     return [position, reps.props.value, weight.props.value, unit];
   });
+}
+
+function exerciseNames() {
+  return screen.getAllByText(/^(Aperturas|Press de banca)$/).map((name) => name.props.children);
 }
