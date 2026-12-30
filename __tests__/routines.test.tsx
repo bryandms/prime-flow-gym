@@ -13,8 +13,8 @@ import {
   loseReplies,
   pauseServer,
   serverRoutines,
-  startAuthServer,
-} from '../test-support/auth-server';
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 import {
   interruptMigrations,
   pauseQueries,
@@ -39,7 +39,7 @@ const backedUpRoutine = {
 beforeEach(() => {
   startWithEmptyDatabase();
   startSignedIn();
-  startAuthServer();
+  startSupabaseServer();
 });
 
 it('opens normally after the first launch was interrupted', async () => {
@@ -373,7 +373,7 @@ it('saves a routine offline and backs it up the next time the app opens with int
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
   await screen.unmount();
 
-  startAuthServer();
+  startSupabaseServer();
   await renderRouter('./app', { initialUrl: '/' });
 
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
@@ -463,7 +463,7 @@ it('shows an error and recovers the routines after retrying when the download fa
   expect(screen.queryByText('Aún no tienes rutinas.')).not.toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
 
-  startAuthServer();
+  startSupabaseServer();
   serverRoutines.push(backedUpRoutine);
   const resumeServer = pauseServer();
   await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
@@ -480,7 +480,7 @@ it('resumes the recovery on the next launch when it was interrupted', async () =
   await screen.findByText('Recuperando tus rutinas…');
   await screen.unmount();
 
-  startAuthServer();
+  startSupabaseServer();
   serverRoutines.push(backedUpRoutine);
   await renderRouter('./app', { initialUrl: '/' });
 
@@ -578,7 +578,7 @@ it('keeps me signed in when renewing the session fails temporarily', async () =>
   expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeOnTheScreen();
   await screen.unmount();
 
-  startAuthServer();
+  startSupabaseServer();
   await renderRouter('./app', { initialUrl: '/' });
   await waitFor(() => expect(serverRoutines).toHaveLength(2));
 });

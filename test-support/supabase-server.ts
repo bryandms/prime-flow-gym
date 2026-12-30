@@ -5,7 +5,7 @@ type ServerRoutine = { id: string; name: string; created_at: string; updated_at:
 
 export let serverRoutines: ServerRoutine[] = [];
 
-export function startAuthServer() {
+export function startSupabaseServer() {
   serverRoutines = [];
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {

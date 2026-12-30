@@ -9,15 +9,15 @@ import {
   loseConnection,
   pauseServer,
   silenceServer,
-  startAuthServer,
-} from '../test-support/auth-server';
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { damageStoredValues, startSignedIn, startSignedOut } from '../test-support/secure-store';
 
 beforeEach(() => {
   startWithEmptyDatabase();
   startSignedOut();
-  startAuthServer();
+  startSupabaseServer();
 });
 
 it('shows the sign-in screen when not signed in', async () => {
