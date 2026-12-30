@@ -348,18 +348,7 @@ it('backs up a routine after creating it', async () => {
 });
 
 it('backs up routines created before this version when the app opens', async () => {
-  runOnDatabase(`
-    CREATE TABLE routines (
-      id TEXT PRIMARY KEY NOT NULL,
-      name TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    INSERT INTO routines (id, name, created_at, updated_at) VALUES
-      ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
-      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
-    PRAGMA user_version = 1;
-  `);
+  startWithPreviousVersion();
 
   await renderRouter('./app', { initialUrl: '/' });
 
@@ -477,6 +466,74 @@ it('shows an error and recovers the routines after retrying when the download fa
   await act(async () => resumeServer());
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
 });
+
+it('resumes the recovery on the next launch when it was interrupted', async () => {
+  pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Recuperando tus rutinas…');
+  await screen.unmount();
+
+  startAuthServer();
+  serverRoutines.push(backedUpRoutine);
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('does not duplicate routines when the recovery is repeated', async () => {
+  serverRoutines.push(backedUpRoutine);
+  const resumeServer = pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Recuperando tus rutinas…');
+  runOnDatabase(`
+    CREATE TRIGGER interrupt_recovery BEFORE INSERT ON recoveries
+    BEGIN SELECT RAISE(ABORT, 'app closed'); END;
+  `);
+  await act(async () => resumeServer());
+  await screen.findByText('No se pudieron recuperar tus rutinas.');
+  await screen.unmount();
+
+  runOnDatabase('DROP TRIGGER interrupt_recovery');
+  serverRoutines.push({
+    ...backedUpRoutine,
+    id: '2',
+    name: 'Rutina B',
+    created_at: '2026-01-02T00:00:00.000Z',
+  });
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+});
+
+it('keeps showing the routines on the device when the download fails', async () => {
+  startWithPreviousVersion();
+  loseConnection();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(countDownloads()).toBe(1);
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
+});
+
+/** Leaves the device as the version without backups did, with two routines. */
+function startWithPreviousVersion() {
+  runOnDatabase(`
+    CREATE TABLE routines (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    INSERT INTO routines (id, name, created_at, updated_at) VALUES
+      ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
+      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    PRAGMA user_version = 1;
+  `);
+}
 
 async function signInOnAnotherDevice() {
   startWithEmptyDatabase();
