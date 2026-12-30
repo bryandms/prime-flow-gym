@@ -24,6 +24,7 @@ const routineExercise = {
   exercise_id: exercise.id,
   position: 1,
   weight_unit: 'lb',
+  deleted_at: null,
   ...dates,
 };
 const firstSet = {
@@ -32,6 +33,7 @@ const firstSet = {
   position: 1,
   reps: 12,
   weight: 22.5,
+  deleted_at: null,
   ...dates,
 };
 const secondSet = {
@@ -51,57 +53,66 @@ const changes = {
 
 type Changes = { [Table in keyof typeof changes]: object[] };
 
+/** The app uses version 2. Those from before exercises could change use the first one. */
+const eachPush = it.each([
+  ['v1', pushChangesWithoutEdits],
+  ['v2', pushChanges],
+]);
+
 beforeAll(startPostgres, 60_000);
 afterAll(stopPostgres);
 beforeEach(() => runSql('TRUNCATE gym.routines, gym.exercises CASCADE'));
 
-it('saves routines and exercises in one batch, applied only once', async () => {
-  await pushChanges(users.owner, changes);
-  await pushChanges(users.owner, changes);
+eachPush(
+  'saves routines and exercises in one batch, applied only once (%s)',
+  async (_, pushChanges) => {
+    await pushChanges(users.owner, changes);
+    await pushChanges(users.owner, changes);
 
-  expect(await runSql('SELECT id, name FROM gym.routines')).toEqual([
-    { id: routine.id, name: 'Rutina A' },
-  ]);
-  expect(await runSql('SELECT id, name FROM gym.exercises')).toEqual([
-    { id: exercise.id, name: 'Press de banca' },
-  ]);
-  expect(
-    await runSql(
-      'SELECT id, routine_id, exercise_id, position, weight_unit FROM gym.routine_exercises',
-    ),
-  ).toEqual([
-    {
-      id: routineExercise.id,
-      routine_id: routine.id,
-      exercise_id: exercise.id,
-      position: 1,
-      weight_unit: 'lb',
-    },
-  ]);
-  expect(
-    await runSql(
-      `SELECT id, routine_exercise_id, position, reps, weight::float
+    expect(await runSql('SELECT id, name FROM gym.routines')).toEqual([
+      { id: routine.id, name: 'Rutina A' },
+    ]);
+    expect(await runSql('SELECT id, name FROM gym.exercises')).toEqual([
+      { id: exercise.id, name: 'Press de banca' },
+    ]);
+    expect(
+      await runSql(
+        'SELECT id, routine_id, exercise_id, position, weight_unit FROM gym.routine_exercises',
+      ),
+    ).toEqual([
+      {
+        id: routineExercise.id,
+        routine_id: routine.id,
+        exercise_id: exercise.id,
+        position: 1,
+        weight_unit: 'lb',
+      },
+    ]);
+    expect(
+      await runSql(
+        `SELECT id, routine_exercise_id, position, reps, weight::float
        FROM gym.planned_sets ORDER BY position`,
-    ),
-  ).toEqual([
-    {
-      id: firstSet.id,
-      routine_exercise_id: routineExercise.id,
-      position: 1,
-      reps: 12,
-      weight: 22.5,
-    },
-    {
-      id: secondSet.id,
-      routine_exercise_id: routineExercise.id,
-      position: 2,
-      reps: 10,
-      weight: null,
-    },
-  ]);
-});
+      ),
+    ).toEqual([
+      {
+        id: firstSet.id,
+        routine_exercise_id: routineExercise.id,
+        position: 1,
+        reps: 12,
+        weight: 22.5,
+      },
+      {
+        id: secondSet.id,
+        routine_exercise_id: routineExercise.id,
+        position: 2,
+        reps: 10,
+        weight: null,
+      },
+    ]);
+  },
+);
 
-it('saves nothing when part of the batch is invalid', async () => {
+eachPush('saves nothing when part of the batch is invalid (%s)', async (_, pushChanges) => {
   const orphanSet = { ...secondSet, routine_exercise_id: '00000000-0000-4000-8000-0000000000ff' };
 
   await expect(
@@ -228,6 +239,33 @@ it('does not let a user read the exercises of another or add to their routines',
   ]);
 });
 
+it('keeps the newest version of a set', async () => {
+  await pushChanges(users.owner, changes);
+
+  await pushChanges(users.owner, {
+    ...changes,
+    planned_sets: [
+      { ...firstSet, reps: 8, weight: null, position: 2, updated_at: '2026-01-03T00:00:00.000Z' },
+      { ...secondSet, reps: 6, updated_at: '2025-12-31T00:00:00.000Z' },
+    ],
+  });
+  await pushChanges(users.owner, {
+    ...changes,
+    planned_sets: [{ ...firstSet, reps: 5, updated_at: '2026-01-02T00:00:00.000Z' }],
+  });
+
+  expect(
+    await runSql('SELECT id, position, reps, weight::float FROM gym.planned_sets ORDER BY id'),
+  ).toEqual([
+    { id: firstSet.id, position: 2, reps: 8, weight: null },
+    { id: secondSet.id, position: 2, reps: 10, weight: null },
+  ]);
+});
+
 function pushChanges(userId: string, batch: Changes) {
+  return runAsUser(userId, 'SELECT gym.push_changes_v2(changes => $1)', [JSON.stringify(batch)]);
+}
+
+function pushChangesWithoutEdits(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes(changes => $1)', [JSON.stringify(batch)]);
 }
