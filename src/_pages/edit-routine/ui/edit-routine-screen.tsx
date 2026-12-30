@@ -1,28 +1,24 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RoutineForm } from '@/entities/routine';
-import { ScreenHeader, colors, spacing } from '@/shared/ui';
+import { LoadError, ScreenHeader, colors, spacing } from '@/shared/ui';
 
-import { findRoutine, type SavedRoutine } from '../api/find-routine';
 import { saveChanges } from '../api/save-changes';
+import { useSavedRoutine } from '../model/use-saved-routine';
 
 export function EditRoutineScreen() {
   const router = useRouter();
   const database = useSQLiteContext();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [routine, setRoutine] = useState<SavedRoutine | null>(null);
-
-  useEffect(() => {
-    findRoutine(database, id).then(setRoutine);
-  }, [database, id]);
+  const { routine, hasLoadError, loadRoutine } = useSavedRoutine(id);
 
   return (
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title="Editar rutina" onBack={() => router.back()} />
+      {hasLoadError && <LoadError message="No se pudo cargar la rutina." onRetry={loadRoutine} />}
       {routine && (
         <RoutineForm
           savedValues={routine}

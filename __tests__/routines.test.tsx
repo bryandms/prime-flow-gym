@@ -813,6 +813,21 @@ it('keeps the changes and shows an error when saving an edit fails', async () =>
   expect(screen.getByDisplayValue('Rutina de pierna')).toBeOnTheScreen();
 });
 
+it('shows an error and a retry when the routine cannot be loaded', async () => {
+  await openAppWithNewRoutine('Rutina A');
+
+  runOnDatabase('ALTER TABLE routines RENAME TO unreachable_routines');
+  await fireEvent.press(screen.getByRole('button', { name: 'Editar Rutina A' }));
+  expect(await screen.findByText('No se pudo cargar la rutina.')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Nombre')).not.toBeOnTheScreen();
+
+  runOnDatabase('ALTER TABLE unreachable_routines RENAME TO routines');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByDisplayValue('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudo cargar la rutina.')).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
