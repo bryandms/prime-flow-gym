@@ -159,6 +159,29 @@ it('starts a new set with the values of the previous one', async () => {
   expect(weightInput(2)).toHaveDisplayValue('20');
 });
 
+it('removes only the chosen set', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8', weight: '30' },
+  ]);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+
+  expect(repsInput(1)).toHaveDisplayValue('12');
+  expect(weightInput(1)).toHaveDisplayValue('20');
+  expect(repsInput(2)).toHaveDisplayValue('8');
+  expect(weightInput(2)).toHaveDisplayValue('30');
+  await saveSets();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20 kg'],
+    ['2', '8', '30 kg'],
+  ]);
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();

@@ -3,24 +3,34 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-export function SetTableHeader({ weightLabel }: { weightLabel: string }) {
+type SetTableHeaderProps = { weightLabel: string; hasActions?: boolean };
+
+export function SetTableHeader({ weightLabel, hasActions = false }: SetTableHeaderProps) {
   return (
     <View style={[styles.row, styles.header]}>
       <View style={styles.position} />
       <Text style={[styles.value, styles.columnLabel]}>Repeticiones</Text>
       <Text style={[styles.value, styles.columnLabel]}>{weightLabel}</Text>
+      {hasActions && <View style={styles.action} />}
     </View>
   );
 }
 
-type SetRowProps = { position: number; reps: ReactNode; weight: ReactNode; testID?: string };
+type SetRowProps = {
+  position: number;
+  reps: ReactNode;
+  weight: ReactNode;
+  action?: ReactNode;
+  testID?: string;
+};
 
-export function SetRow({ position, reps, weight, testID }: SetRowProps) {
+export function SetRow({ position, reps, weight, action, testID }: SetRowProps) {
   return (
     <View style={styles.row} testID={testID}>
       <Text style={[styles.position, styles.positionLabel]}>{position}</Text>
       <View style={styles.value}>{reps}</View>
       <View style={styles.value}>{weight}</View>
+      {action && <View style={styles.action}>{action}</View>}
     </View>
   );
 }
@@ -46,6 +56,10 @@ const styles = StyleSheet.create({
   },
   value: {
     flex: 1,
+  },
+  action: {
+    alignItems: 'center',
+    width: 48,
   },
   columnLabel: {
     color: colors.mutedText,

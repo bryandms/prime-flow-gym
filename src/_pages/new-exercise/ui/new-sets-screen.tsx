@@ -32,7 +32,7 @@ export function NewSetsScreen() {
     resolver: zodResolver(setsSchema),
     defaultValues: { weightUnit: 'kg', sets: [EMPTY_SET] },
   });
-  const { fields, append } = useFieldArray({ control, name: 'sets' });
+  const { fields, append, remove } = useFieldArray({ control, name: 'sets' });
   const weightUnit = useWatch({ control, name: 'weightUnit' });
   const isSaving = isSubmitting || isSubmitSuccessful;
 
@@ -60,9 +60,15 @@ export function NewSetsScreen() {
               <WeightUnitSelector value={field.value} onChange={field.onChange} />
             )}
           />
-          <SetTableHeader weightLabel="Peso (opcional)" />
+          <SetTableHeader weightLabel="Peso (opcional)" hasActions />
           {fields.map((field, index) => (
-            <SetFields key={field.id} control={control} index={index} weightUnit={weightUnit} />
+            <SetFields
+              key={field.id}
+              control={control}
+              index={index}
+              weightUnit={weightUnit}
+              onRemove={() => remove(index)}
+            />
           ))}
           <Button
             label="Agregar serie"

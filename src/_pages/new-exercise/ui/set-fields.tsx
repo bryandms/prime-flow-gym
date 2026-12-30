@@ -2,7 +2,7 @@ import { Controller, type Control } from 'react-hook-form';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
 import { SetRow, type WeightUnit } from '@/entities/exercise';
-import { colors, fonts, fontSizes, radii } from '@/shared/ui';
+import { IconButton, colors, fonts, fontSizes, radii } from '@/shared/ui';
 
 import type { SetsInput, SetsValues } from '../model/sets-schema';
 
@@ -10,9 +10,10 @@ type SetFieldsProps = {
   control: Control<SetsInput, unknown, SetsValues>;
   index: number;
   weightUnit: WeightUnit;
+  onRemove: () => void;
 };
 
-export function SetFields({ control, index, weightUnit }: SetFieldsProps) {
+export function SetFields({ control, index, weightUnit, onRemove }: SetFieldsProps) {
   const position = index + 1;
 
   return (
@@ -46,6 +47,14 @@ export function SetFields({ control, index, weightUnit }: SetFieldsProps) {
               value={field.value}
             />
           )}
+        />
+      }
+      action={
+        <IconButton
+          icon="x"
+          label={`Quitar serie ${position}`}
+          variant="muted"
+          onPress={onRemove}
         />
       }
     />
