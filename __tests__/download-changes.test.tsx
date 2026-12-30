@@ -429,6 +429,45 @@ it('does not join a recovery started with the rejected session', async () => {
   expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
 });
 
+it('keeps the weight on screen when only its unit was changed', async () => {
+  backUpExercise();
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  Object.assign(serverPlannedSets[0], { reps: 8, weight: 30, updated_at: laterDate });
+  await returnToApp();
+
+  expect(savedSets()).toEqual([['1', '8', '20', 'lb']]);
+  await saveSets();
+  await waitFor(() => expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'lb' }));
+  expect(serverPlannedSets[0]).toMatchObject({ reps: 8, weight: 20 });
+});
+
+it('keeps the weights on screen when a second download has another unit', async () => {
+  backUpExercise();
+  const secondSet = { ...serverPlannedSets[0], id: '5', position: 2 };
+  serverPlannedSets.push(secondSet);
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '22,5');
+  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  await returnToApp();
+
+  Object.assign(secondSet, { weight: 45, updated_at: laterDate });
+  await returnToApp();
+
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5', 'kg'],
+    ['2', '12', '20', 'kg'],
+  ]);
+  await saveSets();
+  await waitFor(() => expect(secondSet).toMatchObject({ weight: 20 }));
+  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' });
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });

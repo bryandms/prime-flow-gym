@@ -12,7 +12,7 @@ type MergedVersions = {
 
 /**
  * What another device changed, with what the user wrote on top. A weight means nothing without its
- * unit: if both sides changed them, the unit and the weights on the screen stay together.
+ * unit: if the form keeps another unit than the incoming one, the weights on the screen stay too.
  */
 export function mergeSets({ previous, written, incoming }: MergedVersions): SetsInput {
   const previousSets = new Map(previous.sets.map((set) => [set.savedId, set]));
@@ -26,7 +26,8 @@ export function mergeSets({ previous, written, incoming }: MergedVersions): Sets
       return writtenSet !== undefined && writtenSet.weight !== weight;
     });
   const keepsUnit = hasWrittenWeights || written.weightUnit !== previous.weightUnit;
-  const keepsWeights = hasWrittenWeights && incoming.weightUnit !== previous.weightUnit;
+  const weightUnit = keepsUnit ? written.weightUnit : incoming.weightUnit;
+  const keepsWeights = weightUnit !== incoming.weightUnit;
 
   const savedSets = incoming.sets.flatMap((incomingSet): SetInput[] => {
     const previousSet = previousSets.get(incomingSet.savedId);
@@ -46,8 +47,5 @@ export function mergeSets({ previous, written, incoming }: MergedVersions): Sets
     ];
   });
 
-  return {
-    weightUnit: keepsUnit ? written.weightUnit : incoming.weightUnit,
-    sets: [...savedSets, ...newSets],
-  };
+  return { weightUnit, sets: [...savedSets, ...newSets] };
 }
