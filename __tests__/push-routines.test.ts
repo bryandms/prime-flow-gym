@@ -77,6 +77,24 @@ it('does not let a user read or change routines of another', async () => {
   ]);
 });
 
+it('keeps a routine deleted when a newer edit arrives', async () => {
+  const edit = { ...routine, name: 'Rutina editada' };
+
+  await pushRoutines(users.owner, [{ ...edit, updated_at: '2026-01-03T00:00:00.000Z' }]);
+  await pushRoutines(users.owner, [
+    {
+      ...routine,
+      updated_at: '2026-01-02T00:00:00.000Z',
+      deleted_at: '2026-01-02T00:00:00.000Z',
+    },
+  ]);
+  await pushRoutines(users.owner, [{ ...edit, updated_at: '2026-01-04T00:00:00.000Z' }]);
+
+  expect(
+    await runSql('SELECT name, deleted_at IS NOT NULL AS is_deleted FROM gym.routines'),
+  ).toEqual([{ name: 'Rutina A', is_deleted: true }]);
+});
+
 function pushRoutines(userId: string, changes: Routine[]) {
   return runAsUser(userId, 'SELECT gym.push_routines(changes => $1)', [JSON.stringify(changes)]);
 }
