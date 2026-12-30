@@ -1075,16 +1075,19 @@ it('hides the undo message after a few seconds', async () => {
 
   await removeExercise('Fondos');
   await screen.findByText('Fondos quitado');
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar ejercicio' }));
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+  expect(screen.queryByText('Fondos quitado')).not.toBeOnTheScreen();
+
   await openSets('Remo');
   await fillSets([{ reps: '12' }, { reps: '10' }]);
   await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
   expect(screen.getByText('Serie 2 quitada')).toBeOnTheScreen();
   await act(async () => jest.advanceTimersByTimeAsync(6_000));
   expect(screen.queryByText('Serie 2 quitada')).not.toBeOnTheScreen();
-
-  await saveSets();
-  await screen.findByText('Remo');
-  expect(screen.queryByText('Fondos quitado')).not.toBeOnTheScreen();
 });
 
 /** Turns on airplane mode, until the returned function is called. */
