@@ -7,8 +7,9 @@ export function listExercises(database: SQLiteDatabase, routineId: string) {
     `SELECT routine_exercises.id, exercises.name, count(planned_sets.id) AS setCount
      FROM routine_exercises
      JOIN exercises ON exercises.id = routine_exercises.exercise_id
-     JOIN planned_sets ON planned_sets.routine_exercise_id = routine_exercises.id
-     WHERE routine_exercises.routine_id = ?
+     LEFT JOIN planned_sets ON planned_sets.routine_exercise_id = routine_exercises.id
+       AND planned_sets.deleted_at IS NULL
+     WHERE routine_exercises.routine_id = ? AND routine_exercises.deleted_at IS NULL
      GROUP BY routine_exercises.id
      ORDER BY routine_exercises.position`,
     [routineId],

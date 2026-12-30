@@ -1,19 +1,22 @@
 import { useController, type Control } from 'react-hook-form';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
-import { SetRow, type WeightUnit } from '@/entities/exercise';
 import { ErrorMessage, IconButton, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
 import type { SetsInput, SetsValues } from '../model/sets-schema';
+import type { WeightUnit } from '../model/weight-unit';
+import { SetRow } from './set-table';
 
 type SetFieldsProps = {
   control: Control<SetsInput, unknown, SetsValues>;
   index: number;
   weightUnit: WeightUnit;
+  /** Runs the change of a field, or ignores it when the sets cannot change. */
+  onEdit: (edit: () => void) => void;
   onRemove: () => void;
 };
 
-export function SetFields({ control, index, weightUnit, onRemove }: SetFieldsProps) {
+export function SetFields({ control, index, weightUnit, onEdit, onRemove }: SetFieldsProps) {
   const position = index + 1;
   const reps = useController({ control, name: `sets.${index}.reps` });
   const weight = useController({ control, name: `sets.${index}.weight` });
@@ -30,7 +33,7 @@ export function SetFields({ control, index, weightUnit, onRemove }: SetFieldsPro
             hasError={repsError !== undefined}
             keyboardType="number-pad"
             onBlur={reps.field.onBlur}
-            onChangeText={reps.field.onChange}
+            onChangeText={(text) => onEdit(() => reps.field.onChange(text))}
             value={reps.field.value}
           />
         }
@@ -40,7 +43,7 @@ export function SetFields({ control, index, weightUnit, onRemove }: SetFieldsPro
             hasError={weightError !== undefined}
             keyboardType="decimal-pad"
             onBlur={weight.field.onBlur}
-            onChangeText={weight.field.onChange}
+            onChangeText={(text) => onEdit(() => weight.field.onChange(text))}
             value={weight.field.value}
           />
         }

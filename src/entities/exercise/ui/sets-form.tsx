@@ -1,0 +1,183 @@
+import { usePreventRemove } from 'expo-router';
+import { useState } from 'react';
+import { Controller, useFieldArray, useWatch } from 'react-hook-form';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { Button, ErrorMessage, Snackbar, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+
+import { EMPTY_SET, type SetsInput, type SetsValues } from '../model/sets-schema';
+import type { SetsFormState } from '../model/use-sets-form';
+import { SetFields } from './set-fields';
+import { SetTableHeader } from './set-table';
+import { WeightUnitSelector } from './weight-unit-selector';
+
+type SetsFormProps = {
+  exerciseName: string;
+  form: SetsFormState;
+  /** Ignores the save button while the screen does something else with the exercise. */
+  isLocked?: boolean;
+  onSave: (values: SetsValues) => Promise<void>;
+  onSaved: () => void;
+};
+
+type RemovedSet = { fieldId: string; index: number; values: SetsInput['sets'][number] };
+
+export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved }: SetsFormProps) {
+  const {
+    control,
+    formState: { errors, isSubmitted, isSubmitting, isSubmitSuccessful },
+    getValues,
+    handleSubmit,
+    setError,
+    setValue,
+  } = form;
+  const { fields, append, insert, remove } = useFieldArray({ control, name: 'sets' });
+  const weightUnit = useWatch({ control, name: 'weightUnit' });
+  const [removedSet, setRemovedSet] = useState<RemovedSet>();
+  const isSaving = isSubmitting || isSubmitSuccessful;
+  const disablePrevention = usePreventRemove(isSubmitting, () => {});
+
+  async function saveAndLeave(values: SetsValues) {
+    try {
+      await onSave(values);
+    } catch {
+      setError('root', { message: 'No se pudo guardar el ejercicio. Inténtalo de nuevo.' });
+      return;
+    }
+    disablePrevention();
+    onSaved();
+  }
+
+  function saveUnlessLocked() {
+    if (!isLocked) handleSubmit(saveAndLeave)();
+  }
+
+  // What is being saved was already read, so an edit made now would be lost.
+  function editUnlessSaving(edit: () => void) {
+    if (!isSaving) edit();
+  }
+
+  function addSet() {
+    const { reps, weight } = getValues('sets').at(-1) ?? EMPTY_SET;
+    append({ reps, weight });
+  }
+
+  function removeSet(index: number) {
+    setRemovedSet({ fieldId: fields[index].id, index, values: getValues(`sets.${index}`) });
+    remove(index);
+  }
+
+  function restoreSet({ index, values }: RemovedSet) {
+    insert(index, values);
+    setRemovedSet(undefined);
+  }
+
+  function equalizeSets() {
+    const [{ reps, weight }, ...otherSets] = getValues('sets');
+    otherSets.forEach((_set, index) => {
+      setValue(`sets.${index + 1}.reps`, reps, { shouldValidate: isSubmitted });
+      setValue(`sets.${index + 1}.weight`, weight, { shouldValidate: isSubmitted });
+    });
+  }
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        style={styles.scroll}
+      >
+        <Text accessibilityRole="header" style={styles.title}>
+          {exerciseName}
+        </Text>
+        <Controller
+          control={control}
+          name="weightUnit"
+          render={({ field }) => (
+            <WeightUnitSelector
+              value={field.value}
+              onChange={(unit) => editUnlessSaving(() => field.onChange(unit))}
+            />
+          )}
+        />
+        <SetTableHeader />
+        {fields.map((field, index) => (
+          <SetFields
+            key={field.id}
+            control={control}
+            index={index}
+            weightUnit={weightUnit}
+            onEdit={editUnlessSaving}
+            onRemove={() => editUnlessSaving(() => removeSet(index))}
+          />
+        ))}
+        {errors.sets?.root && <ErrorMessage message={errors.sets.root.message} />}
+        <View style={styles.setActions}>
+          <View style={styles.setAction}>
+            <Button
+              label="Agregar serie"
+              icon="plus"
+              variant="secondary"
+              onPress={() => editUnlessSaving(addSet)}
+            />
+          </View>
+          {fields.length > 1 && (
+            <View style={styles.setAction}>
+              <Button
+                label="Igualar todas"
+                variant="secondary"
+                onPress={() => editUnlessSaving(equalizeSets)}
+              />
+            </View>
+          )}
+        </View>
+      </ScrollView>
+      {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
+      {removedSet && (
+        <Snackbar
+          key={removedSet.fieldId}
+          message={`Serie ${removedSet.index + 1} quitada`}
+          actionLabel="Deshacer"
+          isTimed={!isSaving}
+          onAction={() => editUnlessSaving(() => restoreSet(removedSet))}
+          onTimeout={() => setRemovedSet(undefined)}
+        />
+      )}
+      <Button
+        label={isSaving ? 'Guardando…' : 'Listo'}
+        isLoading={isSaving}
+        onPress={saveUnlessLocked}
+      />
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  keyboardArea: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    gap: spacing.medium,
+    paddingBottom: spacing.medium,
+  },
+  setActions: {
+    flexDirection: 'row',
+    gap: spacing.small,
+  },
+  setAction: {
+    flex: 1,
+  },
+  saveError: {
+    marginBottom: spacing.medium,
+    textAlign: 'center',
+  },
+  title: {
+    color: colors.text,
+    fontFamily: fonts.heading,
+    fontSize: fontSizes.title,
+    fontWeight: '700',
+  },
+});

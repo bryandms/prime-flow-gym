@@ -3,15 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-type SetTableHeaderProps = { weightLabel: string; hasActions?: boolean };
-
-export function SetTableHeader({ weightLabel, hasActions = false }: SetTableHeaderProps) {
+export function SetTableHeader() {
   return (
     <View style={[styles.row, styles.header]}>
       <View style={styles.position} />
       <Text style={[styles.value, styles.columnLabel]}>Repeticiones</Text>
-      <Text style={[styles.value, styles.columnLabel]}>{weightLabel}</Text>
-      {hasActions && <View style={styles.action} />}
+      <Text style={[styles.value, styles.columnLabel]}>Peso (opcional)</Text>
+      <View style={styles.action} />
     </View>
   );
 }
@@ -20,17 +18,16 @@ type SetRowProps = {
   position: number;
   reps: ReactNode;
   weight: ReactNode;
-  action?: ReactNode;
-  testID?: string;
+  action: ReactNode;
 };
 
-export function SetRow({ position, reps, weight, action, testID }: SetRowProps) {
+export function SetRow({ position, reps, weight, action }: SetRowProps) {
   return (
-    <View style={styles.row} testID={testID}>
+    <View style={styles.row}>
       <Text style={[styles.position, styles.positionLabel]}>{position}</Text>
       <View style={styles.value}>{reps}</View>
       <View style={styles.value}>{weight}</View>
-      {action && <View style={styles.action}>{action}</View>}
+      <View style={styles.action}>{action}</View>
     </View>
   );
 }

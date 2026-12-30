@@ -24,6 +24,7 @@ const routineExercise = {
   exercise_id: exercise.id,
   position: 1,
   weight_unit: 'lb',
+  deleted_at: null,
   ...dates,
 };
 const firstSet = {
@@ -32,6 +33,7 @@ const firstSet = {
   position: 1,
   reps: 12,
   weight: 22.5,
+  deleted_at: null,
   ...dates,
 };
 const secondSet = {
@@ -51,57 +53,66 @@ const changes = {
 
 type Changes = { [Table in keyof typeof changes]: object[] };
 
+/** The app uses version 2. Those from before exercises could change use the first one. */
+const eachPush = it.each([
+  ['v1', pushChangesWithoutEdits],
+  ['v2', pushChanges],
+]);
+
 beforeAll(startPostgres, 60_000);
 afterAll(stopPostgres);
 beforeEach(() => runSql('TRUNCATE gym.routines, gym.exercises CASCADE'));
 
-it('saves routines and exercises in one batch, applied only once', async () => {
-  await pushChanges(users.owner, changes);
-  await pushChanges(users.owner, changes);
+eachPush(
+  'saves routines and exercises in one batch, applied only once (%s)',
+  async (_, pushChanges) => {
+    await pushChanges(users.owner, changes);
+    await pushChanges(users.owner, changes);
 
-  expect(await runSql('SELECT id, name FROM gym.routines')).toEqual([
-    { id: routine.id, name: 'Rutina A' },
-  ]);
-  expect(await runSql('SELECT id, name FROM gym.exercises')).toEqual([
-    { id: exercise.id, name: 'Press de banca' },
-  ]);
-  expect(
-    await runSql(
-      'SELECT id, routine_id, exercise_id, position, weight_unit FROM gym.routine_exercises',
-    ),
-  ).toEqual([
-    {
-      id: routineExercise.id,
-      routine_id: routine.id,
-      exercise_id: exercise.id,
-      position: 1,
-      weight_unit: 'lb',
-    },
-  ]);
-  expect(
-    await runSql(
-      `SELECT id, routine_exercise_id, position, reps, weight::float
+    expect(await runSql('SELECT id, name FROM gym.routines')).toEqual([
+      { id: routine.id, name: 'Rutina A' },
+    ]);
+    expect(await runSql('SELECT id, name FROM gym.exercises')).toEqual([
+      { id: exercise.id, name: 'Press de banca' },
+    ]);
+    expect(
+      await runSql(
+        'SELECT id, routine_id, exercise_id, position, weight_unit FROM gym.routine_exercises',
+      ),
+    ).toEqual([
+      {
+        id: routineExercise.id,
+        routine_id: routine.id,
+        exercise_id: exercise.id,
+        position: 1,
+        weight_unit: 'lb',
+      },
+    ]);
+    expect(
+      await runSql(
+        `SELECT id, routine_exercise_id, position, reps, weight::float
        FROM gym.planned_sets ORDER BY position`,
-    ),
-  ).toEqual([
-    {
-      id: firstSet.id,
-      routine_exercise_id: routineExercise.id,
-      position: 1,
-      reps: 12,
-      weight: 22.5,
-    },
-    {
-      id: secondSet.id,
-      routine_exercise_id: routineExercise.id,
-      position: 2,
-      reps: 10,
-      weight: null,
-    },
-  ]);
-});
+      ),
+    ).toEqual([
+      {
+        id: firstSet.id,
+        routine_exercise_id: routineExercise.id,
+        position: 1,
+        reps: 12,
+        weight: 22.5,
+      },
+      {
+        id: secondSet.id,
+        routine_exercise_id: routineExercise.id,
+        position: 2,
+        reps: 10,
+        weight: null,
+      },
+    ]);
+  },
+);
 
-it('saves nothing when part of the batch is invalid', async () => {
+eachPush('saves nothing when part of the batch is invalid (%s)', async (_, pushChanges) => {
   const orphanSet = { ...secondSet, routine_exercise_id: '00000000-0000-4000-8000-0000000000ff' };
 
   await expect(
@@ -228,6 +239,144 @@ it('does not let a user read the exercises of another or add to their routines',
   ]);
 });
 
+it('keeps the newest version of a set', async () => {
+  await pushChanges(users.owner, changes);
+
+  await pushChanges(users.owner, {
+    ...changes,
+    planned_sets: [
+      { ...firstSet, reps: 8, weight: null, position: 2, updated_at: '2026-01-03T00:00:00.000Z' },
+      { ...secondSet, reps: 6, updated_at: '2025-12-31T00:00:00.000Z' },
+    ],
+  });
+  await pushChanges(users.owner, {
+    ...changes,
+    planned_sets: [{ ...firstSet, reps: 5, updated_at: '2026-01-02T00:00:00.000Z' }],
+  });
+
+  expect(
+    await runSql('SELECT id, position, reps, weight::float FROM gym.planned_sets ORDER BY id'),
+  ).toEqual([
+    { id: firstSet.id, position: 2, reps: 8, weight: null },
+    { id: secondSet.id, position: 2, reps: 10, weight: null },
+  ]);
+});
+
+it('keeps a removed exercise deleted when a newer edit arrives', async () => {
+  const deletedAt = '2026-01-02T00:00:00.000Z';
+  await pushChanges(users.owner, changes);
+
+  // Its date is older than the one of the saved row: a deletion does not depend on it.
+  await pushChanges(users.owner, {
+    ...changes,
+    routine_exercises: [
+      { ...routineExercise, updated_at: '2025-12-31T00:00:00.000Z', deleted_at: deletedAt },
+    ],
+    planned_sets: [{ ...firstSet, updated_at: '2025-12-31T00:00:00.000Z', deleted_at: deletedAt }],
+  });
+  const newerDate = '2026-01-03T00:00:00.000Z';
+  await pushChanges(users.owner, {
+    ...changes,
+    routine_exercises: [{ ...routineExercise, weight_unit: 'kg', updated_at: newerDate }],
+    planned_sets: [{ ...firstSet, reps: 5, updated_at: newerDate }],
+  });
+
+  expect(await runSql('SELECT weight_unit, deleted_at FROM gym.routine_exercises')).toEqual([
+    { weight_unit: 'lb', deleted_at: new Date(deletedAt) },
+  ]);
+  expect(await runSql('SELECT reps, deleted_at FROM gym.planned_sets ORDER BY position')).toEqual([
+    { reps: 12, deleted_at: new Date(deletedAt) },
+    { reps: 10, deleted_at: null },
+  ]);
+});
+
+it('limits future dates of exercises and sets', async () => {
+  const futureDate = '2100-01-01T00:00:00.000Z';
+  const futureDates = { updated_at: futureDate, deleted_at: futureDate };
+  await pushChanges(users.owner, {
+    ...changes,
+    routine_exercises: [{ ...routineExercise, updated_at: futureDate }],
+    planned_sets: [
+      { ...firstSet, updated_at: futureDate },
+      { ...secondSet, updated_at: futureDate },
+    ],
+  });
+  const areDatesLimited = `
+    SELECT 'exercise' AS row, updated_at <= now() AS updated, deleted_at <= now() AS deleted
+    FROM gym.routine_exercises
+    UNION ALL
+    SELECT 'set ' || position, updated_at <= now(), deleted_at <= now() FROM gym.planned_sets
+    ORDER BY 1`;
+  expect(await runSql(areDatesLimited)).toEqual([
+    { row: 'exercise', updated: true, deleted: null },
+    { row: 'set 1', updated: true, deleted: null },
+    { row: 'set 2', updated: true, deleted: null },
+  ]);
+
+  await pushChanges(users.owner, {
+    ...changes,
+    routine_exercises: [{ ...routineExercise, ...futureDates }],
+    planned_sets: [{ ...firstSet, ...futureDates }],
+  });
+  expect(await runSql(areDatesLimited)).toEqual([
+    { row: 'exercise', updated: true, deleted: true },
+    { row: 'set 1', updated: true, deleted: true },
+    { row: 'set 2', updated: true, deleted: null },
+  ]);
+});
+
+it('does not let a user change or remove the exercises of another', async () => {
+  await pushChanges(users.owner, changes);
+  const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
+  const laterDate = '2026-01-02T00:00:00.000Z';
+  const removal = { updated_at: laterDate, deleted_at: laterDate };
+  const strangerRoutine = { ...routine, id: '10000000-0000-4000-8000-00000000000a' };
+  const strangerExercise = { ...exercise, id: '10000000-0000-4000-8000-00000000000b' };
+  const strangerParents = { routine_id: strangerRoutine.id, exercise_id: strangerExercise.id };
+  const strangerRoutineExercise = {
+    ...routineExercise,
+    ...strangerParents,
+    id: '10000000-0000-4000-8000-00000000000c',
+  };
+
+  // Their own parents pass the references, so only row level security can stop them.
+  await expect(
+    pushChanges(users.stranger, {
+      ...noChanges,
+      routines: [strangerRoutine],
+      exercises: [strangerExercise],
+      routine_exercises: [{ ...routineExercise, ...strangerParents, ...removal }],
+    }),
+  ).rejects.toThrow('row-level security');
+  await expect(
+    pushChanges(users.stranger, {
+      routines: [strangerRoutine],
+      exercises: [strangerExercise],
+      routine_exercises: [strangerRoutineExercise],
+      planned_sets: [{ ...firstSet, routine_exercise_id: strangerRoutineExercise.id, ...removal }],
+    }),
+  ).rejects.toThrow('row-level security');
+  for (const table of ['routine_exercises', 'planned_sets']) {
+    // Without reading any column, so the rule for reading does not hide the rows.
+    await runAsUser(users.stranger, `UPDATE gym.${table} SET deleted_at = now()`);
+    await expect(
+      runAsUser(users.owner, `UPDATE gym.${table} SET user_id = '${users.stranger}'`),
+    ).rejects.toThrow('permission denied');
+  }
+
+  expect(await runSql('SELECT id, weight_unit, deleted_at FROM gym.routine_exercises')).toEqual([
+    { id: routineExercise.id, weight_unit: 'lb', deleted_at: null },
+  ]);
+  expect(await runSql('SELECT id, reps, deleted_at FROM gym.planned_sets ORDER BY id')).toEqual([
+    { id: firstSet.id, reps: 12, deleted_at: null },
+    { id: secondSet.id, reps: 10, deleted_at: null },
+  ]);
+});
+
 function pushChanges(userId: string, batch: Changes) {
+  return runAsUser(userId, 'SELECT gym.push_changes_v2(changes => $1)', [JSON.stringify(batch)]);
+}
+
+function pushChangesWithoutEdits(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes(changes => $1)', [JSON.stringify(batch)]);
 }

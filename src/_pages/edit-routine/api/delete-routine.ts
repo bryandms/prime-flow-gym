@@ -1,8 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { saveRoutineChange } from '@/entities/routine';
-
-import { NEXT_UPDATE_DATE } from './next-update-date';
+import { NEXT_UPDATE_DATE } from '@/shared/database';
 
 /** Keeps the row marked as deleted: the backup needs it, and a recovery cannot bring it back. */
 export async function deleteRoutine(database: SQLiteDatabase, id: string) {

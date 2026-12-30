@@ -2,6 +2,8 @@
  * Replaces expo-secure-store, whose native module does not exist in Jest, with memory.
  * Only what the app uses is covered.
  */
+import { randomUUID } from 'node:crypto';
+
 const storedValues = new Map<string, string>();
 let isUnreadable = false;
 
@@ -35,11 +37,14 @@ export function startWithExpiredSession() {
   storeSession({ access_token: 'expired-access-token', expires_at: EXPIRED });
 }
 
-/** The session is expired and the server refuses to renew it. */
+/**
+ * The session is expired and the server refuses to renew it. Its token is always new, because the
+ * library remembers for a minute the ones that were refused, also between tests.
+ */
 export function startWithRejectedSession() {
   storeSession({
     access_token: 'expired-access-token',
-    refresh_token: 'rejected-refresh-token',
+    refresh_token: `rejected-${randomUUID()}`,
     expires_at: EXPIRED,
   });
 }

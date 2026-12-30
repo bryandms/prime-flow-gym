@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 6;
+const DATABASE_VERSION = 7;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -25,6 +25,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
     }
     if (currentVersion < 5) await createExercises(database);
     if (currentVersion < 6) await acceptAnyTableInOutbox(database);
+    if (currentVersion < 7) await addExerciseDeletionDates(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -114,5 +115,12 @@ function acceptAnyTableInOutbox(database: SQLiteDatabase) {
       SELECT 'routine_exercises', id FROM routine_exercises ORDER BY created_at, position;
     INSERT INTO outbox (table_name, row_id)
       SELECT 'planned_sets', id FROM planned_sets ORDER BY created_at, position;
+  `);
+}
+
+function addExerciseDeletionDates(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE routine_exercises ADD COLUMN deleted_at TEXT;
+    ALTER TABLE planned_sets ADD COLUMN deleted_at TEXT;
   `);
 }

@@ -4,13 +4,18 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, LoadError, colors, fonts, fontSizes, opacities, spacing } from '@/shared/ui';
 
-import type { SavedRoutine } from '../api/find-routine';
 import type { RoutineExercise } from '../api/list-exercises';
-import { useExercises } from '../model/use-exercises';
+import type { useExercises } from '../model/use-exercises';
 
-export function RoutineExercises({ routine }: { routine: SavedRoutine }) {
+type RoutineExercisesProps = ReturnType<typeof useExercises> & { routineId: string };
+
+export function RoutineExercises({
+  routineId,
+  exercises,
+  hasLoadError,
+  loadExercises,
+}: RoutineExercisesProps) {
   const router = useRouter();
-  const { exercises, hasLoadError, loadExercises } = useExercises(routine.id);
 
   if (hasLoadError) {
     return <LoadError message="No se pudieron cargar los ejercicios." onRetry={loadExercises} />;
@@ -26,7 +31,7 @@ export function RoutineExercises({ routine }: { routine: SavedRoutine }) {
             onPress={() =>
               router.push({
                 pathname: '/routines/[id]/exercises/[routineExerciseId]',
-                params: { id: routine.id, routineExerciseId: exercise.id },
+                params: { id: routineId, routineExerciseId: exercise.id },
               })
             }
           />
@@ -39,7 +44,7 @@ export function RoutineExercises({ routine }: { routine: SavedRoutine }) {
         onPress={() =>
           router.push({
             pathname: '/routines/[id]/exercises/new',
-            params: { id: routine.id },
+            params: { id: routineId },
           })
         }
       />
