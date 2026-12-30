@@ -11,7 +11,7 @@ import { nameSchema } from '../model/name-schema';
 
 export function NewExerciseScreen() {
   const router = useRouter();
-  const { routineId, setName } = useExerciseDraft();
+  const { routineId, setName, setsForm } = useExerciseDraft();
   const { control, handleSubmit } = useForm({
     resolver: zodResolver(nameSchema),
     defaultValues: { name: '' },
@@ -19,6 +19,7 @@ export function NewExerciseScreen() {
 
   const submit = handleSubmit(({ name }) => {
     setName(name);
+    setsForm.clearErrors('root');
     router.push({
       pathname: '/routines/[id]/exercises/new/sets',
       params: { id: routineId },

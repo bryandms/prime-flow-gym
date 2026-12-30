@@ -446,6 +446,27 @@ it('asks for the name first when the sets are opened from a link', async () => {
   expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeOnTheScreen();
 });
 
+it('does not show an old save error after going back to the name', async () => {
+  const message = 'No se pudo guardar el ejercicio. Inténtalo de nuevo.';
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12', weight: '45' }]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  runOnDatabase(`
+    CREATE TRIGGER reject_sets BEFORE INSERT ON planned_sets
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  expect(await screen.findByText(message)).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await fillName('Press de banca');
+
+  expect(screen.queryByText(message)).not.toBeOnTheScreen();
+  expect(repsInput(1)).toHaveDisplayValue('12');
+  expect(screen.getByLabelText('Peso en lb, serie 1')).toHaveDisplayValue('45');
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
