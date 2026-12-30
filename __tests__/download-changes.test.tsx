@@ -5,6 +5,7 @@ import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-s
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import {
+  delayDownloads,
   lastDownload,
   loseConnection,
   refuseDownloads,
@@ -141,6 +142,65 @@ it('uploads pending changes when the download fails', async () => {
     expect(screen.queryByText('Hay cambios sin sincronizar.')).not.toBeOnTheScreen(),
   );
   expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+});
+
+it('keeps a newer pending edit over an older one from another device', async () => {
+  await openAppWithRoutine();
+  Object.assign(serverRoutines[0], { name: 'Rutina vieja', updated_at: laterDate });
+
+  // The edit is saved after the server read what it sends, and before it arrives.
+  const deliverDownloads = delayDownloads();
+  await returnToApp();
+  await renameRoutine('Rutina A', 'Rutina de pierna');
+  await screen.findByText('Rutina de pierna');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  await act(async () => deliverDownloads());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(screen.getByText('Rutina de pierna')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina vieja')).not.toBeOnTheScreen();
+  expect(serverRoutines[0]).toMatchObject({ name: 'Rutina de pierna' });
+});
+
+it('replaces a pending edit with a newer one from another device', async () => {
+  await openAppWithTwoRoutines();
+  const recoverConnection = await goOffline();
+  await renameRoutine('Rutina A', 'Rutina de pecho');
+  await screen.findByText('Rutina de pecho');
+  await renameRoutine('Rutina B', 'Rutina de espalda');
+  await screen.findByText('Rutina de espalda');
+  const [routineB, routineA] = serverRoutines;
+  const newestDate = new Date(Date.now() + 60_000).toISOString();
+  Object.assign(routineA, { name: 'Rutina de pierna', updated_at: newestDate });
+  // Older than the edit, but a deletion always wins.
+  Object.assign(routineB, { updated_at: laterDate, deleted_at: laterDate });
+
+  await recoverConnection();
+
+  expect(await screen.findByText('Rutina de pierna')).toBeOnTheScreen();
+  await waitFor(() => expect(screen.queryByText('Rutina de espalda')).not.toBeOnTheScreen());
+  expect(screen.queryByText('Rutina de pecho')).not.toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(routineA).toMatchObject({ name: 'Rutina de pierna', deleted_at: null });
+  expect(routineB).toMatchObject({ name: 'Rutina B', deleted_at: laterDate });
+});
+
+it('takes the version of the server when the clock of the phone was ahead', async () => {
+  await openAppWithRoutine();
+  const rightTime = Date.now();
+  jest.setSystemTime(rightTime + 24 * 3_600_000);
+  await renameRoutine('Rutina A', 'Rutina de pecho');
+  await waitFor(() => expect(serverRoutines[0]).toMatchObject({ name: 'Rutina de pecho' }));
+  await screen.findByText('Rutina de pecho');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  jest.setSystemTime(rightTime + 60_000);
+  const editDate = new Date(rightTime + 30_000).toISOString();
+  Object.assign(serverRoutines[0], { name: 'Rutina de pierna', updated_at: editDate });
+  await returnToApp();
+
+  expect(await screen.findByText('Rutina de pierna')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina de pecho')).not.toBeOnTheScreen();
 });
 
 /** The app already recovered its data, so what it shows later comes from the next downloads. */

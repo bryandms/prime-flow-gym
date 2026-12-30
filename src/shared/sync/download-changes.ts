@@ -92,7 +92,9 @@ async function saveRows(database: SQLiteDatabase, { table, rows }: DownloadedRow
   );
 }
 
-// Follows the rule of gym.push_changes_v2, so changes made on the phone meanwhile are kept.
+// A deletion always wins. Otherwise, a change made on the phone and not uploaded yet follows the rule
+// of gym.push_changes_v2, and without one the server is right even if its date is older: that is how
+// it corrects a phone whose clock was ahead.
 // The server and the phone write dates differently, so they are not compared as text.
 function conflictRule({ name, editableColumns }: SyncedTable) {
   if (!editableColumns) return 'DO NOTHING';
@@ -102,6 +104,7 @@ function conflictRule({ name, editableColumns }: SyncedTable) {
     WHERE ${name}.deleted_at IS NULL AND (
       excluded.deleted_at IS NOT NULL
       OR julianday(excluded.updated_at) > julianday(${name}.updated_at)
+      OR NOT EXISTS (SELECT 1 FROM outbox WHERE table_name = '${name}' AND row_id = ${name}.id)
     )`;
 }
 
