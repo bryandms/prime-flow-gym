@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
-import { pauseQueries, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
 
@@ -95,10 +95,43 @@ it('saves the exercise only once when the button is pressed twice', async () => 
   expect(await screen.findAllByText('Press de banca')).toHaveLength(1);
 });
 
+it('keeps the routines when updating from the previous version', async () => {
+  startWithPreviousVersion();
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'No disponibles (1)' })).toBeOnTheScreen();
+  await openEditor('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
   await act(async () => disconnectNetwork());
+}
+
+/** Leaves the device as the version without exercises did, with two routines already backed up. */
+function startWithPreviousVersion() {
+  runOnDatabase(`
+    CREATE TABLE routines (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      is_available INTEGER NOT NULL DEFAULT 1,
+      deleted_at TEXT
+    );
+    CREATE TABLE recoveries (completed_at TEXT NOT NULL);
+    CREATE TABLE outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, routine_id TEXT NOT NULL);
+    INSERT INTO recoveries (completed_at) VALUES ('2026-01-01T00:00:00.000Z');
+    INSERT INTO routines (id, name, created_at, updated_at, is_available) VALUES
+      ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 1),
+      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z', 0);
+    PRAGMA user_version = 4;
+  `);
 }
 
 async function openNewRoutine(name: string) {
