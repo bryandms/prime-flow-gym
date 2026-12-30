@@ -1,7 +1,6 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { Controller, useFieldArray, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,30 +8,23 @@ import { SetTableHeader } from '@/entities/exercise';
 import { Button, ErrorMessage, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { saveExercise } from '../api/save-exercise';
-import { setsSchema, type SetsInput, type SetsValues } from '../model/sets-schema';
+import { EMPTY_SET, useExerciseDraft } from '../model/exercise-draft';
+import type { SetsValues } from '../model/sets-schema';
 import { SetFields } from './set-fields';
 import { WeightUnitSelector } from './weight-unit-selector';
-
-const EMPTY_SET = { reps: '', weight: '' };
 
 export function NewSetsScreen() {
   const router = useRouter();
   const database = useSQLiteContext();
-  const { id, routineName, exerciseName } = useLocalSearchParams<{
-    id: string;
-    routineName: string;
-    exerciseName: string;
-  }>();
+  const { routineName } = useLocalSearchParams<{ routineName: string }>();
+  const { routineId, name, setsForm } = useExerciseDraft();
   const {
     control,
     formState: { errors, isSubmitting, isSubmitSuccessful },
     getValues,
     handleSubmit,
     setError,
-  } = useForm<SetsInput, unknown, SetsValues>({
-    resolver: zodResolver(setsSchema),
-    defaultValues: { weightUnit: 'kg', sets: [EMPTY_SET] },
-  });
+  } = setsForm;
   const { fields, append, remove } = useFieldArray({ control, name: 'sets' });
   const weightUnit = useWatch({ control, name: 'weightUnit' });
   const isSaving = isSubmitting || isSubmitSuccessful;
@@ -40,13 +32,13 @@ export function NewSetsScreen() {
 
   async function saveAndReturn(values: SetsValues) {
     try {
-      await saveExercise(database, { routineId: id, name: exerciseName, ...values });
+      await saveExercise(database, { routineId, name, ...values });
     } catch {
       setError('root', { message: 'No se pudo guardar el ejercicio. Inténtalo de nuevo.' });
       return;
     }
     disablePrevention();
-    router.dismissTo({ pathname: '/routines/[id]', params: { id } });
+    router.dismissTo({ pathname: '/routines/[id]', params: { id: routineId } });
   }
 
   return (
@@ -59,7 +51,7 @@ export function NewSetsScreen() {
           style={styles.scroll}
         >
           <Text accessibilityRole="header" style={styles.title}>
-            {exerciseName}
+            {name}
           </Text>
           <Controller
             control={control}

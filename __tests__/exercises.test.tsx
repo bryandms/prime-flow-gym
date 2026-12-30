@@ -381,6 +381,52 @@ it('does not save an exercise into a routine that does not exist', async () => {
   await expectNoExercises('Rutina A');
 });
 
+it('keeps the sets when going back to correct the name', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Pres de banca');
+  await fillSets([
+    { reps: '12', weight: '45' },
+    { reps: '10', weight: '50' },
+  ]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(await screen.findByDisplayValue('Pres de banca')).toBeOnTheScreen();
+  await fillName('Press de banca');
+
+  expect(repsInput(1)).toHaveDisplayValue('12');
+  expect(screen.getByLabelText('Peso en lb, serie 1')).toHaveDisplayValue('45');
+  expect(repsInput(2)).toHaveDisplayValue('10');
+  expect(screen.getByLabelText('Peso en lb, serie 2')).toHaveDisplayValue('50');
+  await saveSets();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '45 lb'],
+    ['2', '10', '50 lb'],
+  ]);
+});
+
+it('discards the exercise when leaving the name', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12', weight: '45' }, { reps: '10' }]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Agregar ejercicio' }));
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  expect(screen.getByLabelText('Nombre')).toHaveDisplayValue('');
+  await fillName('Aperturas');
+
+  expect(repsInput(1)).toHaveDisplayValue('');
+  expect(screen.getByLabelText('Peso en kg, serie 1')).toHaveDisplayValue('');
+  expect(screen.queryByLabelText('Repeticiones, serie 2')).not.toBeOnTheScreen();
+  await expectNoExercises('Rutina A');
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();

@@ -6,22 +6,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, ScreenHeader, TextField, colors, spacing } from '@/shared/ui';
 
+import { useExerciseDraft } from '../model/exercise-draft';
 import { nameSchema } from '../model/name-schema';
 
 export function NewExerciseScreen() {
   const router = useRouter();
   const { id, routineName } = useLocalSearchParams<{ id: string; routineName: string }>();
+  const { setName } = useExerciseDraft();
   const { control, handleSubmit } = useForm({
     resolver: zodResolver(nameSchema),
     defaultValues: { name: '' },
   });
 
-  const submit = handleSubmit(({ name }) =>
+  const submit = handleSubmit(({ name }) => {
+    setName(name);
     router.push({
-      pathname: '/routines/[id]/exercises/new-sets',
-      params: { id, routineName, exerciseName: name },
-    }),
-  );
+      pathname: '/routines/[id]/exercises/new/sets',
+      params: { id, routineName },
+    });
+  });
 
   return (
     <SafeAreaView style={styles.screen}>
