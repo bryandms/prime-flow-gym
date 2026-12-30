@@ -916,6 +916,46 @@ it('does not save invalid sets of a saved exercise', async () => {
   expect(savedSets()).toEqual([['1', '12', '20', 'kg']]);
 });
 
+it('keeps the changes and saves nothing when saving them fails halfway', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8', weight: '30' },
+  ]);
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 3' }));
+  await fireEvent.changeText(repsInput(1), '15');
+  await fireEvent.changeText(repsInput(2), '6');
+  const changedSets = [
+    ['1', '15', '20', 'lb'],
+    ['2', '6', '25', 'lb'],
+  ];
+  runOnDatabase(`
+    CREATE TRIGGER reject_second_set BEFORE UPDATE ON planned_sets
+    WHEN NEW.position = 2 AND NEW.deleted_at IS NULL
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(
+    await screen.findByText('No se pudo guardar el ejercicio. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(savedSets()).toEqual(changedSets);
+  await screen.unmount();
+  runOnDatabase('DROP TRIGGER reject_second_set');
+  await renderRouter('./app', { initialUrl: '/' });
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '10', '25', 'kg'],
+    ['3', '8', '30', 'kg'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
