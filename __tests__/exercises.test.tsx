@@ -44,6 +44,23 @@ it('adds an exercise offline', async () => {
   expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
 });
 
+it('lists exercises in the order they were added', async () => {
+  await openNewRoutine('Rutina A');
+
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  await addExercise('Aperturas', [{ reps: '12' }]);
+  await addExercise('Fondos', [{ reps: '12' }]);
+  await reopenRoutine('Rutina A');
+
+  await screen.findByText('Press de banca');
+  const names = screen.getAllByText(/^(Aperturas|Fondos|Press de banca)$/);
+  expect(names.map((name) => name.props.children)).toEqual([
+    'Press de banca',
+    'Aperturas',
+    'Fondos',
+  ]);
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
