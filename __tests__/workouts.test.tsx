@@ -511,6 +511,23 @@ it('counts the time while the app was closed', async () => {
   expect(screen.getByText('13:00')).toBeOnTheScreen();
 });
 
+it('shows the hours of a long workout', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await startWorkout('Rutina A');
+  await screen.unmount();
+
+  jest.setSystemTime(new Date(2026, 11, 28, 11, 5, 9));
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('En curso, 1:05:09')).toBeOnTheScreen();
+  await continueWorkout();
+  await press('Finalizar entrenamiento');
+  await confirmFinish();
+
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  expect(screen.getByText('1:05:09')).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
