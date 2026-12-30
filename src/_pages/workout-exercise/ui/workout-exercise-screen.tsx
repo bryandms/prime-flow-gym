@@ -19,7 +19,9 @@ export function WorkoutExerciseScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title="Ejercicios" onBack={() => router.back()} />
-      {exercise && <SetLog exercise={exercise} onSaved={loadWorkout} />}
+      {workout && exercise && (
+        <SetLog workout={workout} exercise={exercise} onSaved={loadWorkout} />
+      )}
     </SafeAreaView>
   );
 }

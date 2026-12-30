@@ -292,6 +292,32 @@ it('completes the sets of an exercise in any order', async () => {
   expect(setValues()).toMatchObject({ reps: '11' });
 });
 
+it('shows an exercise as done when all its sets are completed', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress, flyes]);
+  await startWorkout('Rutina A');
+  expect(progressLabel()).toBe('Progreso: 0 de 2 ejercicios resueltos');
+
+  await openExercise('Press de banca');
+  expect(screen.getByText('0 de 2 ejercicios completados')).toBeOnTheScreen();
+  await completeSet(1);
+  await completeSet(2);
+
+  expect(await screen.findByText('1 de 2 ejercicios completados')).toBeOnTheScreen();
+  expect(progressLabel()).toBe('Progreso: 1 de 2 ejercicios resueltos');
+  expect(screen.queryByRole('button', { name: /^Completar serie/ })).not.toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Elegir otro ejercicio' }));
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  const labels = ['Press de banca, 2 de 2 series, Hecho', 'Aperturas, 1 serie, Pendiente'];
+  await waitFor(() => expect(exerciseLabels()).toEqual(labels));
+  expect(progressLabel()).toBe('Progreso: 1 de 2 ejercicios resueltos');
+
+  await reopenApp();
+  await screen.findByRole('button', { name: 'Continuar entrenamiento' });
+  expect(progressLabel()).toBe('Progreso: 1 de 2 ejercicios resueltos');
+  await continueWorkout();
+  expect(exerciseLabels()).toEqual(labels);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -466,5 +492,10 @@ function weightInput() {
 async function completeSet(position: number, { reps, weight }: Partial<SetValues> = {}) {
   if (reps !== undefined) await fireEvent.changeText(repsInput(), reps);
   if (weight !== undefined) await fireEvent.changeText(weightInput(), weight);
-  await fireEvent.press(screen.getByRole('button', { name: `Completar serie ${position}` }));
+  await fireEvent.press(await screen.findByRole('button', { name: `Completar serie ${position}` }));
+}
+
+/** What the bar with one plate per exercise says. */
+function progressLabel() {
+  return screen.getByRole('img', { name: /^Progreso: / }).props.accessibilityLabel;
 }

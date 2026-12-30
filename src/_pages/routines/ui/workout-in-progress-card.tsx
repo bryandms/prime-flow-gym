@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { Workout } from '@/entities/workout';
+import { PlatesBar, type Workout } from '@/entities/workout';
 import { Button, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
 export function WorkoutInProgressCard({ workout }: { workout: Workout }) {
@@ -11,6 +11,7 @@ export function WorkoutInProgressCard({ workout }: { workout: Workout }) {
     <View style={styles.content}>
       <View style={styles.card}>
         <Text style={styles.name}>{workout.routineName}</Text>
+        <PlatesBar workout={workout} />
         <Button
           label="Continuar entrenamiento"
           onPress={() => router.push({ pathname: '/workouts/[id]', params: { id: workout.id } })}

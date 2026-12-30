@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useWorkout } from '@/entities/workout';
+import { PlatesBar, useWorkout } from '@/entities/workout';
 import { ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { ExerciseRow } from './exercise-row';
@@ -17,6 +17,7 @@ export function WorkoutScreen() {
       <ScreenHeader title={workout?.routineName ?? ''} onBack={() => router.back()} />
       {workout && (
         <ScrollView contentContainerStyle={styles.content}>
+          <PlatesBar workout={workout} />
           <View>
             <Text accessibilityRole="header" style={styles.title}>
               Elige un ejercicio

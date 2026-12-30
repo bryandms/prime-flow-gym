@@ -10,7 +10,7 @@ export function ExerciseRow({ exercise, onPress }: ExerciseRowProps) {
   const { name } = exercise;
   const setsLabel = describeSets(exercise);
   const status = findExerciseStatus(exercise);
-  const { label: statusLabel, color, mark } = statusStyles[status];
+  const { label: statusLabel, color, icon, mark } = statusStyles[status];
 
   return (
     <Pressable
@@ -29,7 +29,7 @@ export function ExerciseRow({ exercise, onPress }: ExerciseRowProps) {
         <Text style={styles.sets}>{setsLabel}</Text>
       </View>
       <Text style={[styles.status, { color }]}>{statusLabel}</Text>
-      <Lucide color={color} name="chevron-right" size={20} />
+      <Lucide color={color} name={icon} size={20} />
     </Pressable>
   );
 }
@@ -45,14 +45,22 @@ const statusStyles = {
   pending: {
     label: 'Pendiente',
     color: colors.mutedText,
+    icon: 'chevron-right',
     mark: { backgroundColor: colors.bar },
   },
   inProgress: {
     label: 'En curso',
     color: colors.lightAccent,
+    icon: 'chevron-right',
     mark: { borderWidth: 3, borderColor: colors.accent },
   },
-};
+  done: {
+    label: 'Hecho',
+    color: colors.text,
+    icon: 'check',
+    mark: { backgroundColor: colors.text },
+  },
+} as const;
 
 const styles = StyleSheet.create({
   row: {
