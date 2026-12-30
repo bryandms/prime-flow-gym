@@ -3,8 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useIsOffline } from '@/shared/network';
-import { useHasBackupFailed } from '@/shared/sync';
+import { SyncNotice } from '@/shared/sync';
 import {
   Button,
   EmptyMessage,
@@ -73,20 +72,6 @@ export function RoutinesScreen() {
   );
 }
 
-function SyncNotice() {
-  const isOffline = useIsOffline();
-  const hasBackupFailed = useHasBackupFailed();
-  if (!isOffline && !hasBackupFailed) return null;
-
-  return (
-    <Text style={styles.syncNotice}>
-      {isOffline
-        ? 'Sin conexión. Tus cambios están guardados en el teléfono.'
-        : 'Hay cambios sin sincronizar.'}
-    </Text>
-  );
-}
-
 function AddRoutineButton() {
   const router = useRouter();
 
@@ -148,11 +133,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: fontSizes.title,
     fontWeight: '700',
-  },
-  syncNotice: {
-    color: colors.mutedText,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
   },
   unavailableLink: {
     flexDirection: 'row',
