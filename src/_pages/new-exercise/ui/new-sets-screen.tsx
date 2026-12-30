@@ -28,6 +28,7 @@ export function NewSetsScreen() {
     formState: { errors, isSubmitting, isSubmitSuccessful },
     getValues,
     handleSubmit,
+    setError,
   } = useForm<SetsInput, unknown, SetsValues>({
     resolver: zodResolver(setsSchema),
     defaultValues: { weightUnit: 'kg', sets: [EMPTY_SET] },
@@ -37,7 +38,12 @@ export function NewSetsScreen() {
   const isSaving = isSubmitting || isSubmitSuccessful;
 
   async function saveAndReturn(values: SetsValues) {
-    await saveExercise(database, { routineId: id, name: exerciseName, ...values });
+    try {
+      await saveExercise(database, { routineId: id, name: exerciseName, ...values });
+    } catch {
+      setError('root', { message: 'No se pudo guardar el ejercicio. Inténtalo de nuevo.' });
+      return;
+    }
     router.dismissTo({ pathname: '/routines/[id]', params: { id } });
   }
 
@@ -78,6 +84,7 @@ export function NewSetsScreen() {
             onPress={() => append(getValues('sets').at(-1) ?? EMPTY_SET)}
           />
         </ScrollView>
+        {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
         <Button
           label={isSaving ? 'Guardando…' : 'Listo'}
           isLoading={isSaving}
@@ -105,6 +112,10 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.medium,
     paddingBottom: spacing.medium,
+  },
+  saveError: {
+    marginBottom: spacing.medium,
+    textAlign: 'center',
   },
   title: {
     color: colors.text,

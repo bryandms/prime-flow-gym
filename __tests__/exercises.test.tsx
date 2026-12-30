@@ -275,6 +275,32 @@ it('does not save a set with an invalid weight', async () => {
   await expectNoExercises('Rutina A');
 });
 
+it('keeps the values and saves nothing when saving fails halfway', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+  ]);
+  runOnDatabase(`
+    CREATE TRIGGER reject_second_set BEFORE INSERT ON planned_sets WHEN NEW.position = 2
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(
+    await screen.findByText('No se pudo guardar el ejercicio. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  expect(repsInput(1)).toHaveDisplayValue('12');
+  expect(weightInput(1)).toHaveDisplayValue('20');
+  expect(repsInput(2)).toHaveDisplayValue('10');
+  expect(weightInput(2)).toHaveDisplayValue('25');
+  expect(screen.getByRole('button', { name: 'Listo' })).toBeEnabled();
+  await expectNoExercises('Rutina A');
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
