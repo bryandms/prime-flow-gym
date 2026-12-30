@@ -542,6 +542,10 @@ it('keeps showing the routines on the device when the download fails', async () 
   expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Reintentar' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
+
+  await act(async () => disconnectNetwork());
+  expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+  expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
 });
 
 it('keeps showing the recovery error after creating a routine', async () => {
@@ -557,7 +561,7 @@ it('keeps showing the recovery error after creating a routine', async () => {
   expect(countDownloads()).toBe(2);
   expect(screen.getByText('Rutina A')).toBeOnTheScreen();
   expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
-  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
+  expect(screen.getByText(PENDING_NOTICE)).toBeOnTheScreen();
 
   recoverRequests();
   await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
