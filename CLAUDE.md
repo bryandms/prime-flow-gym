@@ -6,13 +6,15 @@ What the app must do, and the link to the approved mockups: [`docs/requirements.
 
 ## Way of working ([hola-ai](https://github.com/nschurmann/hola-ai))
 
-`/backlog` → `/story` → `/pair`. Bryan types these commands.
+`/backlog` → `/story` → `/pair`, or `/backlog` → `/deliver` to build a story with agents. Bryan types these commands.
 
 - Small, functional vertical slices. Never split work by layer.
 - Do not start building without Bryan's explicit approval.
 - In `/pair`: one test → red → minimum code → green, then stop and wait.
-- Bryan makes the commits, opens the PRs and merges them. Claude suggests commit messages and PR text.
-- The backlog lives in this repo's GitHub issues, one per story. Claude keeps them updated: criteria and plan after `/story`, `in progress` label when `/pair` starts, checkboxes as criteria are met, label removed after the merge. Scope changes need Bryan's OK first.
+- In `/pair`, Bryan makes the commits and opens the PRs. Claude suggests commit messages and PR text.
+- In `/deliver`, Bryan approves the story before it is built and reviews the PR. Agents commit on their own branch and open the PR as the project's GitHub App, through `scripts/as-bot.mjs`.
+- Only Bryan merges, runs SQL in Supabase and approves PRs.
+- The backlog lives in this repo's GitHub issues, one per story. Claude keeps them updated: criteria and plan after `/story`, `in progress` label when building starts, checkboxes as criteria are met, label removed after the merge. Scope changes need Bryan's OK first.
 - PR descriptions include `Closes #N`.
 - Code, issues and PRs in English. UI copy in Spanish.
 - Names in code are full, meaningful words. No single letters or unpronounceable abbreviations, not even in callbacks or tests.
@@ -73,6 +75,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Postgres schema `gym`, RLS on every table, one policy per operation: `to authenticated` with `(select auth.uid()) = user_id`. Minimal grants, composite foreign keys including `user_id`.
 - Only the publishable key ships in the app. Never the secret or service_role key.
 - Release signing key: `~/.config/prime-flow/`. Never commit it, print its password or regenerate it.
+- GitHub App key: `~/.config/prime-flow-gym-bot/`. Same rules.
 
 ## Out of scope for v1
 
