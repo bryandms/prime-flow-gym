@@ -1,5 +1,7 @@
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
+import { colors } from '@/shared/ui';
+
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
@@ -223,6 +225,26 @@ it('does not save an exercise without sets', async () => {
     expect(screen.queryByText('Agrega al menos una serie.')).not.toBeOnTheScreen(),
   );
   expect(repsInput(1)).toHaveDisplayValue('');
+  await expectNoExercises('Rutina A');
+});
+
+it('does not save a set without valid reps', async () => {
+  const message = 'Escribe repeticiones entre 1 y 999.';
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12' }, { reps: '' }]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(await screen.findAllByText(message)).toHaveLength(1);
+  expect(repsInput(2)).toHaveStyle({ borderColor: colors.error });
+  for (const invalidReps of ['0', '1000', '2,5', '-3', 'diez']) {
+    await fireEvent.changeText(repsInput(2), '1');
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeOnTheScreen());
+    await fireEvent.changeText(repsInput(2), invalidReps);
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+  }
+  await fireEvent.changeText(repsInput(2), '999');
+  await waitFor(() => expect(screen.queryByText(message)).not.toBeOnTheScreen());
   await expectNoExercises('Rutina A');
 });
 

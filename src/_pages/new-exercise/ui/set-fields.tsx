@@ -1,8 +1,8 @@
-import { Controller, type Control } from 'react-hook-form';
-import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
+import { useController, type Control } from 'react-hook-form';
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { SetRow, type WeightUnit } from '@/entities/exercise';
-import { IconButton, colors, fonts, fontSizes, radii } from '@/shared/ui';
+import { ErrorMessage, IconButton, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
 import type { SetsInput, SetsValues } from '../model/sets-schema';
 
@@ -15,57 +15,56 @@ type SetFieldsProps = {
 
 export function SetFields({ control, index, weightUnit, onRemove }: SetFieldsProps) {
   const position = index + 1;
+  const reps = useController({ control, name: `sets.${index}.reps` });
+  const weight = useController({ control, name: `sets.${index}.weight` });
+  const repsError = reps.fieldState.error;
 
   return (
-    <SetRow
-      position={position}
-      reps={
-        <Controller
-          control={control}
-          name={`sets.${index}.reps`}
-          render={({ field }) => (
-            <NumberInput
-              accessibilityLabel={`Repeticiones, serie ${position}`}
-              keyboardType="number-pad"
-              onBlur={field.onBlur}
-              onChangeText={field.onChange}
-              value={field.value}
-            />
-          )}
-        />
-      }
-      weight={
-        <Controller
-          control={control}
-          name={`sets.${index}.weight`}
-          render={({ field }) => (
-            <NumberInput
-              accessibilityLabel={`Peso en ${weightUnit}, serie ${position}`}
-              keyboardType="decimal-pad"
-              onBlur={field.onBlur}
-              onChangeText={field.onChange}
-              value={field.value}
-            />
-          )}
-        />
-      }
-      action={
-        <IconButton
-          icon="x"
-          label={`Quitar serie ${position}`}
-          variant="muted"
-          onPress={onRemove}
-        />
-      }
-    />
+    <View style={styles.set}>
+      <SetRow
+        position={position}
+        reps={
+          <NumberInput
+            accessibilityLabel={`Repeticiones, serie ${position}`}
+            hasError={repsError !== undefined}
+            keyboardType="number-pad"
+            onBlur={reps.field.onBlur}
+            onChangeText={reps.field.onChange}
+            value={reps.field.value}
+          />
+        }
+        weight={
+          <NumberInput
+            accessibilityLabel={`Peso en ${weightUnit}, serie ${position}`}
+            hasError={false}
+            keyboardType="decimal-pad"
+            onBlur={weight.field.onBlur}
+            onChangeText={weight.field.onChange}
+            value={weight.field.value}
+          />
+        }
+        action={
+          <IconButton
+            icon="x"
+            label={`Quitar serie ${position}`}
+            variant="muted"
+            onPress={onRemove}
+          />
+        }
+      />
+      {repsError && <ErrorMessage message={repsError.message} />}
+    </View>
   );
 }
 
-function NumberInput(inputProps: TextInputProps) {
-  return <TextInput {...inputProps} style={styles.input} />;
+function NumberInput({ hasError, ...inputProps }: TextInputProps & { hasError: boolean }) {
+  return <TextInput {...inputProps} style={[styles.input, hasError && styles.inputWithError]} />;
 }
 
 const styles = StyleSheet.create({
+  set: {
+    gap: spacing.extraSmall,
+  },
   input: {
     minHeight: 52,
     borderWidth: 1,
@@ -77,5 +76,8 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.input,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  inputWithError: {
+    borderColor: colors.error,
   },
 });
