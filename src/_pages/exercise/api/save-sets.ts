@@ -12,7 +12,7 @@ type ChangedRow = { id: string };
 
 /**
  * Writes only what the user changed since the exercise was loaded: a download may have saved newer
- * values meanwhile, which the user never saw.
+ * values meanwhile, which the user never saw. A weight takes its unit with it.
  */
 export async function saveSets(database: SQLiteDatabase, { loaded, edited }: EditedExercise) {
   const now = new Date().toISOString();
@@ -21,12 +21,17 @@ export async function saveSets(database: SQLiteDatabase, { loaded, edited }: Edi
   const newSets = edited.sets
     .filter(({ savedId }) => savedId === undefined)
     .map(({ reps, weight }) => ({ id: randomUUID(), reps, weight }));
+  const setChanges = listSetChanges({ loaded, edited });
+  // A weight means nothing without its unit, which another device may have changed meanwhile.
+  const hasWrittenWeights =
+    setChanges.some(({ hasNewWeight, weight }) => hasNewWeight && weight !== null) ||
+    newSets.some(({ weight }) => weight !== null);
 
   await saveWithBackup(database, async () => {
     const changedExercises: ChangedRow[] = [];
-    if (edited.weightUnit !== loaded.weightUnit) {
+    if (edited.weightUnit !== loaded.weightUnit || hasWrittenWeights) {
       changedExercises.push(
-        ...(await changeWeightUnit(database, {
+        ...(await saveWeightUnit(database, {
           id: loaded.id,
           weightUnit: edited.weightUnit,
           now,
@@ -38,7 +43,7 @@ export async function saveSets(database: SQLiteDatabase, { loaded, edited }: Edi
     for (const { id } of removedSets) {
       changedSets.push(...(await removeSet(database, { id, now })));
     }
-    for (const change of listSetChanges({ loaded, edited })) {
+    for (const change of setChanges) {
       changedSets.push(...(await changeSet(database, { ...change, now })));
     }
 
@@ -77,7 +82,7 @@ function listSetChanges({ loaded, edited }: EditedExercise): SetChange[] {
 
 type UnitChange = Pick<SavedExercise, 'id' | 'weightUnit'> & { now: string };
 
-function changeWeightUnit(database: SQLiteDatabase, { id, weightUnit, now }: UnitChange) {
+function saveWeightUnit(database: SQLiteDatabase, { id, weightUnit, now }: UnitChange) {
   return database.getAllAsync<ChangedRow>(
     `UPDATE routine_exercises
      SET weight_unit = $weightUnit, updated_at = ${NEXT_UPDATE_DATE}

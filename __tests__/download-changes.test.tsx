@@ -10,6 +10,7 @@ import {
   delayDownloads,
   holdNextDownload,
   lastDownload,
+  lastUpload,
   listUploads,
   loseConnection,
   refuseDownloads,
@@ -631,6 +632,62 @@ it('saves without weight a new set that arrived with another unit', async () => 
   ]);
 });
 
+it('saves the unit with a weight changed offline', async () => {
+  backUpExercise();
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  const recoverConnection = await goOffline();
+  await openExercise('Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '25');
+  await saveSets();
+  changeUnitElsewhere();
+
+  await recoverConnection();
+
+  await waitFor(() => expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' }));
+  expect(serverPlannedSets[0]).toMatchObject({ weight: 25 });
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '12', '25', 'kg']]);
+});
+
+it('saves the unit with a set added offline with weight', async () => {
+  backUpExercise();
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  const recoverConnection = await goOffline();
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 2'), '25');
+  await saveSets();
+  changeUnitElsewhere();
+
+  await recoverConnection();
+
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(2));
+  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' });
+  expect(serverPlannedSets[1]).toMatchObject({ weight: 25 });
+});
+
+it('does not save the unit when no weight was written', async () => {
+  backUpExercise();
+  serverPlannedSets.push({ ...serverPlannedSets[0], id: '5', position: 2 });
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  const recoverConnection = await goOffline();
+  await openExercise('Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '8');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+  await saveSets();
+  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+
+  await recoverConnection();
+
+  await waitFor(() => expect(serverPlannedSets[0]).toMatchObject({ reps: 8 }));
+  expect(serverPlannedSets[1]).toMatchObject({ deleted_at: expect.any(String) });
+  expect(lastUpload().routine_exercises).toEqual([]);
+  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'lb' });
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
@@ -650,6 +707,11 @@ function changeRoutinesElsewhere() {
   Object.assign(routineA, { name: 'Rutina de pierna', updated_at: laterDate });
   Object.assign(routineB, { updated_at: laterDate, deleted_at: laterDate });
   serverRoutines.push({ ...backedUpRoutine, id: '3', name: 'Rutina C', created_at: laterDate });
+}
+
+function changeUnitElsewhere() {
+  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  Object.assign(serverPlannedSets[0], { weight: 45, updated_at: laterDate });
 }
 
 async function expectRoutinesChangedElsewhere() {

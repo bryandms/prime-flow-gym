@@ -54,7 +54,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Starting a workout copies names, types, instructions, rest and planned values. Later routine changes never alter history, and editing history never alters routines.
 - Planned and actual values live in separate columns.
 - Each set is configured on its own: reps (optional weight) or time (optional weight). "To failure" is a flag per set, for reps or time. Cardio is a single timed set.
-- Weight is stored as entered (value + kg/lb). Duration is stored in seconds plus its display unit.
+- Weight is stored as entered (value + kg/lb). Saving a written weight also saves the unit on screen, because another device may have changed it. Duration is stored in seconds plus its display unit.
 - During a workout, exercises can be started, left unfinished and resumed in any order. The routine order is only a suggestion.
 - A skipped exercise stays in the workout with its reason.
 - Exercise videos are links, not uploads.
