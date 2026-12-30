@@ -1,6 +1,6 @@
 import { usePreventRemove } from 'expo-router';
 import { Controller, useFieldArray, useWatch } from 'react-hook-form';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
@@ -20,10 +20,11 @@ type SetsFormProps = {
 export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps) {
   const {
     control,
-    formState: { errors, isSubmitting, isSubmitSuccessful },
+    formState: { errors, isSubmitted, isSubmitting, isSubmitSuccessful },
     getValues,
     handleSubmit,
     setError,
+    setValue,
   } = form;
   const { fields, append, remove } = useFieldArray({ control, name: 'sets' });
   const weightUnit = useWatch({ control, name: 'weightUnit' });
@@ -44,6 +45,14 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
   function addSet() {
     const { reps, weight } = getValues('sets').at(-1) ?? EMPTY_SET;
     append({ reps, weight });
+  }
+
+  function equalizeSets() {
+    const [{ reps, weight }, ...otherSets] = getValues('sets');
+    otherSets.forEach((_set, index) => {
+      setValue(`sets.${index + 1}.reps`, reps, { shouldValidate: isSubmitted });
+      setValue(`sets.${index + 1}.weight`, weight, { shouldValidate: isSubmitted });
+    });
   }
 
   return (
@@ -74,7 +83,16 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
           />
         ))}
         {errors.sets?.root && <ErrorMessage message={errors.sets.root.message} />}
-        <Button label="Agregar serie" icon="plus" variant="secondary" onPress={addSet} />
+        <View style={styles.setActions}>
+          <View style={styles.setAction}>
+            <Button label="Agregar serie" icon="plus" variant="secondary" onPress={addSet} />
+          </View>
+          {fields.length > 1 && (
+            <View style={styles.setAction}>
+              <Button label="Igualar todas" variant="secondary" onPress={equalizeSets} />
+            </View>
+          )}
+        </View>
       </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
       <Button
@@ -96,6 +114,13 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.medium,
     paddingBottom: spacing.medium,
+  },
+  setActions: {
+    flexDirection: 'row',
+    gap: spacing.small,
+  },
+  setAction: {
+    flex: 1,
   },
   saveError: {
     marginBottom: spacing.medium,

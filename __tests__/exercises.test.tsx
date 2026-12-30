@@ -800,6 +800,43 @@ it('changes the weight unit without converting the weights', async () => {
   ]);
 });
 
+it('gives every set the values of the first one', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12', weight: '20' }]);
+  expect(screen.queryByRole('button', { name: 'Igualar todas' })).not.toBeOnTheScreen();
+  await fillSets([
+    { reps: '12', weight: '20' },
+    { reps: '', weight: '25' },
+  ]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await screen.findByText('Escribe repeticiones entre 1 y 999.');
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Igualar todas' }));
+
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '12', '20', 'kg'],
+  ]);
+  await waitFor(() =>
+    expect(screen.queryByText('Escribe repeticiones entre 1 y 999.')).not.toBeOnTheScreen(),
+  );
+  await saveSets();
+
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await fireEvent.changeText(repsInput(1), '8');
+  await fireEvent.changeText(weightInput(1), '');
+  await fireEvent.press(screen.getByRole('button', { name: 'Igualar todas' }));
+  await saveSets();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '8', '', 'kg'],
+    ['2', '8', '', 'kg'],
+    ['3', '8', '', 'kg'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
