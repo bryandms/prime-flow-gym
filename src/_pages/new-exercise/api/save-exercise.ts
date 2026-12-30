@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { WeightUnit } from '@/entities/exercise';
-import { runInTransaction } from '@/shared/database';
+import { saveWithBackup } from '@/shared/sync';
 
 type PlannedSet = { reps: number; weight: number | null };
 
@@ -20,9 +20,10 @@ export async function saveExercise(
 ) {
   const exerciseId = randomUUID();
   const routineExerciseId = randomUUID();
+  const plannedSets = sets.map((set, index) => ({ ...set, id: randomUUID(), position: index + 1 }));
   const now = new Date().toISOString();
 
-  await runInTransaction(database, async () => {
+  await saveWithBackup(database, async () => {
     await database.runAsync(
       'INSERT INTO exercises (id, name, created_at, updated_at) VALUES ($id, $name, $now, $now)',
       { $id: exerciseId, $name: name, $now: now },
@@ -41,20 +42,25 @@ export async function saveExercise(
         $now: now,
       },
     );
-    for (const [index, { reps, weight }] of sets.entries()) {
+    for (const { id, position, reps, weight } of plannedSets) {
       await database.runAsync(
         `INSERT INTO planned_sets
            (id, routine_exercise_id, position, reps, weight, created_at, updated_at)
          VALUES ($id, $routineExerciseId, $position, $reps, $weight, $now, $now)`,
         {
-          $id: randomUUID(),
+          $id: id,
           $routineExerciseId: routineExerciseId,
-          $position: index + 1,
+          $position: position,
           $reps: reps,
           $weight: weight,
           $now: now,
         },
       );
     }
+    return [
+      { table: 'exercises', id: exerciseId },
+      { table: 'routine_exercises', id: routineExerciseId },
+      ...plannedSets.map(({ id }) => ({ table: 'planned_sets', id })),
+    ];
   });
 }

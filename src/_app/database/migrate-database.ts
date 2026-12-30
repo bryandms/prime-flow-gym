@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 5;
+const DATABASE_VERSION = 6;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -24,6 +24,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await addDeletionDate(database);
     }
     if (currentVersion < 5) await createExercises(database);
+    if (currentVersion < 6) await acceptAnyTableInOutbox(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -100,4 +101,12 @@ function createExercises(database: SQLiteDatabase) {
     );
     CREATE INDEX planned_sets_by_exercise ON planned_sets (routine_exercise_id, position);
   `);
+}
+
+// The entries saved before this version belong to routines. `routine_id` now has the id of a row of
+// `table_name`.
+function acceptAnyTableInOutbox(database: SQLiteDatabase) {
+  return database.execAsync(
+    "ALTER TABLE outbox ADD COLUMN table_name TEXT NOT NULL DEFAULT 'routines'",
+  );
 }

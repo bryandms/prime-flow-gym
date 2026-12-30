@@ -1,17 +1,12 @@
 import type { SQLiteDatabase, SQLiteRunResult } from 'expo-sqlite';
 
-import { runInTransaction } from '@/shared/database';
-import { backUpChanges } from '@/shared/sync';
+import { saveWithBackup } from '@/shared/sync';
 
 type RoutineChange = { id: string; write: () => Promise<SQLiteRunResult> };
 
-/** Saves the change together with its outbox entry, so a saved change is always backed up. */
 export async function saveRoutineChange(database: SQLiteDatabase, { id, write }: RoutineChange) {
-  await runInTransaction(database, async () => {
+  await saveWithBackup(database, async () => {
     const { changes } = await write();
-    if (changes === 0) return;
-
-    await database.runAsync('INSERT INTO outbox (routine_id) VALUES (?)', [id]);
+    return changes === 0 ? [] : [{ table: 'routines', id }];
   });
-  backUpChanges(database);
 }

@@ -6,10 +6,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useIsSignedIn } from '@/shared/auth';
 import { useIsOffline } from '@/shared/network';
-import { backUpChanges } from '@/shared/sync';
+import { backUpChanges, registerSyncedTables } from '@/shared/sync';
 import { LoadError, colors, spacing } from '@/shared/ui';
 
 import { migrateDatabase } from '../database/migrate-database';
+import { SYNCED_TABLES } from '../database/synced-tables';
+
+registerSyncedTables(SYNCED_TABLES);
 
 export function RootLayout() {
   const isSignedIn = useIsSignedIn();

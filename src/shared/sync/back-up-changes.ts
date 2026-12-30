@@ -4,16 +4,10 @@ import { getSupabaseClient } from '@/shared/auth';
 import { runInTransaction } from '@/shared/database';
 
 import { getBackup, recordBackupResult } from './backup';
+import { listSyncedTables, type SyncedTable } from './synced-tables';
 
-type PendingRoutine = {
-  id: string;
-  name: string;
-  is_available: number;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
-  lastEntryId: number;
-};
+type Row = Record<string, string | number | boolean | null>;
+type Changes = Record<string, Row[]>;
 
 /** Only one backup runs at a time. A request made meanwhile repeats it when it ends. */
 export async function backUpChanges(database: SQLiteDatabase) {
@@ -32,12 +26,11 @@ export async function backUpChanges(database: SQLiteDatabase) {
 
 async function backUpPendingChanges(database: SQLiteDatabase) {
   try {
-    const routines = await listPendingRoutines(database);
-    const lastEntryId = routines.at(-1)?.lastEntryId;
-    if (lastEntryId === undefined) return true;
+    const pending = await readPendingChanges(database);
+    if (!pending) return true;
 
-    await uploadRoutines(routines);
-    await removeEntriesUntil(database, lastEntryId);
+    await uploadChanges(pending.changes);
+    await removeEntriesUntil(database, pending.lastEntryId);
     return true;
   } catch {
     // The entries stay in the outbox, so the next backup includes them.
@@ -46,25 +39,45 @@ async function backUpPendingChanges(database: SQLiteDatabase) {
 }
 
 // In a transaction of its own, so it never reads a change that is still being saved.
-function listPendingRoutines(database: SQLiteDatabase) {
-  return runInTransaction(database, () =>
-    database.getAllAsync<PendingRoutine>(
-      `SELECT routines.id, name, is_available, created_at, updated_at, deleted_at,
-         max(outbox.id) AS lastEntryId
-       FROM outbox
-       JOIN routines ON routines.id = outbox.routine_id
-       GROUP BY routines.id
-       ORDER BY lastEntryId`,
-    ),
-  );
+function readPendingChanges(database: SQLiteDatabase) {
+  return runInTransaction(database, async () => {
+    const lastEntry = await database.getFirstAsync<{ id: number }>(
+      'SELECT id FROM outbox ORDER BY id DESC LIMIT 1',
+    );
+    if (!lastEntry) return null;
+
+    const changes: Changes = {};
+    for (const table of listSyncedTables()) {
+      changes[table.name] = await listPendingRows(database, table);
+    }
+    return { changes, lastEntryId: lastEntry.id };
+  });
 }
 
-async function uploadRoutines(routines: PendingRoutine[]) {
-  const changes = routines.map(({ lastEntryId, ...routine }) => ({
-    ...routine,
-    is_available: routine.is_available === 1,
-  }));
-  const { error } = await getSupabaseClient().schema('gym').rpc('push_routines', { changes });
+async function listPendingRows(
+  database: SQLiteDatabase,
+  { name, columns, booleanColumns = [] }: SyncedTable,
+) {
+  const selectedColumns = columns.map((column) => `${name}.${column} AS ${column}`).join(', ');
+  const rows = await database.getAllAsync<Row>(
+    `SELECT ${selectedColumns}
+     FROM outbox
+     JOIN ${name} ON ${name}.id = outbox.routine_id
+     WHERE outbox.table_name = ?
+     GROUP BY ${name}.id
+     ORDER BY max(outbox.id)`,
+    [name],
+  );
+  return rows.map((row) => withBooleans(row, booleanColumns));
+}
+
+function withBooleans(row: Row, booleanColumns: string[]) {
+  const booleans = booleanColumns.map((column) => [column, row[column] === 1]);
+  return { ...row, ...Object.fromEntries(booleans) };
+}
+
+async function uploadChanges(changes: Changes) {
+  const { error } = await getSupabaseClient().schema('gym').rpc('push_changes', { changes });
   if (error) throw error;
 }
 

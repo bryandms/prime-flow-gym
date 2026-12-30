@@ -6,7 +6,14 @@ import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
+import {
+  loseConnection,
+  serverExercises,
+  serverPlannedSets,
+  serverRoutineExercises,
+  serverRoutines,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 type SetValues = { reps: string; weight?: string };
 
@@ -465,6 +472,42 @@ it('does not show an old save error after going back to the name', async () => {
   expect(screen.queryByText(message)).not.toBeOnTheScreen();
   expect(repsInput(1)).toHaveDisplayValue('12');
   expect(screen.getByLabelText('Peso en lb, serie 1')).toHaveDisplayValue('45');
+});
+
+it('backs up an exercise with its sets after creating it', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12', weight: '22,5' }, { reps: '10' }]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  await saveSets();
+
+  await waitFor(() =>
+    expect(serverExercises).toEqual([expect.objectContaining({ name: 'Press de banca' })]),
+  );
+  expect(serverRoutineExercises).toEqual([
+    expect.objectContaining({
+      routine_id: serverRoutines[0].id,
+      exercise_id: serverExercises[0].id,
+      position: 1,
+      weight_unit: 'lb',
+    }),
+  ]);
+  const routineExerciseId = serverRoutineExercises[0].id;
+  expect(serverPlannedSets).toEqual([
+    expect.objectContaining({
+      routine_exercise_id: routineExerciseId,
+      position: 1,
+      reps: 12,
+      weight: 22.5,
+    }),
+    expect.objectContaining({
+      routine_exercise_id: routineExerciseId,
+      position: 2,
+      reps: 10,
+      weight: null,
+    }),
+  ]);
 });
 
 /** Turns on airplane mode. */
