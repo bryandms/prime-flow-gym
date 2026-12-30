@@ -203,6 +203,41 @@ it('takes the version of the server when the clock of the phone was ahead', asyn
   expect(screen.queryByText('Rutina de pecho')).not.toBeOnTheScreen();
 });
 
+it('updates an open routine and keeps the name being written', async () => {
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  const [routine] = serverRoutines;
+  Object.assign(routine, { name: 'Rutina de pecho', updated_at: laterDate });
+  await returnToApp();
+  expect(screen.getByLabelText('Nombre')).toHaveDisplayValue('Rutina de pecho');
+
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), '');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  await screen.findByText('Escribe un nombre para la rutina.');
+  const newestDate = '2026-01-03T00:00:00.000Z';
+  Object.assign(routine, {
+    name: 'Rutina de espalda',
+    is_available: false,
+    updated_at: newestDate,
+  });
+  backUpExercise();
+  await returnToApp();
+
+  expect(screen.getByLabelText('Nombre')).toHaveDisplayValue('');
+  expect(screen.getByText('Escribe un nombre para la rutina.')).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Rutina de pierna');
+  await waitFor(() =>
+    expect(screen.queryByText('Escribe un nombre para la rutina.')).not.toBeOnTheScreen(),
+  );
+  expect(availability()).toHaveProp('value', false);
+  expect(screen.getByText('Press de banca')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  await waitFor(() =>
+    expect(routine).toMatchObject({ name: 'Rutina de pierna', is_available: false }),
+  );
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
@@ -286,4 +321,8 @@ async function renameRoutine(name: string, newName: string) {
   await openEditor(name);
   await fireEvent.changeText(screen.getByLabelText('Nombre'), newName);
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
+function availability() {
+  return screen.getByRole('switch', { name: 'Disponible para entrenar' });
 }

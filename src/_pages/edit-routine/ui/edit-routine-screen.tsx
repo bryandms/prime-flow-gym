@@ -30,7 +30,9 @@ export function EditRoutineScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title="Editar rutina" onBack={() => router.back()} />
-      {hasLoadError && <LoadError message="No se pudo cargar la rutina." onRetry={loadRoutine} />}
+      {!routine && hasLoadError && (
+        <LoadError message="No se pudo cargar la rutina." onRetry={loadRoutine} />
+      )}
       {routine && (
         <RoutineForm
           savedValues={routine}
