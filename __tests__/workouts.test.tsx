@@ -36,6 +36,7 @@ const benchPress: ExerciseValues = {
 };
 const flyes: ExerciseValues = { name: 'Aperturas', sets: [{ reps: '15' }] };
 
+const OFFLINE_NOTICE = 'Sin conexión. Tus cambios están guardados en el teléfono.';
 const PENDING_NOTICE = 'Hay cambios sin sincronizar.';
 
 beforeEach(() => {
@@ -454,7 +455,8 @@ it('shows the summary of a workout with every exercise done', async () => {
   expect(screen.getByLabelText('2 ejercicios completados')).toBeOnTheScreen();
   expect(screen.getByLabelText('3 series realizadas')).toBeOnTheScreen();
   expect(screen.queryByLabelText(/sin completar$/)).not.toBeOnTheScreen();
-  expect(screen.getByText('Guardado en este teléfono.')).toBeOnTheScreen();
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
 
   await press('Listo');
   expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
@@ -1129,6 +1131,24 @@ it('downloads workouts uploaded before this device was updated', async () => {
   await openLink('/workouts/10/summary');
 
   await expectSummaryOfWorkoutFromElsewhere();
+});
+
+it('shows in the summary that there is no connection until it returns', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+
+  await finishWithPendingExercises();
+  expect(await screen.findByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
+
+  recoverRequests();
+  await act(async () => reconnectNetwork());
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  await waitFor(() => expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen());
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
 });
 
 /** Leaves the device as the version without workouts did, with a routine already backed up. */

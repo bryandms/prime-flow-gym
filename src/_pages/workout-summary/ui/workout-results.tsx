@@ -6,6 +6,7 @@ import {
   countDoneExercises,
   type Workout,
 } from '@/entities/workout';
+import { SyncNotice } from '@/shared/sync';
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 export function WorkoutResults({ workout }: { workout: Workout }) {
@@ -30,7 +31,7 @@ export function WorkoutResults({ workout }: { workout: Workout }) {
         )}
         <Result count={setCount} label={setCount === 1 ? 'serie realizada' : 'series realizadas'} />
       </View>
-      <Text style={styles.savedNotice}>Guardado en este teléfono.</Text>
+      <SyncNotice />
     </View>
   );
 }
@@ -70,11 +71,6 @@ const styles = StyleSheet.create({
   label: {
     flex: 1,
     color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.body,
-  },
-  savedNotice: {
-    color: colors.mutedText,
     fontFamily: fonts.body,
     fontSize: fontSizes.body,
   },
