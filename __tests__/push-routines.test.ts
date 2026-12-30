@@ -14,6 +14,7 @@ const routine = {
   updated_at: '2026-01-01T00:00:00.000Z',
   deleted_at: null,
 };
+const otherRoutine = { ...routine, id: '00000000-0000-4000-8000-00000000000b', name: 'Rutina B' };
 
 type Routine = Omit<typeof routine, 'deleted_at'> & { deleted_at: string | null };
 
@@ -31,6 +32,16 @@ it('keeps the newest version of a routine', async () => {
 
   expect(await runSql('SELECT name, is_available FROM gym.routines')).toEqual([
     { name: 'Rutina nueva', is_available: false },
+  ]);
+});
+
+it('applies a repeated batch only once', async () => {
+  await pushRoutines(users.owner, [routine, otherRoutine]);
+  await pushRoutines(users.owner, [routine, otherRoutine]);
+
+  expect(await runSql('SELECT name FROM gym.routines ORDER BY name')).toEqual([
+    { name: 'Rutina A' },
+    { name: 'Rutina B' },
   ]);
 });
 
