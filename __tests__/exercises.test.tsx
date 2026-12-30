@@ -837,6 +837,43 @@ it('gives every set the values of the first one', async () => {
   ]);
 });
 
+it('restores a removed set in its place with its values', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8', weight: '30' },
+  ]);
+  const allSets = [
+    ['1', '12', '20', 'kg'],
+    ['2', '10', '25', 'kg'],
+    ['3', '8', '30', 'kg'],
+  ];
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+  expect(screen.getByText('Serie 2 quitada')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+  expect(savedSets()).toEqual(allSets);
+  expect(screen.queryByText('Serie 2 quitada')).not.toBeOnTheScreen();
+  await saveSets();
+
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(1), '15');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 3' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+  expect(screen.queryByText('Serie 3 quitada')).not.toBeOnTheScreen();
+  expect(screen.getByText('Serie 1 quitada')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+  await saveSets();
+
+  await reopenRoutine('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '15', '20', 'kg'],
+    ['2', '10', '25', 'kg'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();

@@ -1,10 +1,11 @@
 import { usePreventRemove } from 'expo-router';
+import { useState } from 'react';
 import { Controller, useFieldArray, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, Snackbar, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-import { EMPTY_SET, type SetsValues } from '../model/sets-schema';
+import { EMPTY_SET, type SetsInput, type SetsValues } from '../model/sets-schema';
 import type { SetsFormState } from '../model/use-sets-form';
 import { SetFields } from './set-fields';
 import { SetTableHeader } from './set-table';
@@ -17,6 +18,8 @@ type SetsFormProps = {
   onSaved: () => void;
 };
 
+type RemovedSet = { index: number; values: SetsInput['sets'][number] };
+
 export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps) {
   const {
     control,
@@ -26,8 +29,9 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
     setError,
     setValue,
   } = form;
-  const { fields, append, remove } = useFieldArray({ control, name: 'sets' });
+  const { fields, append, insert, remove } = useFieldArray({ control, name: 'sets' });
   const weightUnit = useWatch({ control, name: 'weightUnit' });
+  const [removedSet, setRemovedSet] = useState<RemovedSet>();
   const isSaving = isSubmitting || isSubmitSuccessful;
   const disablePrevention = usePreventRemove(isSubmitting, () => {});
 
@@ -45,6 +49,16 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
   function addSet() {
     const { reps, weight } = getValues('sets').at(-1) ?? EMPTY_SET;
     append({ reps, weight });
+  }
+
+  function removeSet(index: number) {
+    setRemovedSet({ index, values: getValues(`sets.${index}`) });
+    remove(index);
+  }
+
+  function restoreSet({ index, values }: RemovedSet) {
+    insert(index, values);
+    setRemovedSet(undefined);
   }
 
   function equalizeSets() {
@@ -79,7 +93,7 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
             control={control}
             index={index}
             weightUnit={weightUnit}
-            onRemove={() => remove(index)}
+            onRemove={() => removeSet(index)}
           />
         ))}
         {errors.sets?.root && <ErrorMessage message={errors.sets.root.message} />}
@@ -95,6 +109,13 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
         </View>
       </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
+      {removedSet && (
+        <Snackbar
+          message={`Serie ${removedSet.index + 1} quitada`}
+          actionLabel="Deshacer"
+          onAction={() => restoreSet(removedSet)}
+        />
+      )}
       <Button
         label={isSaving ? 'Guardando…' : 'Listo'}
         isLoading={isSaving}
