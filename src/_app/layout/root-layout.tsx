@@ -42,6 +42,7 @@ export function RootLayout() {
         <Stack.Protected guard={isSignedIn} redirectTo="sign-in">
           <Stack.Screen name="index" />
           <Stack.Screen name="routines/new" />
+          <Stack.Screen name="routines/[id]" />
         </Stack.Protected>
         <Stack.Protected guard={!isSignedIn}>
           <Stack.Screen name="sign-in" />

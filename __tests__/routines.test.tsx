@@ -765,6 +765,24 @@ it.each([
   },
 );
 
+it('shows the new name after editing a routine, also after reopening the app', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await goOffline();
+
+  await openEditor('Rutina A');
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Rutina de pierna');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  expect(await screen.findByText('Rutina de pierna')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('Rutina de pierna')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -809,6 +827,20 @@ async function createRoutine(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
   await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
+/** The routine is already backed up, so later requests come only from what each test does. */
+async function openAppWithNewRoutine(name: string) {
+  await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine(name);
+  await screen.findByText(name);
+  await waitFor(() => expect(serverRoutines).toHaveLength(1));
+}
+
+async function openEditor(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: `Editar ${name}` }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await screen.findByDisplayValue(name);
 }
 
 // The list does not really move in Jest, so its scroll orders are what can be checked.

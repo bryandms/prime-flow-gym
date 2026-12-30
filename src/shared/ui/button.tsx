@@ -5,15 +5,23 @@ import { colors, fonts, fontSizes, opacities, radii, spacing } from './theme';
 type ButtonProps = {
   label: string;
   onPress: () => void;
+  accessibilityLabel?: string;
   isLoading?: boolean;
   variant?: keyof typeof variants;
 };
 
-export function Button({ label, onPress, isLoading = false, variant = 'primary' }: ButtonProps) {
-  const { backgroundColor, color } = variants[variant];
+export function Button({
+  label,
+  onPress,
+  accessibilityLabel,
+  isLoading = false,
+  variant = 'primary',
+}: ButtonProps) {
+  const { button: buttonStyle, label: labelStyle } = variants[variant];
 
   return (
     <Pressable
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ busy: isLoading }}
       disabled={isLoading}
@@ -22,19 +30,26 @@ export function Button({ label, onPress, isLoading = false, variant = 'primary' 
       }}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor },
+        buttonStyle,
         isLoading && styles.loading,
         pressed && styles.pressed,
       ]}
     >
-      {isLoading && <ActivityIndicator color={color} />}
-      <Text style={[styles.label, { color }]}>{label}</Text>
+      {isLoading && <ActivityIndicator color={labelStyle.color} />}
+      <Text style={[styles.label, labelStyle]}>{label}</Text>
     </Pressable>
   );
 }
 
 const variants = {
-  primary: { backgroundColor: colors.accent, color: colors.textOnAccent },
+  primary: {
+    button: { minHeight: 64, backgroundColor: colors.accent },
+    label: { color: colors.textOnAccent, fontSize: fontSizes.button },
+  },
+  link: {
+    button: { minHeight: 44, paddingHorizontal: spacing.tiny },
+    label: { color: colors.lightAccent, fontSize: fontSizes.body },
+  },
 };
 
 const styles = StyleSheet.create({
@@ -43,7 +58,6 @@ const styles = StyleSheet.create({
     gap: spacing.small,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 64,
     borderRadius: radii.medium,
   },
   loading: {
@@ -54,7 +68,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: fonts.body,
-    fontSize: fontSizes.button,
     fontWeight: '700',
   },
 });

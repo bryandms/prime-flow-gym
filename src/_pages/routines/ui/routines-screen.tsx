@@ -72,7 +72,7 @@ export function RoutinesScreen() {
           ListFooterComponent={
             hasNextPageError ? <NextPageError onRetry={loadNextRoutines} /> : null
           }
-          renderItem={({ item }) => <RoutineCard name={item.name} />}
+          renderItem={({ item }) => <RoutineCard routine={item} />}
         />
       )}
     </SafeAreaView>
@@ -134,10 +134,18 @@ function NextPageError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function RoutineCard({ name }: { name: string }) {
+function RoutineCard({ routine: { id, name } }: { routine: Routine }) {
+  const router = useRouter();
+
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>{name}</Text>
+      <Button
+        label="Editar"
+        accessibilityLabel={`Editar ${name}`}
+        variant="link"
+        onPress={() => router.push({ pathname: '/routines/[id]', params: { id } })}
+      />
     </View>
   );
 }
@@ -189,12 +197,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   card: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.small,
     marginBottom: spacing.medium,
     padding: spacing.large,
     borderRadius: radii.large,
     backgroundColor: colors.surface,
   },
   cardTitle: {
+    flex: 1,
     color: colors.text,
     fontFamily: fonts.heading,
     fontSize: fontSizes.heading,
