@@ -1,12 +1,25 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import type { Routine } from '../api/list-routines';
 
-type StartWorkoutProps = { routine: Routine; isStarting: boolean; onStart: () => void };
+type StartWorkoutProps = {
+  routine: Routine;
+  /** False while another workout is in progress. */
+  canStart: boolean;
+  isStarting: boolean;
+  hasFailed: boolean;
+  onStart: () => void;
+};
 
-export function StartWorkout({ routine, isStarting, onStart }: StartWorkoutProps) {
+export function StartWorkout({
+  routine,
+  canStart,
+  isStarting,
+  hasFailed,
+  onStart,
+}: StartWorkoutProps) {
   const { name, exerciseCount, setCount } = routine;
 
   if (setCount === 0) {
@@ -14,18 +27,25 @@ export function StartWorkout({ routine, isStarting, onStart }: StartWorkoutProps
   }
 
   return (
-    <View style={styles.row}>
-      <Text style={[styles.description, styles.counts]}>
-        {`${countExercises(exerciseCount)}, ${countSets(setCount)}`}
-      </Text>
-      <Button
-        label="Iniciar"
-        accessibilityLabel={`Iniciar ${name}`}
-        isLoading={isStarting}
-        variant="compactPrimary"
-        onPress={onStart}
-      />
-    </View>
+    <>
+      {hasFailed && (
+        <ErrorMessage message="No se pudo iniciar el entrenamiento. Inténtalo de nuevo." />
+      )}
+      <View style={styles.row}>
+        <Text style={[styles.description, styles.counts]}>
+          {`${countExercises(exerciseCount)}, ${countSets(setCount)}`}
+        </Text>
+        {canStart && (
+          <Button
+            label="Iniciar"
+            accessibilityLabel={`Iniciar ${name}`}
+            isLoading={isStarting}
+            variant="compactPrimary"
+            onPress={onStart}
+          />
+        )}
+      </View>
+    </>
   );
 }
 

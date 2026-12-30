@@ -147,6 +147,31 @@ it('keeps the workout unchanged when its routine changes or is deleted', async (
   expect(exerciseLabels()).toEqual(labels);
 });
 
+it('shows an error when the workout cannot be started', async () => {
+  const startError = 'No se pudo iniciar el entrenamiento. Inténtalo de nuevo.';
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  runOnDatabase(`
+    CREATE TRIGGER reject_sets BEFORE INSERT ON workout_sets
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await fireEvent.press(await screen.findByRole('button', { name: 'Iniciar Rutina A' }));
+
+  expect(await screen.findByText(startError)).toBeOnTheScreen();
+  await reopenApp();
+  expect(await screen.findByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Continuar entrenamiento' })).not.toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Iniciar Rutina A' }));
+  expect(await screen.findByText(startError)).toBeOnTheScreen();
+  runOnDatabase('DROP TRIGGER reject_sets');
+  await startWorkout('Rutina A');
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(screen.queryByText(startError)).not.toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await createRoutine(name, exercises);

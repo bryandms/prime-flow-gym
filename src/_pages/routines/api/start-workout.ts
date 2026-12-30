@@ -15,10 +15,12 @@ export async function startWorkout(database: SQLiteDatabase, routineId: string) 
   await runInTransaction(database, async () => {
     await database.runAsync(
       `INSERT INTO workouts (id, routine_id, routine_name, started_at, created_at, updated_at)
-       SELECT $id, id, name, $now, $now, $now FROM routines WHERE id = $routineId`,
+       SELECT $id, id, name, $now, $now, $now FROM routines
+       WHERE id = $routineId`,
       { $id: workoutId, $routineId: routineId, $now: now },
     );
     const exercises = await listPlannedExercises(database, routineId);
+    if (exercises.length === 0) throw new Error('The routine has no sets to do.');
     for (const [index, exercise] of exercises.entries()) {
       await copyExercise(database, { exercise, workoutId, position: index + 1, now });
     }
