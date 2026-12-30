@@ -8,8 +8,8 @@ import { colors } from '@/shared/ui';
 import {
   account,
   countDownloads,
-  countUploads,
   limitRequests,
+  listUploads,
   loseConnection,
   loseReplies,
   pauseServer,
@@ -608,13 +608,13 @@ it('backs up offline routines once when the connection returns', async () => {
   await screen.findByText('Rutina A');
   await createRoutine('Rutina B');
   await screen.findByText('Rutina B');
-  const uploadsWhileOffline = countUploads();
+  const uploadsWhileOffline = listUploads().length;
 
   await recoverConnection();
   await act(async () => jest.advanceTimersByTimeAsync(60_000));
 
   expect(serverRoutines.map((routine) => routine.name).sort()).toEqual(['Rutina A', 'Rutina B']);
-  expect(countUploads() - uploadsWhileOffline).toBe(1);
+  expect(listUploads().length - uploadsWhileOffline).toBe(1);
 });
 
 it('backs up pending routines when returning to the app', async () => {
@@ -630,6 +630,23 @@ it('backs up pending routines when returning to the app', async () => {
   await waitFor(() =>
     expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina A' })]),
   );
+});
+
+it('backs up a routine created while another backup is running', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  const resumeServer = pauseServer();
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+
+  await act(async () => resumeServer());
+
+  await waitFor(() =>
+    expect(serverRoutines.map((routine) => routine.name)).toEqual(['Rutina A', 'Rutina B']),
+  );
+  expect(listUploads()).toEqual([['Rutina A'], ['Rutina B']]);
 });
 
 /** Turns on airplane mode, until the returned function is called. */

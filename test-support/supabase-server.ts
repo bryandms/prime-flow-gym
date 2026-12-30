@@ -79,13 +79,18 @@ export function countDownloads() {
     ).length;
 }
 
-export function countUploads() {
+/** The names sent in each upload, even in those that failed. */
+export function listUploads(): string[][] {
   return jest
     .mocked(fetch)
     .mock.calls.filter(
       ([address, request]) =>
         String(address).includes('/rest/v1/routines') && request?.method === 'POST',
-    ).length;
+    )
+    .map(([, request]) => {
+      const routines: ServerRoutine[] = JSON.parse(String(request?.body));
+      return routines.map((routine) => routine.name);
+    });
 }
 
 export function countSignInRequests() {
