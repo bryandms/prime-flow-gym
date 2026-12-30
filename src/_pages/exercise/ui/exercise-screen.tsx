@@ -1,11 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { useSQLiteContext } from 'expo-sqlite';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SetRow, SetTableHeader, type WeightUnit } from '@/entities/exercise';
-import { LoadError, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { SetsForm, useSetsForm } from '@/entities/exercise';
+import { LoadError, ScreenHeader, colors, spacing } from '@/shared/ui';
 
 import type { SavedExercise } from '../api/find-exercise';
+import { saveSets } from '../api/save-sets';
+import { toSetsInput } from '../model/to-sets-input';
 import { useSavedExercise } from '../model/use-saved-exercise';
 
 export function ExerciseScreen() {
@@ -24,28 +27,21 @@ export function ExerciseScreen() {
   );
 }
 
-function SavedSets({ exercise: { name, weightUnit, sets } }: { exercise: SavedExercise }) {
-  return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text accessibilityRole="header" style={styles.title}>
-        {name}
-      </Text>
-      <SetTableHeader weightLabel="Peso" />
-      {sets.map(({ id, position, reps, weight }) => (
-        <SetRow
-          key={id}
-          testID="saved-set"
-          position={position}
-          reps={<Text style={styles.value}>{reps}</Text>}
-          weight={<Text style={styles.value}>{formatWeight(weight, weightUnit)}</Text>}
-        />
-      ))}
-    </ScrollView>
-  );
-}
+function SavedSets({ exercise }: { exercise: SavedExercise }) {
+  const router = useRouter();
+  const database = useSQLiteContext();
+  const form = useSetsForm(toSetsInput(exercise));
 
-function formatWeight(weight: number | null, unit: WeightUnit) {
-  return weight === null ? 'Sin peso' : `${String(weight).replace('.', ',')} ${unit}`;
+  return (
+    <SetsForm
+      exerciseName={exercise.name}
+      form={form}
+      onSave={(values) => saveSets(database, values)}
+      onSaved={() =>
+        router.dismissTo({ pathname: '/routines/[id]', params: { id: exercise.routineId } })
+      }
+    />
+  );
 }
 
 const styles = StyleSheet.create({
@@ -53,23 +49,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: spacing.extraLarge,
     paddingTop: spacing.small,
-    backgroundColor: colors.background,
-  },
-  content: {
-    gap: spacing.medium,
     paddingBottom: spacing.extraLarge,
-  },
-  title: {
-    color: colors.text,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.title,
-    fontWeight: '700',
-  },
-  value: {
-    color: colors.text,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.input,
-    fontWeight: '700',
-    textAlign: 'center',
+    backgroundColor: colors.background,
   },
 });

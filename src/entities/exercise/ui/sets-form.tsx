@@ -58,7 +58,7 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
             <WeightUnitSelector value={field.value} onChange={field.onChange} />
           )}
         />
-        <SetTableHeader weightLabel="Peso (opcional)" hasActions />
+        <SetTableHeader />
         {fields.map((field, index) => (
           <SetFields
             key={field.id}

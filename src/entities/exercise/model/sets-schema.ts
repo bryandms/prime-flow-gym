@@ -8,6 +8,8 @@ const REPS_MESSAGE = 'Escribe repeticiones entre 1 y 999.';
 const WEIGHT_MESSAGE = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
 
 const setSchema = z.object({
+  /** Only for sets that are already in the database. */
+  savedId: z.string().optional(),
   reps: z
     .string()
     .trim()

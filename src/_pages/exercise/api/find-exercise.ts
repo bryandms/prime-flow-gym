@@ -2,10 +2,11 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { WeightUnit } from '@/entities/exercise';
 
-export type SavedSet = { id: string; position: number; reps: number; weight: number | null };
+export type SavedSet = { id: string; reps: number; weight: number | null };
 
 export type SavedExercise = {
   name: string;
+  routineId: string;
   routineName: string;
   weightUnit: WeightUnit;
   sets: SavedSet[];
@@ -16,7 +17,7 @@ export async function findExercise(
   routineExerciseId: string,
 ): Promise<SavedExercise> {
   const exercise = await database.getFirstAsync<Omit<SavedExercise, 'sets'>>(
-    `SELECT exercises.name, routines.name AS routineName,
+    `SELECT exercises.name, routines.id AS routineId, routines.name AS routineName,
        weight_unit AS weightUnit
      FROM routine_exercises
      JOIN exercises ON exercises.id = routine_exercises.exercise_id
@@ -27,7 +28,7 @@ export async function findExercise(
   if (!exercise) throw new Error('The exercise does not exist.');
 
   const sets = await database.getAllAsync<SavedSet>(
-    `SELECT id, position, reps, weight
+    `SELECT id, reps, weight
      FROM planned_sets
      WHERE routine_exercise_id = ?
      ORDER BY position`,

@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { colors } from '@/shared/ui';
 
@@ -142,17 +142,17 @@ it('keeps the reps and weight of each set when opening the exercise again', asyn
 
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([
-    ['1', '12', '20 kg'],
-    ['2', '10', '25 kg'],
-    ['3', '8', 'Sin peso'],
+    ['1', '12', '20', 'kg'],
+    ['2', '10', '25', 'kg'],
+    ['3', '8', '', 'kg'],
   ]);
 
   await reopenRoutine('Rutina A');
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([
-    ['1', '12', '20 kg'],
-    ['2', '10', '25 kg'],
-    ['3', '8', 'Sin peso'],
+    ['1', '12', '20', 'kg'],
+    ['2', '10', '25', 'kg'],
+    ['3', '8', '', 'kg'],
   ]);
 });
 
@@ -168,7 +168,7 @@ it('keeps the weight unit in pounds', async () => {
   expect(screen.getByLabelText('Peso en lb, serie 1')).toHaveDisplayValue('45');
   await saveSets();
   await openExercise('Press de banca');
-  expect(savedSets()).toEqual([['1', '12', '45 lb']]);
+  expect(savedSets()).toEqual([['1', '12', '45', 'lb']]);
 });
 
 it('starts a new set with the values of the previous one', async () => {
@@ -202,8 +202,8 @@ it('removes only the chosen set', async () => {
   await saveSets();
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([
-    ['1', '12', '20 kg'],
-    ['2', '8', '30 kg'],
+    ['1', '12', '20', 'kg'],
+    ['2', '8', '30', 'kg'],
   ]);
 });
 
@@ -217,8 +217,8 @@ it('accepts a decimal weight with a comma', async () => {
 
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([
-    ['1', '12', '22,5 kg'],
-    ['2', '10', '27,25 kg'],
+    ['1', '12', '22,5', 'kg'],
+    ['2', '10', '27,25', 'kg'],
   ]);
 });
 
@@ -337,7 +337,7 @@ it('shows an error and a retry when the exercise cannot be loaded', async () => 
   await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
 
   expect(await screen.findByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
-  expect(savedSets()).toEqual([['1', '12', '20 kg']]);
+  expect(savedSets()).toEqual([['1', '12', '20', 'kg']]);
   expect(screen.queryByText('No se pudo cargar el ejercicio.')).not.toBeOnTheScreen();
 });
 
@@ -382,8 +382,8 @@ it('accepts a weight without its leading zero', async () => {
 
   await openExercise('Elevaciones');
   expect(savedSets()).toEqual([
-    ['1', '12', '0,5 kg'],
-    ['2', '10', '0,25 kg'],
+    ['1', '12', '0,5', 'kg'],
+    ['2', '10', '0,25', 'kg'],
   ]);
 });
 
@@ -424,8 +424,8 @@ it('keeps the sets when going back to correct the name', async () => {
   await saveSets();
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([
-    ['1', '12', '45 lb'],
-    ['2', '10', '50 lb'],
+    ['1', '12', '45', 'lb'],
+    ['2', '10', '50', 'lb'],
   ]);
 });
 
@@ -636,16 +636,16 @@ it('recovers the exercises of each routine with their order and sets on another 
   expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas']);
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([
-    ['1', '12', '22,5 kg'],
-    ['2', '10', 'Sin peso'],
+    ['1', '12', '22,5', 'kg'],
+    ['2', '10', '', 'kg'],
   ]);
   await reopenRoutine('Rutina B');
   await screen.findByText('Fondos');
   expect(exerciseNames()).toEqual(['Fondos']);
   await openExercise('Fondos');
   expect(savedSets()).toEqual([
-    ['1', '8', '45 lb'],
-    ['2', '6', '50 lb'],
+    ['1', '8', '45', 'lb'],
+    ['2', '6', '50', 'lb'],
   ]);
 });
 
@@ -728,7 +728,31 @@ it('saves nothing when the recovery fails halfway, and recovers everything after
   await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
   await openEditor('Rutina A');
   await openExercise('Press de banca');
-  expect(savedSets()).toEqual([['1', '12', '20 kg']]);
+  expect(savedSets()).toEqual([['1', '12', '20', 'kg']]);
+});
+
+it('shows the changed sets of an exercise, also after reopening the app', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+  ]);
+  const changedSets = [
+    ['1', '12', '22,5', 'kg'],
+    ['2', '6', '', 'kg'],
+  ];
+
+  await openExercise('Press de banca');
+  await fireEvent.changeText(weightInput(1), '22,5');
+  await fireEvent.changeText(repsInput(2), '6');
+  await fireEvent.changeText(weightInput(2), '');
+  await saveSets();
+
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual(changedSets);
+  await reopenRoutine('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual(changedSets);
 });
 
 /** Turns on airplane mode, until the returned function is called. */
@@ -923,13 +947,15 @@ async function openExercise(name: string) {
   await screen.findByRole('header', { name });
 }
 
-/** The position, reps and weight of each row, as the user reads them. */
+/** The position, reps, weight and unit in the fields of each set. */
 function savedSets() {
-  return screen.getAllByTestId('saved-set').map((row) =>
-    within(row)
-      .getAllByText(/./)
-      .map((cell) => String(cell.props.children)),
-  );
+  return screen.getAllByLabelText(/^Repeticiones, serie \d+$/).map((reps, index) => {
+    const weight = weightInput(index + 1);
+    const [, unit, position] = /^Peso en (kg|lb), serie (\d+)$/.exec(
+      weight.props.accessibilityLabel,
+    )!;
+    return [position, reps.props.value, weight.props.value, unit];
+  });
 }
 
 function exerciseNames() {
