@@ -4,7 +4,7 @@ type SetInput = SetsInput['sets'][number];
 
 /**
  * The weight that each saved set shows unless the user writes another one, so a different weight on
- * the screen was written. It is the saved weight, except while the form keeps another unit.
+ * the screen was written. It is the saved weight, except while the set keeps another unit.
  */
 export type UnwrittenWeights = Map<SetInput['savedId'], string>;
 
@@ -20,9 +20,8 @@ type MergedVersions = {
 
 /**
  * The incoming version, with what the user wrote on top. A weight means nothing without its unit:
- * while a set keeps another unit than the incoming one, its weight on the screen stays too. A set
- * keeps the unit that the user chose, or the one in which the user wrote any weight. A new set
- * always has its own unit.
+ * a set keeps the unit on the screen only if the user chose it or wrote the weight of that set, and
+ * while it differs from the incoming one, its weight on the screen stays too.
  */
 export function mergeSets({ previous, shown, unwrittenWeights, incoming }: MergedVersions) {
   const previousSets = new Map(previous.sets.map((set) => [set.savedId, set]));
@@ -30,11 +29,6 @@ export function mergeSets({ previous, shown, unwrittenWeights, incoming }: Merge
   const newSets = shown.sets.filter(({ savedId }) => savedId === undefined);
 
   const isWritten = ({ savedId, weight }: SetInput) => unwrittenWeights.get(savedId) !== weight;
-  const writtenSets = shown.sets.filter((set) =>
-    set.savedId === undefined ? set.weight !== '' : isWritten(set),
-  );
-  const writtenUnits = new Set(writtenSets.map(({ weightUnit }) => weightUnit));
-
   const mergedUnwrittenWeights: UnwrittenWeights = new Map();
   const savedSets = incoming.sets.flatMap((incomingSet): SetInput[] => {
     const { savedId } = incomingSet;
@@ -47,7 +41,7 @@ export function mergeSets({ previous, shown, unwrittenWeights, incoming }: Merge
     if (!shownSet) return [];
 
     const hasChosenUnit = shownSet.weightUnit !== previousSet.weightUnit;
-    const keepsUnit = hasChosenUnit || writtenUnits.has(shownSet.weightUnit);
+    const keepsUnit = hasChosenUnit || isWritten(shownSet);
     const weightUnit = keepsUnit ? shownSet.weightUnit : incomingSet.weightUnit;
     const unwrittenWeight =
       weightUnit === incomingSet.weightUnit

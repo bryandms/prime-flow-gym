@@ -316,7 +316,7 @@ it('saves the weight with the unit that was on screen', async () => {
   await returnToApp();
   const setsOnScreen = [
     ['1', '12', '22,5', 'kg'],
-    ['2', '6', '30', 'kg'],
+    ['2', '6', '65', 'lb'],
     ['3', '10', '25', 'kg'],
   ];
   expect(savedSets()).toEqual(setsOnScreen);
@@ -327,7 +327,7 @@ it('saves the weight with the unit that was on screen', async () => {
   await waitFor(() => expect(serverPlannedSets).toHaveLength(4));
   expect(serverPlannedSets).toEqual([
     expect.objectContaining({ reps: 12, weight: 22.5, weight_unit: 'kg', deleted_at: null }),
-    expect.objectContaining({ reps: 6, weight: 30, weight_unit: 'kg', deleted_at: null }),
+    expect.objectContaining({ reps: 6, weight: 65, weight_unit: 'lb', deleted_at: null }),
     expect.objectContaining({ id: '6', deleted_at: expect.any(String) }),
     expect.objectContaining({ reps: 10, weight: 25, weight_unit: 'kg', deleted_at: null }),
   ]);
@@ -453,7 +453,7 @@ it('keeps the weight on screen when only its unit was changed', async () => {
   expect(serverPlannedSets[0]).toMatchObject({ reps: 8, weight: 20 });
 });
 
-it('keeps the weights on screen when a second download has another unit', async () => {
+it('keeps only the written weight when a second download has another unit', async () => {
   backUpExercise();
   const secondSet = { ...serverPlannedSets[0], id: '5', position: 2 };
   serverPlannedSets.push(secondSet);
@@ -470,11 +470,13 @@ it('keeps the weights on screen when a second download has another unit', async 
 
   expect(savedSets()).toEqual([
     ['1', '12', '22,5', 'kg'],
-    ['2', '12', '20', 'kg'],
+    ['2', '12', '45', 'lb'],
   ]);
   await saveSets();
-  await waitFor(() => expect(secondSet).toMatchObject({ weight: 20, weight_unit: 'kg' }));
-  expect(serverPlannedSets[0]).toMatchObject({ weight: 22.5, weight_unit: 'kg' });
+  await waitFor(() =>
+    expect(serverPlannedSets[0]).toMatchObject({ weight: 22.5, weight_unit: 'kg' }),
+  );
+  expect(secondSet).toMatchObject({ weight: 45, weight_unit: 'lb' });
 });
 
 it.each([
@@ -688,6 +690,53 @@ it('does not upload when the session was rejected', async () => {
   expect(countDownloads()).toBe(downloads + 1);
   expect(listUploads()).toEqual([]);
 });
+
+it.each([
+  {
+    edit: 'a weight',
+    change: () => fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '22,5'),
+    setsOnScreen: [
+      ['1', '12', '22,5', 'kg'],
+      ['2', '12', '45', 'lb'],
+    ],
+  },
+  {
+    edit: 'a new set',
+    change: () => fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' })),
+    setsOnScreen: [
+      ['1', '12', '20', 'kg'],
+      ['2', '12', '45', 'lb'],
+      ['3', '12', '20', 'kg'],
+    ],
+  },
+])(
+  'shows the version of the other device in the sets that were not changed ($edit)',
+  async ({ change, setsOnScreen }) => {
+    backUpExercise();
+    const [firstSet] = serverPlannedSets;
+    const secondSet = { ...firstSet, id: '5', position: 2 };
+    serverPlannedSets.push(secondSet);
+    await openAppWithRoutine();
+    await openEditor('Rutina A');
+    await openExercise('Press de banca');
+    await change();
+
+    Object.assign(secondSet, { weight: 45, weight_unit: 'lb', updated_at: laterDate });
+    await returnToApp();
+
+    expect(savedSets()).toEqual(setsOnScreen);
+    await saveSets();
+    await waitFor(() => expect(listUploads()).toHaveLength(1));
+    await openExercise('Press de banca');
+    expect(savedSets()).toEqual(setsOnScreen);
+    const [[, , firstWeight]] = setsOnScreen;
+    expect(firstSet).toMatchObject({
+      weight: Number(firstWeight.replace(',', '.')),
+      weight_unit: 'kg',
+    });
+    expect(secondSet).toMatchObject({ weight: 45, weight_unit: 'lb', updated_at: laterDate });
+  },
+);
 
 it('shows a new set with its weight when it arrives with another unit', async () => {
   backUpExercise();
@@ -978,7 +1027,7 @@ it('keeps the unit of the weight written in a new set', async () => {
   await returnToApp();
 
   expect(savedSets()).toEqual([
-    ['1', '12', '20', 'kg'],
+    ['1', '12', '20', 'lb'],
     ['2', '12', '25', 'kg'],
   ]);
 });
