@@ -48,9 +48,7 @@ export function startSupabaseServer() {
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
     if (pathname === '/rest/v1/rpc/push_changes') return receiveChanges(request);
-    if (pathname === '/rest/v1/routines' && request?.method === 'GET') {
-      return sendRoutines(request, searchParams);
-    }
+    if (pathname === '/rest/v1/rpc/pull_changes') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -144,26 +142,31 @@ function replaces(change: ServerRoutine, savedRoutine: ServerRoutine) {
   return Date.parse(change.updated_at) > Date.parse(savedRoutine.updated_at);
 }
 
-function sendRoutines(request: RequestInit, searchParams: URLSearchParams) {
-  const headers = new Headers(request.headers);
+/** Like `gym.pull_changes`, replies with every row at once. Postgres promises no order. */
+function sendChanges(request?: RequestInit) {
+  const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
-  if (headers.get('Accept-Profile') !== 'gym') throw new Error('Unexpected schema');
+  if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
-  const columns = searchParams.get('select')?.split(',') ?? [];
-  const routines = serverRoutines.map((routine) => ({
-    ...routine,
-    created_at: asPostgresDate(routine.created_at),
-    updated_at: asPostgresDate(routine.updated_at),
-    deleted_at: routine.deleted_at && asPostgresDate(routine.deleted_at),
-  }));
-  return respond(
-    200,
-    routines.map((routine) => selectColumns(routine, columns)),
-  );
+  return respond(200, {
+    routines: serverRoutines
+      .map((routine) => ({
+        ...withPostgresDates(routine),
+        deleted_at: routine.deleted_at && asPostgresDate(routine.deleted_at),
+      }))
+      .reverse(),
+    exercises: serverExercises.map(withPostgresDates).reverse(),
+    routine_exercises: serverRoutineExercises.map(withPostgresDates).reverse(),
+    planned_sets: serverPlannedSets.map(withPostgresDates).reverse(),
+  });
 }
 
-function selectColumns(routine: ServerRoutine, columns: string[]) {
-  return Object.fromEntries(Object.entries(routine).filter(([column]) => columns.includes(column)));
+function withPostgresDates<Row extends ServerRow>(row: Row): Row {
+  return {
+    ...row,
+    created_at: asPostgresDate(row.created_at),
+    updated_at: asPostgresDate(row.updated_at),
+  };
 }
 
 function isAuthorized(headers: Headers) {
@@ -178,10 +181,7 @@ function asPostgresDate(date: string) {
 export function countDownloads() {
   return jest
     .mocked(fetch)
-    .mock.calls.filter(
-      ([address, request]) =>
-        String(address).includes('/rest/v1/routines') && request?.method === 'GET',
-    ).length;
+    .mock.calls.filter(([address]) => String(address).includes('/rest/v1/rpc/pull_changes')).length;
 }
 
 /** The names of the routines sent in each upload, even in those that failed. */

@@ -5,8 +5,9 @@ import { colors } from '@/shared/ui';
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
-import { startSignedIn } from '../test-support/secure-store';
+import { startSignedIn, startSignedOut } from '../test-support/secure-store';
 import {
+  account,
   listUploads,
   loseConnection,
   loseReplies,
@@ -64,12 +65,7 @@ it('lists exercises in the order they were added', async () => {
   await reopenRoutine('Rutina A');
 
   await screen.findByText('Press de banca');
-  const names = screen.getAllByText(/^(Aperturas|Fondos|Press de banca)$/);
-  expect(names.map((name) => name.props.children)).toEqual([
-    'Press de banca',
-    'Aperturas',
-    'Fondos',
-  ]);
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos']);
 });
 
 it('keeps unsaved routine changes when adding an exercise', async () => {
@@ -607,6 +603,41 @@ it('does not keep an exercise that could not be added to the outbox', async () =
   expect(serverExercises).toEqual([]);
 });
 
+it('recovers the exercises of each routine with their order and sets on another device', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12', weight: '22,5' }, { reps: '10' }]);
+  await addExercise('Aperturas', [{ reps: '15' }]);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+  await createRoutine('Rutina B');
+  await openSets('Fondos');
+  await fillSets([
+    { reps: '8', weight: '45' },
+    { reps: '6', weight: '50' },
+  ]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  await saveSets();
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(5));
+
+  await signInOnAnotherDevice();
+
+  await openEditor('Rutina A');
+  await screen.findByText('Press de banca');
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas']);
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5 kg'],
+    ['2', '10', 'Sin peso'],
+  ]);
+  await reopenRoutine('Rutina B');
+  await screen.findByText('Fondos');
+  expect(exerciseNames()).toEqual(['Fondos']);
+  await openExercise('Fondos');
+  expect(savedSets()).toEqual([
+    ['1', '8', '45 lb'],
+    ['2', '6', '50 lb'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -694,8 +725,26 @@ function startWithExercisesOnlyOnThePhone() {
   `);
 }
 
+async function signInOnAnotherDevice() {
+  await screen.unmount();
+  startWithEmptyDatabase();
+  startSignedOut();
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+}
+
+async function signIn() {
+  await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+  await fireEvent.press(screen.getByRole('button', { name: 'Entrar' }));
+}
+
 async function openNewRoutine(name: string) {
   await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine(name);
+}
+
+async function createRoutine(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
   await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
@@ -766,6 +815,12 @@ function savedSets() {
       .getAllByText(/./)
       .map((cell) => String(cell.props.children)),
   );
+}
+
+function exerciseNames() {
+  return screen
+    .getAllByText(/^(Aperturas|Fondos|Press de banca)$/)
+    .map((name) => name.props.children);
 }
 
 async function expectNoExercises(routineName: string) {
