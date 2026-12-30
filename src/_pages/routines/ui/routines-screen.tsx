@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useHasBackupFailed } from '@/entities/routine';
 import { useIsOffline } from '@/shared/network';
 import {
   Button,
@@ -78,10 +79,15 @@ export function RoutinesScreen() {
 
 function SyncNotice() {
   const isOffline = useIsOffline();
-  if (!isOffline) return null;
+  const hasBackupFailed = useHasBackupFailed();
+  if (!isOffline && !hasBackupFailed) return null;
 
   return (
-    <Text style={styles.syncNotice}>Sin conexión. Tus cambios están guardados en el teléfono.</Text>
+    <Text style={styles.syncNotice}>
+      {isOffline
+        ? 'Sin conexión. Tus cambios están guardados en el teléfono.'
+        : 'Hay cambios sin sincronizar.'}
+    </Text>
   );
 }
 

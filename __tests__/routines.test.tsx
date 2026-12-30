@@ -33,6 +33,7 @@ import {
 } from '../test-support/secure-store';
 
 const OFFLINE_NOTICE = 'Sin conexión. Tus cambios están guardados en el teléfono.';
+const PENDING_NOTICE = 'Hay cambios sin sincronizar.';
 
 const backedUpRoutine = {
   id: '1',
@@ -676,6 +677,25 @@ it('shows that there is no connection until it returns', async () => {
 
   await recoverConnection();
   expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+});
+
+it('shows pending changes after a failed backup until they are backed up', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  const recoverRequests = loseConnection();
+
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  expect(await screen.findByText(PENDING_NOTICE)).toBeOnTheScreen();
+
+  recoverRequests();
+  const resumeServer = pauseServer();
+  await act(async () => leaveAndReturnToApp());
+  expect(screen.getByText(PENDING_NOTICE)).toBeOnTheScreen();
+
+  await act(async () => resumeServer());
+  await waitFor(() => expect(serverRoutines).toHaveLength(1));
+  await waitFor(() => expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen());
 });
 
 /** Turns on airplane mode, until the returned function is called. */
