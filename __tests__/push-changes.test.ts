@@ -101,6 +101,23 @@ it('saves routines and exercises in one batch, applied only once', async () => {
   ]);
 });
 
+it('saves nothing when part of the batch is invalid', async () => {
+  const orphanSet = { ...secondSet, routine_exercise_id: '00000000-0000-4000-8000-0000000000ff' };
+
+  await expect(
+    pushChanges(users.owner, { ...changes, planned_sets: [firstSet, orphanSet] }),
+  ).rejects.toThrow('foreign key');
+
+  expect(
+    await runSql(`
+      SELECT (SELECT count(*) FROM gym.routines)::int AS routines,
+        (SELECT count(*) FROM gym.exercises)::int AS exercises,
+        (SELECT count(*) FROM gym.routine_exercises)::int AS routine_exercises,
+        (SELECT count(*) FROM gym.planned_sets)::int AS planned_sets
+    `),
+  ).toEqual([{ routines: 0, exercises: 0, routine_exercises: 0, planned_sets: 0 }]);
+});
+
 function pushChanges(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes(changes => $1)', [JSON.stringify(batch)]);
 }
