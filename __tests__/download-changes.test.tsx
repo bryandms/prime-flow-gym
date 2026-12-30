@@ -19,6 +19,8 @@ import {
 const firstDate = '2026-01-01T00:00:00.000Z';
 const laterDate = '2026-01-02T00:00:00.000Z';
 
+const DELETED_ROUTINE = 'Esta rutina se eliminó en otro dispositivo.';
+
 const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
 
 const backedUpRoutine = {
@@ -320,6 +322,71 @@ it('saves the weight with the unit that was on screen', async () => {
     expect.objectContaining({ reps: 10, weight: 25, deleted_at: null }),
   ]);
 });
+
+it('shows that the open routine was deleted elsewhere', async () => {
+  backUpExercise();
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+
+  Object.assign(serverRoutines[0], { updated_at: laterDate, deleted_at: laterDate });
+  await returnToApp();
+
+  // The exercise cannot be saved in a routine that no longer exists.
+  expect(screen.getByText(DELETED_ROUTINE)).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  expect(screen.getByText(DELETED_ROUTINE)).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Nombre')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Guardar rutina' })).not.toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+});
+
+it('shows that the open exercise was removed elsewhere', async () => {
+  backUpExercise();
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '8');
+
+  Object.assign(serverRoutineExercises[0], { updated_at: laterDate, deleted_at: laterDate });
+  await returnToApp();
+
+  expect(screen.getByText('Este ejercicio se quitó en otro dispositivo.')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Repeticiones, serie 1')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Quitar ejercicio' })).not.toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(await screen.findByDisplayValue('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('Press de banca')).not.toBeOnTheScreen();
+});
+
+it.each(['name', 'sets'])(
+  'shows that the routine was deleted elsewhere while adding an exercise (%s)',
+  async (openScreen) => {
+    await openAppWithRoutine();
+    await openEditor('Rutina A');
+    await fireEvent.press(screen.getByRole('button', { name: 'Agregar ejercicio' }));
+    await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+    await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Press de banca');
+    if (openScreen === 'sets') {
+      await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
+      await screen.findByRole('header', { name: 'Press de banca' });
+    }
+
+    Object.assign(serverRoutines[0], { updated_at: laterDate, deleted_at: laterDate });
+    await returnToApp();
+
+    expect(screen.getByText(DELETED_ROUTINE)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+    expect(await screen.findByRole('header', { name: 'Editar rutina' })).toBeOnTheScreen();
+    expect(screen.getByText(DELETED_ROUTINE)).toBeOnTheScreen();
+  },
+);
 
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
