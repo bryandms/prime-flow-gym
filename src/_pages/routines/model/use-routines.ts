@@ -2,13 +2,17 @@ import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { countUnavailableRoutines } from '../api/count-unavailable-routines';
 import { ROUTINES_PER_PAGE, listRoutines, type Routine } from '../api/list-routines';
 import { areRoutinesRecovered, recoverRoutines } from '../api/recover-routines';
 
-export function useRoutines() {
+export type LoadedRoutines = ReturnType<typeof useRoutines>;
+
+export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
   const database = useSQLiteContext();
   const isFocused = useIsFocused();
   const [routines, setRoutines] = useState<Routine[]>();
+  const [unavailableCount, setUnavailableCount] = useState(0);
   const [isRecovering, setIsRecovering] = useState(false);
   const [hasRecoveryError, setHasRecoveryError] = useState(false);
   const [hasLoadError, setHasLoadError] = useState(false);
@@ -23,9 +27,11 @@ export function useRoutines() {
     try {
       // Reloads as many as there were, so the list keeps its place.
       const limit = Math.max(loadedCount.current, ROUTINES_PER_PAGE);
-      const savedRoutines = await listRoutines(database, { limit });
+      const savedRoutines = await listRoutines(database, { isAvailable, limit });
+      const savedUnavailableCount = await countUnavailableRoutines(database);
       const isRecovered = await areRoutinesRecovered(database);
       setRoutines(savedRoutines);
+      setUnavailableCount(savedUnavailableCount);
       setIsRecovering(!isRecovered);
       setHasRecoveryError(false);
       setHasLoadError(false);
@@ -34,14 +40,17 @@ export function useRoutines() {
       setRoutines(undefined);
       setHasLoadError(true);
     }
-  }, [database]);
+  }, [database, isAvailable]);
 
   async function loadNextRoutines() {
     const lastRoutine = routines?.at(-1);
     if (!lastRoutine) return;
 
     try {
-      const nextRoutines = await listRoutines(database, { previousRoutine: lastRoutine });
+      const nextRoutines = await listRoutines(database, {
+        isAvailable,
+        previousRoutine: lastRoutine,
+      });
       setHasNextPageError(false);
       if (nextRoutines.length === 0) return;
 
@@ -77,6 +86,7 @@ export function useRoutines() {
 
   return {
     routines,
+    unavailableCount,
     isRecovering,
     hasRecoveryError,
     hasLoadError,

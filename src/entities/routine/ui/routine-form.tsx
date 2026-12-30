@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { usePreventRemove, useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, ErrorMessage, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
@@ -22,7 +22,7 @@ export function RoutineForm({ savedValues, onSave }: RoutineFormProps) {
     setError,
   } = useForm({
     resolver: zodResolver(routineSchema),
-    defaultValues: savedValues ?? { name: '' },
+    defaultValues: savedValues ?? { name: '', isAvailable: true },
   });
   const isSaving = isSubmitting || isSubmitSuccessful;
   const disablePrevention = usePreventRemove(isSubmitting, () => {});
@@ -67,6 +67,24 @@ export function RoutineForm({ savedValues, onSave }: RoutineFormProps) {
             </>
           )}
         />
+        {savedValues && (
+          <View style={styles.availability}>
+            <Text style={styles.availabilityLabel}>Disponible para entrenar</Text>
+            <Controller
+              control={control}
+              name="isAvailable"
+              render={({ field }) => (
+                <Switch
+                  accessibilityLabel="Disponible para entrenar"
+                  onValueChange={field.onChange}
+                  thumbColor={field.value ? colors.textOnAccent : colors.text}
+                  trackColor={{ false: colors.bar, true: colors.accent }}
+                  value={field.value}
+                />
+              )}
+            />
+          </View>
+        )}
       </View>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
       <Button
@@ -109,6 +127,19 @@ const styles = StyleSheet.create({
   },
   fieldError: {
     marginTop: spacing.extraSmall,
+  },
+  availability: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    marginTop: spacing.medium,
+  },
+  availabilityLabel: {
+    flex: 1,
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+    fontWeight: '700',
   },
   saveError: {
     marginBottom: spacing.medium,

@@ -897,6 +897,31 @@ it('does not record a change when nothing was edited', async () => {
   expect(listUploads()).toHaveLength(uploadsBefore);
 });
 
+it('moves a routine to the unavailable ones and back', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  expect(screen.queryByText(/^No disponibles/)).not.toBeOnTheScreen();
+
+  await changeAvailability('Rutina A', false);
+  expect(await screen.findByText('No disponibles (1)')).toBeOnTheScreen();
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'No disponibles (1)' }));
+  expect(await screen.findByRole('header', { name: 'No disponibles' })).toBeOnTheScreen();
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina B')).not.toBeOnTheScreen();
+
+  await changeAvailability('Rutina A', true);
+  expect(await screen.findByText('Todas tus rutinas están disponibles.')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByText('Rutina A');
+  expect(routineNamesFromTopToBottom().sort()).toEqual(['Rutina A', 'Rutina B']);
+  expect(screen.queryByText(/^No disponibles/)).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -960,6 +985,14 @@ async function openEditor(name: string) {
 async function renameRoutine(name: string, newName: string) {
   await openEditor(name);
   await fireEvent.changeText(screen.getByLabelText('Nombre'), newName);
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+}
+
+async function changeAvailability(name: string, isAvailable: boolean) {
+  await openEditor(name);
+  const availability = screen.getByRole('switch', { name: 'Disponible para entrenar' });
+  expect(availability).toHaveProp('value', !isAvailable);
+  await fireEvent(availability, 'valueChange', isAvailable);
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
 }
 

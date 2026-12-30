@@ -1,12 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export type SavedRoutine = { id: string; name: string };
+export type SavedRoutine = { id: string; name: string; isAvailable: boolean };
 
-export async function findRoutine(database: SQLiteDatabase, id: string) {
-  const routine = await database.getFirstAsync<SavedRoutine>(
-    'SELECT id, name FROM routines WHERE id = ?',
+export async function findRoutine(database: SQLiteDatabase, id: string): Promise<SavedRoutine> {
+  const routine = await database.getFirstAsync<{ name: string; is_available: number }>(
+    'SELECT name, is_available FROM routines WHERE id = ?',
     [id],
   );
   if (!routine) throw new Error('The routine does not exist.');
-  return routine;
+  return { id, name: routine.name, isAvailable: routine.is_available === 1 };
 }

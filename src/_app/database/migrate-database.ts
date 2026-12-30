@@ -15,7 +15,10 @@ export async function migrateDatabase(database: SQLiteDatabase) {
     if (currentVersion < 1) await createRoutines(database);
     if (currentVersion < 2) await addBackupMark(database);
     if (currentVersion < 3) await createRecoveries(database);
-    if (currentVersion < 4) await replaceBackupMarkWithOutbox(database);
+    if (currentVersion < 4) {
+      await replaceBackupMarkWithOutbox(database);
+      await addAvailability(database);
+    }
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -51,4 +54,10 @@ function replaceBackupMarkWithOutbox(database: SQLiteDatabase) {
       SELECT id FROM routines WHERE is_backed_up = 0 ORDER BY created_at;
     ALTER TABLE routines DROP COLUMN is_backed_up;
   `);
+}
+
+function addAvailability(database: SQLiteDatabase) {
+  return database.execAsync(
+    'ALTER TABLE routines ADD COLUMN is_available INTEGER NOT NULL DEFAULT 1',
+  );
 }
