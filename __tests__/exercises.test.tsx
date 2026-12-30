@@ -13,6 +13,7 @@ import {
 import {
   account,
   countDownloads,
+  lastUpload,
   listUploads,
   loseConnection,
   loseReplies,
@@ -956,6 +957,41 @@ it('keeps the changes and saves nothing when saving them fails halfway', async (
   ]);
 });
 
+it('backs up offline set changes when the connection returns', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8', weight: '30' },
+  ]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(3));
+  const recoverConnection = await goOffline();
+
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  await fireEvent.changeText(repsInput(2), '6');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 3' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await fireEvent.changeText(weightInput(3), '');
+  await saveSets();
+  await recoverConnection();
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(4));
+
+  expect(serverRoutineExercises).toEqual([
+    expect.objectContaining({ weight_unit: 'lb', deleted_at: null }),
+  ]);
+  expect(serverPlannedSets).toEqual([
+    expect.objectContaining({ position: 1, reps: 12, weight: 20, deleted_at: null }),
+    expect.objectContaining({ position: 2, reps: 6, weight: 25, deleted_at: null }),
+    expect.objectContaining({ reps: 8, weight: 30, deleted_at: expect.any(String) }),
+    expect.objectContaining({ position: 3, reps: 6, weight: null, deleted_at: null }),
+  ]);
+  const [firstSetId, ...changedSetIds] = serverPlannedSets.map(({ id }) => id);
+  const uploadedSetIds = lastUpload().planned_sets.map(({ id }) => id);
+  expect(uploadedSetIds.sort()).toEqual(changedSetIds.sort());
+  expect(uploadedSetIds).not.toContain(firstSetId);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -1053,6 +1089,7 @@ function backUpExercise(routineId: string) {
     exercise_id: '2',
     position: 1,
     weight_unit: 'kg',
+    deleted_at: null,
     ...dates,
   });
   serverPlannedSets.push({
@@ -1061,6 +1098,7 @@ function backUpExercise(routineId: string) {
     position: 1,
     reps: 12,
     weight: 20,
+    deleted_at: null,
     ...dates,
   });
 }

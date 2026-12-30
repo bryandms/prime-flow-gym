@@ -21,6 +21,7 @@ export const SYNCED_TABLES: SyncedTable[] = [
       'weight_unit',
       'created_at',
       'updated_at',
+      'deleted_at',
     ],
   },
   {
@@ -33,6 +34,7 @@ export const SYNCED_TABLES: SyncedTable[] = [
       'weight',
       'created_at',
       'updated_at',
+      'deleted_at',
     ],
   },
 ];

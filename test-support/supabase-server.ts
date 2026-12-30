@@ -5,18 +5,20 @@ export const account = { email: 'persona@example.com', password: 'correct-passwo
 
 type ServerRow = { id: string; created_at: string; updated_at: string };
 
-type ServerRoutine = ServerRow & { name: string; is_available: boolean; deleted_at: string | null };
+type DeletableRow = ServerRow & { deleted_at: string | null };
+
+type ServerRoutine = DeletableRow & { name: string; is_available: boolean };
 
 type ServerExercise = ServerRow & { name: string };
 
-type ServerRoutineExercise = ServerRow & {
+type ServerRoutineExercise = DeletableRow & {
   routine_id: string;
   exercise_id: string;
   position: number;
   weight_unit: string;
 };
 
-type ServerPlannedSet = ServerRow & {
+type ServerPlannedSet = DeletableRow & {
   routine_exercise_id: string;
   position: number;
   reps: number;
@@ -47,7 +49,7 @@ export function startSupabaseServer() {
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/rpc/push_changes') return receiveChanges(request);
+    if (pathname === '/rest/v1/rpc/push_changes_v2') return receiveChanges(request);
     if (pathname === '/rest/v1/rpc/pull_changes') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
@@ -89,8 +91,8 @@ function renewSession(request?: RequestInit) {
 }
 
 /**
- * Follows the rules of `gym.push_changes`: everything is saved or nothing is. The newest version of
- * a routine wins, and its deletion always wins. The other rows are only added, never changed.
+ * Follows the rules of `gym.push_changes_v2`: everything is saved or nothing is. The newest version
+ * of each row wins, and its deletion always wins. The names of exercises are only added.
  */
 function receiveChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
@@ -102,10 +104,10 @@ function receiveChanges(request?: RequestInit) {
     return respond(409, { code: '23503', message: 'violates foreign key constraint' });
   }
 
-  changes.routines.forEach(saveRoutine);
+  saveNewestRows(serverRoutines, changes.routines);
   addMissingRows(serverExercises, changes.exercises);
-  addMissingRows(serverRoutineExercises, changes.routine_exercises);
-  addMissingRows(serverPlannedSets, changes.planned_sets);
+  saveNewestRows(serverRoutineExercises, changes.routine_exercises);
+  saveNewestRows(serverPlannedSets, changes.planned_sets);
   return new Response(null, { status: 204 });
 }
 
@@ -130,16 +132,18 @@ function addMissingRows<Row extends ServerRow>(savedRows: Row[], newRows: Row[])
   }
 }
 
-function saveRoutine(change: ServerRoutine) {
-  const savedRoutine = serverRoutines.find(({ id }) => id === change.id);
-  if (!savedRoutine) serverRoutines.push(change);
-  else if (replaces(change, savedRoutine)) Object.assign(savedRoutine, change);
+function saveNewestRows<Row extends DeletableRow>(savedRows: Row[], changes: Row[]) {
+  for (const change of changes) {
+    const savedRow = savedRows.find(({ id }) => id === change.id);
+    if (!savedRow) savedRows.push(change);
+    else if (replaces(change, savedRow)) Object.assign(savedRow, change);
+  }
 }
 
-function replaces(change: ServerRoutine, savedRoutine: ServerRoutine) {
-  if (savedRoutine.deleted_at) return false;
+function replaces(change: DeletableRow, savedRow: DeletableRow) {
+  if (savedRow.deleted_at) return false;
   if (change.deleted_at) return true;
-  return Date.parse(change.updated_at) > Date.parse(savedRoutine.updated_at);
+  return Date.parse(change.updated_at) > Date.parse(savedRow.updated_at);
 }
 
 /** Like `gym.pull_changes`, replies with every row at once. Postgres promises no order. */
@@ -149,23 +153,19 @@ function sendChanges(request?: RequestInit) {
   if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
   return respond(200, {
-    routines: serverRoutines
-      .map((routine) => ({
-        ...withPostgresDates(routine),
-        deleted_at: routine.deleted_at && asPostgresDate(routine.deleted_at),
-      }))
-      .reverse(),
+    routines: serverRoutines.map(withPostgresDates).reverse(),
     exercises: serverExercises.map(withPostgresDates).reverse(),
     routine_exercises: serverRoutineExercises.map(withPostgresDates).reverse(),
     planned_sets: serverPlannedSets.map(withPostgresDates).reverse(),
   });
 }
 
-function withPostgresDates<Row extends ServerRow>(row: Row): Row {
+function withPostgresDates<Row extends ServerRow & { deleted_at?: string | null }>(row: Row): Row {
   return {
     ...row,
     created_at: asPostgresDate(row.created_at),
     updated_at: asPostgresDate(row.updated_at),
+    ...(row.deleted_at && { deleted_at: asPostgresDate(row.deleted_at) }),
   };
 }
 
@@ -186,17 +186,22 @@ export function countDownloads() {
 
 /** The names of the routines sent in each upload, even in those that failed. */
 export function listUploads(): string[][] {
+  return readUploads().map(({ routines }) => routines.map(({ name }) => name));
+}
+
+export function lastUpload() {
+  return readUploads().at(-1)!;
+}
+
+function readUploads(): Changes[] {
   return jest
     .mocked(fetch)
     .mock.calls.filter(([address]) => isUpload(address))
-    .map(([, request]) => {
-      const { changes }: { changes: Changes } = JSON.parse(String(request?.body));
-      return changes.routines.map((routine) => routine.name);
-    });
+    .map(([, request]) => JSON.parse(String(request?.body)).changes);
 }
 
 function isUpload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/push_changes');
+  return String(address).includes('/rest/v1/rpc/push_changes_v2');
 }
 
 export function countSignInRequests() {
