@@ -754,6 +754,20 @@ it('stays on the exercise until the set is saved', async () => {
   );
 });
 
+it('rejects a second workout in progress in the database', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+
+  const insertAnotherWorkout = () =>
+    runOnDatabase(`
+      INSERT INTO workouts (id, routine_id, routine_name, started_at, created_at, updated_at)
+        SELECT 'another', routine_id, routine_name, started_at, created_at, updated_at
+        FROM workouts
+    `);
+
+  expect(insertAnotherWorkout).toThrow(/UNIQUE constraint failed: .*one_workout_in_progress/);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
