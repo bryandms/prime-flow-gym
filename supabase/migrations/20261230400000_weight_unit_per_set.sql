@@ -5,6 +5,8 @@ set weight_unit = routine_exercises.weight_unit
 from gym.routine_exercises
 where routine_exercises.id = planned_sets.routine_exercise_id;
 
+alter table gym.planned_sets alter column weight_unit set not null;
+
 -- The app no longer uses it. It stays so no data is deleted.
 alter table gym.routine_exercises alter column weight_unit drop not null;
 
@@ -132,3 +134,11 @@ $$;
 
 revoke execute on function gym.pull_changes_v3 (bigint) from public;
 grant execute on function gym.pull_changes_v3 (bigint) to authenticated;
+
+-- Older apps do not know the unit of each set, so they would still mix a weight with the unit of
+-- another device. Without these functions their changes stay pending until the app is updated.
+-- gym.push_routines stays, because gym.push_changes_v3 uses it.
+drop function gym.push_changes(jsonb);
+drop function gym.push_changes_v2(jsonb);
+drop function gym.pull_changes();
+drop function gym.pull_changes_v2(bigint);

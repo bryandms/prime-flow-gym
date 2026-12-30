@@ -68,63 +68,56 @@ const serverDates = {
 
 type Changes = { [Table in keyof typeof changes]: object[] };
 
-/** The app uses version 3. Those from before exercises could change use the first one. */
-const eachPush = it.each([
-  ['v1', pushChangesWithoutEdits],
-  ['v3', pushChanges],
-]);
-
 beforeAll(startPostgres, 60_000);
 afterAll(stopPostgres);
 beforeEach(() => runSql('TRUNCATE gym.routines, gym.exercises CASCADE'));
 
-eachPush(
-  'saves routines and exercises in one batch, applied only once (%s)',
-  async (_, pushChanges) => {
-    await pushChanges(users.owner, changes);
-    await pushChanges(users.owner, changes);
+it('saves routines and exercises in one batch, applied only once', async () => {
+  await pushChanges(users.owner, changes);
+  await pushChanges(users.owner, changes);
 
-    expect(await runSql('SELECT id, name FROM gym.routines')).toEqual([
-      { id: routine.id, name: 'Rutina A' },
-    ]);
-    expect(await runSql('SELECT id, name FROM gym.exercises')).toEqual([
-      { id: exercise.id, name: 'Press de banca' },
-    ]);
-    expect(
-      await runSql('SELECT id, routine_id, exercise_id, position FROM gym.routine_exercises'),
-    ).toEqual([
-      {
-        id: routineExercise.id,
-        routine_id: routine.id,
-        exercise_id: exercise.id,
-        position: 1,
-      },
-    ]);
-    expect(
-      await runSql(
-        `SELECT id, routine_exercise_id, position, reps, weight::float
+  expect(await runSql('SELECT id, name FROM gym.routines')).toEqual([
+    { id: routine.id, name: 'Rutina A' },
+  ]);
+  expect(await runSql('SELECT id, name FROM gym.exercises')).toEqual([
+    { id: exercise.id, name: 'Press de banca' },
+  ]);
+  expect(
+    await runSql('SELECT id, routine_id, exercise_id, position FROM gym.routine_exercises'),
+  ).toEqual([
+    {
+      id: routineExercise.id,
+      routine_id: routine.id,
+      exercise_id: exercise.id,
+      position: 1,
+    },
+  ]);
+  expect(
+    await runSql(
+      `SELECT id, routine_exercise_id, position, reps, weight::float, weight_unit
        FROM gym.planned_sets ORDER BY position`,
-      ),
-    ).toEqual([
-      {
-        id: firstSet.id,
-        routine_exercise_id: routineExercise.id,
-        position: 1,
-        reps: 12,
-        weight: 22.5,
-      },
-      {
-        id: secondSet.id,
-        routine_exercise_id: routineExercise.id,
-        position: 2,
-        reps: 10,
-        weight: null,
-      },
-    ]);
-  },
-);
+    ),
+  ).toEqual([
+    {
+      id: firstSet.id,
+      routine_exercise_id: routineExercise.id,
+      position: 1,
+      reps: 12,
+      weight: 22.5,
+      weight_unit: 'lb',
+    },
+    {
+      id: secondSet.id,
+      routine_exercise_id: routineExercise.id,
+      position: 2,
+      reps: 10,
+      weight: null,
+      weight_unit: 'lb',
+    },
+  ]);
+});
 
-eachPush('saves nothing when part of the batch is invalid (%s)', async (_, pushChanges) => {
+it('saves nothing when part of the batch is invalid', async () => {
   const orphanSet = { ...secondSet, routine_exercise_id: '00000000-0000-4000-8000-0000000000ff' };
 
   await expect(
@@ -536,6 +529,24 @@ it('gives saved sets the unit of their exercise', async () => {
   );
 });
 
+it('rejects uploads and downloads from older apps', async () => {
+  const batch = JSON.stringify(changesWithUnitPerExercise);
+
+  for (const upload of ['push_changes', 'push_changes_v2']) {
+    await expect(
+      runAsUser(users.owner, `SELECT gym.${upload}(changes => $1)`, [batch]),
+    ).rejects.toThrow('does not exist');
+  }
+  await expect(runAsUser(users.owner, 'SELECT gym.pull_changes()')).rejects.toThrow(
+    'does not exist',
+  );
+  await expect(
+    runAsUser(users.owner, 'SELECT gym.pull_changes_v2(previous_cursor => 0)'),
+  ).rejects.toThrow('does not exist');
+
+  expect(await pullChanges(users.owner, 0)).toEqual({ ...noChanges, cursor: 0 });
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -552,10 +563,6 @@ it('does not return the changes of another user', async () => {
 
 function pushChanges(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes_v3(changes => $1)', [JSON.stringify(batch)]);
-}
-
-function pushChangesWithoutEdits(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes(changes => $1)', [JSON.stringify(batch)]);
 }
 
 function pushChangesWithUnitPerExercise(userId: string, batch: Changes) {
