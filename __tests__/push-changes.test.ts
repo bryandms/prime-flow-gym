@@ -290,6 +290,41 @@ it('keeps a removed exercise deleted when a newer edit arrives', async () => {
   ]);
 });
 
+it('limits future dates of exercises and sets', async () => {
+  const futureDate = '2100-01-01T00:00:00.000Z';
+  const futureDates = { updated_at: futureDate, deleted_at: futureDate };
+  await pushChanges(users.owner, {
+    ...changes,
+    routine_exercises: [{ ...routineExercise, updated_at: futureDate }],
+    planned_sets: [
+      { ...firstSet, updated_at: futureDate },
+      { ...secondSet, updated_at: futureDate },
+    ],
+  });
+  const areDatesLimited = `
+    SELECT 'exercise' AS row, updated_at <= now() AS updated, deleted_at <= now() AS deleted
+    FROM gym.routine_exercises
+    UNION ALL
+    SELECT 'set ' || position, updated_at <= now(), deleted_at <= now() FROM gym.planned_sets
+    ORDER BY 1`;
+  expect(await runSql(areDatesLimited)).toEqual([
+    { row: 'exercise', updated: true, deleted: null },
+    { row: 'set 1', updated: true, deleted: null },
+    { row: 'set 2', updated: true, deleted: null },
+  ]);
+
+  await pushChanges(users.owner, {
+    ...changes,
+    routine_exercises: [{ ...routineExercise, ...futureDates }],
+    planned_sets: [{ ...firstSet, ...futureDates }],
+  });
+  expect(await runSql(areDatesLimited)).toEqual([
+    { row: 'exercise', updated: true, deleted: true },
+    { row: 'set 1', updated: true, deleted: true },
+    { row: 'set 2', updated: true, deleted: null },
+  ]);
+});
+
 function pushChanges(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes_v2(changes => $1)', [JSON.stringify(batch)]);
 }
