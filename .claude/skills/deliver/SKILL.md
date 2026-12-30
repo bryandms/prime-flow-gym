@@ -37,13 +37,14 @@ Run every command from the `prime-flow-gym` folder. Anything that writes to GitH
 ## 4. Pull request
 
 1. Run `pnpm check` yourself in the working copy. Do not rely on the agents' word.
-2. Push the branch and open the PR with the bot, requesting Bryan's review: `--reviewer bryandms`.
+2. Add every new or changed screen and state to the mockups canvas linked in `docs/requirements.md`, matching what was built. If you cannot, say so in the PR notes.
+3. Push the branch and open the PR with the bot, requesting Bryan's review: `--reviewer bryandms`.
    - Title: the Conventional Commit for the squash.
    - Body: `Closes #N`, `## What`, `## How it was tested`, `## Notes`, like the merged PRs. State only what was really checked, and under Notes what was not.
    - A comment with each test and the failure seen before its code, and the squash commit message.
-3. Wait for the `check` job. If it fails, fix it before telling Bryan.
-4. Build the APK with `pnpm apk` in the working copy.
-5. Tell Bryan, in Spanish: the PR link, the APK path, numbered steps to try on the phone, any Supabase SQL he must run and when, and what the tests do not prove.
+4. Wait for the `check` job. If it fails, fix it before telling Bryan.
+5. Build the APK with `pnpm apk` in the working copy.
+6. Tell Bryan, in Spanish: the PR link, links to the updated mockups, the APK path, numbered steps to try on the phone, any Supabase SQL he must run and when, and what the tests do not prove.
 
 ## 5. After his review
 
