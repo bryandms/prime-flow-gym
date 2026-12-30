@@ -1,10 +1,10 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
-import { startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
 
 type SetValues = { reps: string; weight?: string };
 type ExerciseValues = { name: string; weightUnit?: 'kg' | 'lb'; sets: SetValues[] };
@@ -36,6 +36,16 @@ it('starts a workout with the exercises and sets of the routine', async () => {
     'Press de banca, 2 series, Pendiente',
     'Aperturas, 1 serie, Pendiente',
   ]);
+});
+
+it('starts a workout offline', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  loseConnection();
+  await act(async () => disconnectNetwork());
+
+  await startWorkout('Rutina A');
+
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
 });
 
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
