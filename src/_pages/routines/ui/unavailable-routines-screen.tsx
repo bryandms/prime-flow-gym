@@ -2,10 +2,9 @@ import { useRouter } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ScreenHeader, colors, spacing } from '@/shared/ui';
+import { EmptyMessage, ScreenHeader, colors, spacing } from '@/shared/ui';
 
 import { useRoutines } from '../model/use-routines';
-import { EmptyMessage } from './empty-message';
 import { RoutineList } from './routine-list';
 
 export function UnavailableRoutinesScreen() {

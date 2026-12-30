@@ -5,10 +5,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useIsOffline } from '@/shared/network';
 import { useHasBackupFailed } from '@/shared/sync';
-import { Button, IconButton, colors, fonts, fontSizes, opacities, spacing } from '@/shared/ui';
+import {
+  Button,
+  EmptyMessage,
+  IconButton,
+  colors,
+  fonts,
+  fontSizes,
+  opacities,
+  spacing,
+} from '@/shared/ui';
 
 import { useRoutines } from '../model/use-routines';
-import { EmptyMessage } from './empty-message';
 import { RoutineList } from './routine-list';
 
 export function RoutinesScreen() {

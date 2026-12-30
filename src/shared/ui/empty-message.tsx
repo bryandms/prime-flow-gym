@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { colors, fonts, fontSizes, spacing } from './theme';
 
 type EmptyMessageProps = { message: string; children?: ReactNode };
 
-/** Takes the place of the list. The children are what the user can do about it. */
+/** Takes the place of the content. The children are what the user can do about it. */
 export function EmptyMessage({ message, children }: EmptyMessageProps) {
   return (
     <View style={styles.content}>
