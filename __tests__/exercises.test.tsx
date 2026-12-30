@@ -1169,6 +1169,39 @@ it('keeps the undo and shows an error when restoring fails', async () => {
   expect(await screen.findAllByText('Press de banca')).toHaveLength(1);
 });
 
+it('backs up a removed exercise', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  await addExercise('Aperturas', [{ reps: '15' }]);
+  await waitFor(() => expect(serverRoutineExercises).toHaveLength(2));
+  const recoverConnection = await goOffline();
+  await removeExercise('Press de banca');
+  await screen.findByText('Press de banca quitado');
+  expect(serverRoutineExercises).toEqual([
+    expect.objectContaining({ deleted_at: null }),
+    expect.objectContaining({ deleted_at: null }),
+  ]);
+
+  await recoverConnection();
+
+  await waitFor(() =>
+    expect(serverRoutineExercises).toEqual([
+      expect.objectContaining({ position: 1, deleted_at: expect.any(String) }),
+      expect.objectContaining({ position: 2, deleted_at: null }),
+    ]),
+  );
+  expect(lastUpload()).toEqual({
+    routines: [],
+    exercises: [],
+    routine_exercises: [expect.objectContaining({ id: serverRoutineExercises[0].id })],
+    planned_sets: [],
+  });
+  await signInOnAnotherDevice();
+  await openEditor('Rutina A');
+  await screen.findByText('Aperturas');
+  expect(exerciseNames()).toEqual(['Aperturas']);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
