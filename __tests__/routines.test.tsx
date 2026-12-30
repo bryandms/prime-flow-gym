@@ -6,6 +6,8 @@ import { migrateDatabase } from '@/_app/database/migrate-database';
 import { colors } from '@/shared/ui';
 
 import {
+  account,
+  countDownloads,
   loseConnection,
   loseReplies,
   pauseServer,
@@ -18,7 +20,14 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
-import { startSignedIn } from '../test-support/secure-store';
+import { startSignedIn, startSignedOut } from '../test-support/secure-store';
+
+const backedUpRoutine = {
+  id: '1',
+  name: 'Rutina A',
+  created_at: '2026-01-01T00:00:00.000Z',
+  updated_at: '2026-01-01T00:00:00.000Z',
+};
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -408,6 +417,75 @@ it('does not duplicate a routine when the reply to its upload was lost', async (
     expect(serverRoutines.map((routine) => routine.name)).toEqual(['Rutina A', 'Rutina B']),
   );
 });
+
+it('recovers every routine once and in the same order on another device', async () => {
+  await openAppWithRoutines(45);
+  await waitFor(() => expect(serverRoutines).toHaveLength(45));
+  await screen.unmount();
+
+  await signInOnAnotherDevice();
+
+  await screen.findByText('Rutina 45');
+  expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
+});
+
+it('downloads the routines only once', async () => {
+  serverRoutines.push(backedUpRoutine);
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+  await screen.findByText('Rutina A');
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(countDownloads()).toBe(1);
+});
+
+it('shows that routines are loading while they download', async () => {
+  serverRoutines.push(backedUpRoutine);
+  const resumeServer = pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.queryByText('Aún no tienes rutinas.')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Crear rutina' })).not.toBeOnTheScreen();
+
+  await act(async () => resumeServer());
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen();
+});
+
+it('shows an error and recovers the routines after retrying when the download fails', async () => {
+  loseConnection();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('Aún no tienes rutinas.')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Crear rutina' })).not.toBeOnTheScreen();
+
+  startAuthServer();
+  serverRoutines.push(backedUpRoutine);
+  const resumeServer = pauseServer();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+
+  await act(async () => resumeServer());
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
+async function signInOnAnotherDevice() {
+  startWithEmptyDatabase();
+  startSignedOut();
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+  await fireEvent.press(screen.getByRole('button', { name: 'Entrar' }));
+}
 
 async function createRoutine(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));

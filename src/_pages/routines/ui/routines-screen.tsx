@@ -20,10 +20,18 @@ import type { Routine } from '../api/list-routines';
 import { useRoutines } from '../model/use-routines';
 
 export function RoutinesScreen() {
-  const { routines, hasLoadError, hasNextPageError, loadRoutines, loadNextRoutines } =
-    useRoutines();
+  const {
+    routines,
+    isRecovering,
+    hasRecoveryError,
+    hasLoadError,
+    hasNextPageError,
+    retryLoading,
+    loadNextRoutines,
+  } = useRoutines();
   const listRef = useRef<FlashListRef<Routine>>(null);
   const newestRoutineId = routines?.[0]?.id;
+  const isEmpty = routines?.length === 0;
 
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -38,9 +46,13 @@ export function RoutinesScreen() {
         {routines && routines.length > 0 && <AddRoutineButton />}
       </View>
       {hasLoadError && (
-        <LoadError message="No se pudieron cargar tus rutinas." onRetry={loadRoutines} />
+        <LoadError message="No se pudieron cargar tus rutinas." onRetry={retryLoading} />
       )}
-      {routines?.length === 0 && <EmptyState />}
+      {isEmpty && isRecovering && <RecoveringState />}
+      {isEmpty && hasRecoveryError && (
+        <LoadError message="No se pudieron recuperar tus rutinas." onRetry={retryLoading} />
+      )}
+      {isEmpty && !isRecovering && !hasRecoveryError && <EmptyState />}
       {routines && routines.length > 0 && (
         <FlashList
           ref={listRef}
@@ -69,6 +81,14 @@ function AddRoutineButton() {
       variant="filled"
       onPress={() => router.push('/routines/new')}
     />
+  );
+}
+
+function RecoveringState() {
+  return (
+    <View style={styles.centeredContent}>
+      <Text style={styles.message}>Recuperando tus rutinas…</Text>
+    </View>
   );
 }
 

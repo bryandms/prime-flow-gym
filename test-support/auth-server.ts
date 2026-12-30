@@ -11,6 +11,7 @@ export function startAuthServer() {
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
     if (pathname === '/rest/v1/routines' && request?.method === 'POST') return addRoutines(request);
+    if (pathname === '/rest/v1/routines' && request?.method === 'GET') return sendRoutines(request);
     if (pathname !== '/auth/v1/token' || searchParams.get('grant_type') !== 'password') {
       throw new Error(`Unexpected request: ${address}`);
     }
@@ -23,8 +24,7 @@ export function startAuthServer() {
 
 function addRoutines(request: RequestInit) {
   const headers = new Headers(request.headers);
-  const isAuthorized = headers.get('Authorization') === 'Bearer access-token';
-  if (!isAuthorized) return respond(401, { message: 'permission denied' });
+  if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
   if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
   const routines: ServerRoutine[] = JSON.parse(String(request.body));
@@ -37,6 +37,43 @@ function addRoutines(request: RequestInit) {
 
   serverRoutines.push(...newRoutines);
   return new Response(null, { status: 201 });
+}
+
+function sendRoutines(request: RequestInit) {
+  const headers = new Headers(request.headers);
+  if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
+  if (headers.get('Accept-Profile') !== 'gym') throw new Error('Unexpected schema');
+
+  const routines = serverRoutines.map((routine) => ({
+    ...routine,
+    created_at: asPostgresDate(routine.created_at),
+    updated_at: asPostgresDate(routine.updated_at),
+  }));
+  return respond(200, routines);
+}
+
+function isAuthorized(headers: Headers) {
+  return headers.get('Authorization') === 'Bearer access-token';
+}
+
+/** Postgres drops the final zeros and writes the time zone as an offset. */
+function asPostgresDate(date: string) {
+  return date.replace(/\.?0*Z$/, '+00:00');
+}
+
+export function countDownloads() {
+  return jest
+    .mocked(fetch)
+    .mock.calls.filter(
+      ([address, request]) =>
+        String(address).includes('/rest/v1/routines') && request?.method === 'GET',
+    ).length;
+}
+
+export function countSignInRequests() {
+  return jest
+    .mocked(fetch)
+    .mock.calls.filter(([address]) => String(address).includes('/auth/v1/token')).length;
 }
 
 const invalidCredentials = {

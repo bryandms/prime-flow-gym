@@ -3,11 +3,14 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ROUTINES_PER_PAGE, listRoutines, type Routine } from '../api/list-routines';
+import { areRoutinesRecovered, recoverRoutines } from '../api/recover-routines';
 
 export function useRoutines() {
   const database = useSQLiteContext();
   const isFocused = useIsFocused();
   const [routines, setRoutines] = useState<Routine[]>();
+  const [isRecovering, setIsRecovering] = useState(false);
+  const [hasRecoveryError, setHasRecoveryError] = useState(false);
   const [hasLoadError, setHasLoadError] = useState(false);
   const [hasNextPageError, setHasNextPageError] = useState(false);
 
@@ -20,7 +23,11 @@ export function useRoutines() {
     try {
       // Reloads as many as there were, so the list keeps its place.
       const limit = Math.max(loadedCount.current, ROUTINES_PER_PAGE);
-      setRoutines(await listRoutines(database, { limit }));
+      const savedRoutines = await listRoutines(database, { limit });
+      const isRecovered = await areRoutinesRecovered(database);
+      setRoutines(savedRoutines);
+      setIsRecovering(!isRecovered);
+      setHasRecoveryError(false);
       setHasLoadError(false);
       setHasNextPageError(false);
     } catch {
@@ -47,9 +54,34 @@ export function useRoutines() {
     }
   }
 
-  useEffect(() => {
-    if (isFocused) loadRoutines();
-  }, [isFocused, loadRoutines]);
+  const recoverMissingRoutines = useCallback(async () => {
+    try {
+      if (await areRoutinesRecovered(database)) return;
 
-  return { routines, hasLoadError, hasNextPageError, loadRoutines, loadNextRoutines };
+      await recoverRoutines(database);
+      await loadRoutines();
+    } catch {
+      setIsRecovering(false);
+      setHasRecoveryError(true);
+    }
+  }, [database, loadRoutines]);
+
+  useEffect(() => {
+    if (isFocused) loadRoutines().then(recoverMissingRoutines);
+  }, [isFocused, loadRoutines, recoverMissingRoutines]);
+
+  async function retryLoading() {
+    await loadRoutines();
+    await recoverMissingRoutines();
+  }
+
+  return {
+    routines,
+    isRecovering,
+    hasRecoveryError,
+    hasLoadError,
+    hasNextPageError,
+    retryLoading,
+    loadNextRoutines,
+  };
 }
