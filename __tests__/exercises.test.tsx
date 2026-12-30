@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
@@ -207,6 +207,22 @@ it('does not continue with a blank name', async () => {
 
   expect(await screen.findByText('Escribe un nombre para el ejercicio.')).toBeOnTheScreen();
   expect(screen.getByRole('header', { name: 'Nuevo ejercicio' })).toBeOnTheScreen();
+  await expectNoExercises('Rutina A');
+});
+
+it('does not save an exercise without sets', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(await screen.findByText('Agrega al menos una serie.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await waitFor(() =>
+    expect(screen.queryByText('Agrega al menos una serie.')).not.toBeOnTheScreen(),
+  );
+  expect(repsInput(1)).toHaveDisplayValue('');
   await expectNoExercises('Rutina A');
 });
 

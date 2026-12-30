@@ -9,7 +9,7 @@ const setSchema = z.object({
 
 export const setsSchema = z.object({
   weightUnit: z.enum(WEIGHT_UNITS),
-  sets: z.array(setSchema),
+  sets: z.array(setSchema).min(1, 'Agrega al menos una serie.'),
 });
 
 export type SetsInput = z.input<typeof setsSchema>;

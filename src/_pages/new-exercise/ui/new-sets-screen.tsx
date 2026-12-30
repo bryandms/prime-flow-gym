@@ -6,7 +6,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SetTableHeader } from '@/entities/exercise';
-import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { saveExercise } from '../api/save-exercise';
 import { setsSchema, type SetsInput, type SetsValues } from '../model/sets-schema';
@@ -25,7 +25,7 @@ export function NewSetsScreen() {
   }>();
   const {
     control,
-    formState: { isSubmitting, isSubmitSuccessful },
+    formState: { errors, isSubmitting, isSubmitSuccessful },
     getValues,
     handleSubmit,
   } = useForm<SetsInput, unknown, SetsValues>({
@@ -70,6 +70,7 @@ export function NewSetsScreen() {
               onRemove={() => remove(index)}
             />
           ))}
+          {errors.sets?.root && <ErrorMessage message={errors.sets.root.message} />}
           <Button
             label="Agregar serie"
             icon="plus"
