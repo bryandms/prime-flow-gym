@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ElapsedTime, useWorkout } from '@/entities/workout';
-import { FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
+import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, spacing } from '@/shared/ui';
 
 import { SetLog } from './set-log';
@@ -37,6 +37,7 @@ export function WorkoutExerciseScreen() {
         }
         onBack={() => router.back()}
       />
+      <FinishError workoutFinish={workoutFinish} />
       {workout && exercise && (
         <SetLog workout={workout} exercise={exercise} onSaved={loadWorkout} />
       )}

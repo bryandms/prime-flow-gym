@@ -2,13 +2,13 @@ import type { Workout } from '@/entities/workout';
 import { ConfirmationPanel } from '@/shared/ui';
 
 import { describePendingExercises } from '../model/describe-pending-exercises';
-import type { WorkoutFinish } from '../model/use-workout-finish';
+import { FINISH_ERROR, type WorkoutFinish } from '../model/use-workout-finish';
 
 type FinishPanelProps = { workout: Workout; workoutFinish: WorkoutFinish };
 
 /** Asks before finishing, only when something is pending. */
 export function FinishPanel({ workout, workoutFinish }: FinishPanelProps) {
-  const { isConfirming, isFinishing, finish, keepTraining } = workoutFinish;
+  const { isConfirming, isFinishing, hasFailed, finish, keepTraining } = workoutFinish;
   if (!isConfirming) return null;
 
   return (
@@ -18,6 +18,7 @@ export function FinishPanel({ workout, workoutFinish }: FinishPanelProps) {
       confirmLabel="Finalizar entrenamiento"
       cancelLabel="Seguir entrenando"
       isRunning={isFinishing}
+      errorMessage={hasFailed ? FINISH_ERROR : undefined}
       onConfirm={() => finish(workout)}
       onCancel={keepTraining}
     />

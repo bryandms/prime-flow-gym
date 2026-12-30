@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ElapsedTime, PlatesBar, useWorkout } from '@/entities/workout';
-import { FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
+import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { ExerciseRow } from './exercise-row';
@@ -48,6 +48,7 @@ export function WorkoutScreen() {
               ))}
             </View>
           </ScrollView>
+          <FinishError workoutFinish={workoutFinish} />
           <Button
             label="Finalizar entrenamiento"
             isLoading={workoutFinish.isFinishing}

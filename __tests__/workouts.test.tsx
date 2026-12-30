@@ -564,6 +564,38 @@ it('does not change the routine', async () => {
   ]);
 });
 
+it('keeps the workout in progress when finishing fails', async () => {
+  const finishError = 'No se pudo finalizar el entrenamiento. Inténtalo de nuevo.';
+  await openAppWithRoutine('Rutina A', [flyes]);
+  await startWorkout('Rutina A');
+  runOnDatabase(`
+    CREATE TRIGGER reject_finish BEFORE UPDATE ON workouts
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await press('Finalizar entrenamiento');
+  await confirmFinish();
+  expect(await screen.findByText(finishError)).toBeOnTheScreen();
+  await press('Seguir entrenando');
+  expect(screen.queryByText(finishError)).not.toBeOnTheScreen();
+
+  await openExercise('Aperturas');
+  await completeSet(1);
+  await screen.findByRole('button', { name: 'Elegir otro ejercicio' });
+  await press('Finalizar');
+  expect(await screen.findByText(finishError)).toBeOnTheScreen();
+  await returnToExercises();
+  await screen.findByRole('button', { name: 'Aperturas, 1 de 1 serie, Hecho' });
+  await press('Finalizar entrenamiento');
+  expect(await screen.findByText(finishError)).toBeOnTheScreen();
+
+  await reopenWorkout();
+  expect(exerciseLabels()).toEqual(['Aperturas, 1 de 1 serie, Hecho']);
+  runOnDatabase('DROP TRIGGER reject_finish');
+  await press('Finalizar entrenamiento');
+  expect(await screen.findByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
