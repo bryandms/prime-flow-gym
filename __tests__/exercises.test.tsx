@@ -1353,6 +1353,31 @@ it('keeps the exercises when updating from the previous version', async () => {
   await waitFor(() => expect(screen.queryByText('Press de banca')).not.toBeOnTheScreen());
 });
 
+it('keeps the unit of each weight when updating from the previous version', async () => {
+  startWithUnitPerExercise();
+  const recoverConnection = await goOffline();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  const setsInPounds = [
+    ['1', '12', '22,5', 'lb'],
+    ['2', '10', '', 'lb'],
+  ];
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual(setsInPounds);
+  await reopenRoutine('Rutina A');
+  await openExercise('Aperturas');
+  expect(savedSets()).toEqual([['1', '15', '10', 'kg']]);
+
+  // Its cursor is ahead of every change, but this version downloads everything once more.
+  serverRoutines.push({ ...backedUpRoutine, id: '9', name: 'Rutina B' });
+  await recoverConnection();
+  await reopenRoutine('Rutina B');
+  await reopenRoutine('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual(setsInPounds);
+});
+
 it('keeps a set from another device that arrives while the exercise is open', async () => {
   await openNewRoutine('Rutina A');
   await addExercise('Press de banca', [{ reps: '12', weight: '20' }, { reps: '10' }]);
@@ -1583,6 +1608,30 @@ function startWithExercisesThatCannotChange() {
     INSERT INTO outbox (table_name, row_id) VALUES
       ('exercises', '2'), ('routine_exercises', '3'), ('planned_sets', '4'), ('planned_sets', '5');
     PRAGMA user_version = 6;
+  `);
+}
+
+/**
+ * Leaves the device as the version with one unit per exercise did, with everything backed up: one
+ * exercise in lb and another in kg.
+ */
+function startWithUnitPerExercise() {
+  startWithExercisesThatCannotChange();
+  runOnDatabase(`
+    DELETE FROM outbox;
+    ALTER TABLE routine_exercises ADD COLUMN deleted_at TEXT;
+    ALTER TABLE planned_sets ADD COLUMN deleted_at TEXT;
+    ALTER TABLE recoveries ADD COLUMN last_server_seq INTEGER NOT NULL DEFAULT 0;
+    UPDATE recoveries SET last_server_seq = 1000000;
+    INSERT INTO exercises (id, name, created_at, updated_at)
+      VALUES ('6', 'Aperturas', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    INSERT INTO routine_exercises
+      (id, routine_id, exercise_id, position, weight_unit, created_at, updated_at)
+      VALUES ('7', '1', '6', 2, 'kg', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    INSERT INTO planned_sets
+      (id, routine_exercise_id, position, reps, weight, created_at, updated_at)
+      VALUES ('8', '7', 1, 15, 10, '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    PRAGMA user_version = 8;
   `);
 }
 

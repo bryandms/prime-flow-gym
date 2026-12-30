@@ -134,6 +134,7 @@ function addDownloadCursor(database: SQLiteDatabase) {
   );
 }
 
+// Devices start again from 0, so they download the unit that the server gave to each set.
 function moveWeightUnitToSets(database: SQLiteDatabase) {
   return database.execAsync(`
     ALTER TABLE planned_sets ADD COLUMN weight_unit TEXT NOT NULL DEFAULT 'kg';
@@ -143,5 +144,6 @@ function moveWeightUnitToSets(database: SQLiteDatabase) {
       WHERE routine_exercises.id = planned_sets.routine_exercise_id
     );
     ALTER TABLE routine_exercises DROP COLUMN weight_unit;
+    UPDATE recoveries SET last_server_seq = 0;
   `);
 }
