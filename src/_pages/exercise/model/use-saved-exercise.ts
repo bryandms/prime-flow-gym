@@ -1,10 +1,13 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 
+import { useDownloadCount } from '@/shared/sync';
+
 import { findExercise, type SavedExercise } from '../api/find-exercise';
 
 export function useSavedExercise(routineExerciseId: string) {
   const database = useSQLiteContext();
+  const downloadCount = useDownloadCount();
   const [exercise, setExercise] = useState<SavedExercise>();
   const [hasLoadError, setHasLoadError] = useState(false);
 
@@ -22,7 +25,7 @@ export function useSavedExercise(routineExerciseId: string) {
 
   useEffect(() => {
     loadExercise();
-  }, [loadExercise]);
+  }, [downloadCount, loadExercise]);
 
   return { exercise, hasLoadError, loadExercise };
 }

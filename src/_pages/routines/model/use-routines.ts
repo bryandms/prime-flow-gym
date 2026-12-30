@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { isDataRecovered, recoverData } from '@/shared/sync';
+import { isDataRecovered, recoverData, useDownloadCount } from '@/shared/sync';
 
 import { countUnavailableRoutines } from '../api/count-unavailable-routines';
 import { ROUTINES_PER_PAGE, listRoutines, type Routine } from '../api/list-routines';
@@ -12,6 +12,7 @@ export type LoadedRoutines = ReturnType<typeof useRoutines>;
 export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
   const database = useSQLiteContext();
   const isFocused = useIsFocused();
+  const downloadCount = useDownloadCount();
   const [routines, setRoutines] = useState<Routine[]>();
   const [unavailableCount, setUnavailableCount] = useState(0);
   const [isRecovering, setIsRecovering] = useState(false);
@@ -83,7 +84,7 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
 
   useEffect(() => {
     if (isFocused) loadRoutines().then(recoverMissingRoutines);
-  }, [isFocused, loadRoutines, recoverMissingRoutines]);
+  }, [isFocused, downloadCount, loadRoutines, recoverMissingRoutines]);
 
   async function retryLoading() {
     await recoverMissingRoutines(await loadRoutines());

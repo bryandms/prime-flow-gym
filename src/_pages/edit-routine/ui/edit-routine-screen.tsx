@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { RoutineForm } from '@/entities/routine';
+import { DeletedRoutineMessage, RoutineForm } from '@/entities/routine';
 import { LoadError, ScreenHeader, colors, spacing } from '@/shared/ui';
 
 import { saveChanges } from '../api/save-changes';
@@ -30,7 +30,10 @@ export function EditRoutineScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title="Editar rutina" onBack={() => router.back()} />
-      {hasLoadError && <LoadError message="No se pudo cargar la rutina." onRetry={loadRoutine} />}
+      {routine === undefined && hasLoadError && (
+        <LoadError message="No se pudo cargar la rutina." onRetry={loadRoutine} />
+      )}
+      {routine === null && <DeletedRoutineMessage />}
       {routine && (
         <RoutineForm
           savedValues={routine}

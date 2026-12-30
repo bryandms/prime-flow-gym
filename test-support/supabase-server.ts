@@ -37,6 +37,15 @@ export let serverExercises: ServerExercise[] = [];
 export let serverRoutineExercises: ServerRoutineExercise[] = [];
 export let serverPlannedSets: ServerPlannedSet[] = [];
 
+type Numbering = { content: string; serverSeq: number };
+
+/** The `server_seq` of each row. It never starts over, like the sequence of the real server. */
+const numberings = new Map<ServerRow, Numbering>();
+let lastServerSeq = 0;
+
+/** What each download returned, from oldest to newest. */
+let downloads: Changes[] = [];
+
 /** The refresh tokens of the session, from oldest to newest. Only the last one is active. */
 let refreshTokens: string[] = [];
 
@@ -45,12 +54,14 @@ export function startSupabaseServer() {
   serverExercises = [];
   serverRoutineExercises = [];
   serverPlannedSets = [];
+  numberings.clear();
+  downloads = [];
   refreshTokens = ['refresh-token'];
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
     if (pathname === '/rest/v1/rpc/push_changes_v2') return receiveChanges(request);
-    if (pathname === '/rest/v1/rpc/pull_changes') return sendChanges(request);
+    if (pathname === '/rest/v1/rpc/pull_changes_v2') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -146,18 +157,44 @@ function replaces(change: DeletableRow, savedRow: DeletableRow) {
   return Date.parse(change.updated_at) > Date.parse(savedRow.updated_at);
 }
 
-/** Like `gym.pull_changes`, replies with every row at once. Postgres promises no order. */
+/** Like `gym.pull_changes_v2`, replies with the rows changed after the cursor, in no order. */
 function sendChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
   if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
-  return respond(200, {
-    routines: serverRoutines.map(withPostgresDates).reverse(),
-    exercises: serverExercises.map(withPostgresDates).reverse(),
-    routine_exercises: serverRoutineExercises.map(withPostgresDates).reverse(),
-    planned_sets: serverPlannedSets.map(withPostgresDates).reverse(),
-  });
+  const { previous_cursor: previousCursor } = JSON.parse(String(request?.body));
+  if (typeof previousCursor !== 'number') throw new Error('Unexpected cursor');
+  numberChanges();
+  const changes: Changes = {
+    routines: listChangedRows(serverRoutines, previousCursor),
+    exercises: listChangedRows(serverExercises, previousCursor),
+    routine_exercises: listChangedRows(serverRoutineExercises, previousCursor),
+    planned_sets: listChangedRows(serverPlannedSets, previousCursor),
+  };
+  downloads.push(changes);
+  const cursor = Math.max(
+    previousCursor,
+    ...[...numberings.values()].map(({ serverSeq }) => serverSeq),
+  );
+  return respond(200, { cursor, ...changes });
+}
+
+/** Tests change the rows directly, so the changes get their numbers when a download asks for them. */
+function numberChanges() {
+  const rows = [serverRoutines, serverExercises, serverRoutineExercises, serverPlannedSets].flat();
+  for (const row of rows) {
+    const content = JSON.stringify(row);
+    if (numberings.get(row)?.content === content) continue;
+    numberings.set(row, { content, serverSeq: ++lastServerSeq });
+  }
+}
+
+function listChangedRows<Row extends ServerRow>(rows: Row[], previousCursor: number) {
+  return rows
+    .filter((row) => numberings.get(row)!.serverSeq > previousCursor)
+    .map(withPostgresDates)
+    .reverse();
 }
 
 function withPostgresDates<Row extends ServerRow & { deleted_at?: string | null }>(row: Row): Row {
@@ -179,9 +216,16 @@ function asPostgresDate(date: string) {
 }
 
 export function countDownloads() {
-  return jest
-    .mocked(fetch)
-    .mock.calls.filter(([address]) => String(address).includes('/rest/v1/rpc/pull_changes')).length;
+  return jest.mocked(fetch).mock.calls.filter(([address]) => isDownload(address)).length;
+}
+
+function isDownload(address: RequestInfo | URL) {
+  return String(address).includes('/rest/v1/rpc/pull_changes_v2');
+}
+
+/** The rows the last download returned. */
+export function lastDownload() {
+  return downloads.at(-1)!;
 }
 
 /** The names of the routines sent in each upload, even in those that failed. */
@@ -245,6 +289,17 @@ export function limitRequests() {
   jest.mocked(fetch).mockImplementation(async () => respond(429, limitReached));
 }
 
+/** Like Supabase before its migration for downloads runs. */
+export function refuseDownloads() {
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
+  const functionNotFound = { code: 'PGRST202', message: 'Could not find the function' };
+  jest
+    .mocked(fetch)
+    .mockImplementation(async (address, request) =>
+      isDownload(address) ? respond(404, functionNotFound) : answerRequest(address, request),
+    );
+}
+
 export function breakServer() {
   jest.mocked(fetch).mockResolvedValue(respond(500, { msg: 'Internal server error' }));
 }
@@ -267,6 +322,33 @@ function pauseRequests(isPaused: (address: RequestInfo | URL) => boolean) {
     return answerRequest(address, request);
   });
   return resolve;
+}
+
+/** Handles downloads at once but delays their replies, until the returned function is called. */
+export function delayDownloads() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
+  jest.mocked(fetch).mockImplementation(async (address, request) => {
+    const reply = await answerRequest(address, request);
+    if (isDownload(address)) await promise;
+    return reply;
+  });
+  return resolve;
+}
+
+/** Leaves only the next download waiting, until it is told to answer or to fail. */
+export function holdNextDownload() {
+  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
+  let isHeld = false;
+  jest.mocked(fetch).mockImplementation(async (address, request) => {
+    if (isDownload(address) && !isHeld) {
+      isHeld = true;
+      await promise;
+    }
+    return answerRequest(address, request);
+  });
+  return { answer: resolve, fail: () => reject(new TypeError('Network request failed')) };
 }
 
 /** Handles requests but loses their replies, until the returned function is called. */

@@ -2,19 +2,19 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { StyleSheet } from 'react-native';
 
-import { SetsForm, useSetsForm } from '@/entities/exercise';
+import { SetsForm } from '@/entities/exercise';
 import { Button, ErrorMessage, ScreenHeader, spacing } from '@/shared/ui';
 
 import type { SavedExercise } from '../api/find-exercise';
 import { saveSets } from '../api/save-sets';
-import { toSetsInput } from '../model/to-sets-input';
 import { useExerciseRemoval } from '../model/use-exercise-removal';
+import { useSavedSetsForm } from '../model/use-saved-sets-form';
 
 export function SavedSets({ exercise }: { exercise: SavedExercise }) {
   const { name, routineId, routineName } = exercise;
   const router = useRouter();
   const database = useSQLiteContext();
-  const form = useSetsForm(toSetsInput(exercise));
+  const { form, loadedExercise, version } = useSavedSetsForm(exercise);
   const { isSubmitting, isSubmitSuccessful } = form.formState;
   const { isRemoving, hasRemovalFailed, removeAndReturn } = useExerciseRemoval(exercise);
 
@@ -46,7 +46,8 @@ export function SavedSets({ exercise }: { exercise: SavedExercise }) {
         exerciseName={name}
         form={form}
         isLocked={isRemoving}
-        onSave={(edited) => saveSets(database, { loaded: exercise, edited })}
+        version={version}
+        onSave={(edited) => saveSets(database, { loaded: loadedExercise.current, edited })}
         onSaved={() => router.dismissTo({ pathname: '/routines/[id]', params: { id: routineId } })}
       />
     </>

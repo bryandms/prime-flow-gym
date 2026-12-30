@@ -54,23 +54,26 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Starting a workout copies names, types, instructions, rest and planned values. Later routine changes never alter history, and editing history never alters routines.
 - Planned and actual values live in separate columns.
 - Each set is configured on its own: reps (optional weight) or time (optional weight). "To failure" is a flag per set, for reps or time. Cardio is a single timed set.
-- Weight is stored as entered (value + kg/lb). Duration is stored in seconds plus its display unit.
+- Weight is stored as entered (value + kg/lb). Saving a written weight also saves the unit on screen, because another device may have changed it. Duration is stored in seconds plus its display unit.
 - During a workout, exercises can be started, left unfinished and resumed in any order. The routine order is only a suggestion.
 - A skipped exercise stays in the workout with its reason.
 - Exercise videos are links, not uploads.
 
 ## Offline and sync
 
-- Built so far: changes to routines and exercises are saved with `saveWithBackup` (`shared/sync`), which adds their rows to the `outbox` table. They are uploaded in one batch with the RPC `gym.push_changes_v2`, all or nothing, when opening the app, after saving, when returning to the app and when the connection returns. Downloading happens once after signing in, recorded in `recoveries`: the RPC `gym.pull_changes` returns everything in one reply, deleted rows included, and the phone saves it in one transaction with the conflict rules of `push_changes_v2`. `server_seq` and the continuous download below arrive with #28; until then, a device that already recovered its data does not see changes made on another one unless it signs in again.
+- Changes to routines and exercises are saved with `saveWithBackup` (`shared/sync`), which adds their rows to the `outbox` table and uploads them in one batch with the RPC `gym.push_changes_v2`, all or nothing.
+- `syncChanges` runs when opening the app, when returning to it and when the connection returns: first it downloads, then it uploads. A failed download does not prevent the upload. A download and an upload never run at the same time (`runTransfer`), because a download read before an upload and saved after it would undo the edit.
+- The RPC `gym.pull_changes_v2` returns, in one reply, the rows changed after a cursor (deleted ones included) and the next cursor. The phone saves both in one transaction; the cursor lives in `recoveries`. The first download after signing in brings everything, and it is the only one whose progress and errors are shown.
+- Screens load their data again when `useDownloadCount` changes. Open forms keep what the user wrote.
 - A new synced table is added to `SYNCED_TABLES` (`src/_app/database`), after its parents, and to both RPCs. The server only adds the names of exercises; their place in a routine and their sets can also change and be deleted.
-- `gym.push_routines` and `gym.push_changes` stay for older APKs, and `push_changes_v2` uses the first one. `push_changes` ignores changed or deleted exercises without an error, so a change in what an RPC accepts needs a new name.
+- `gym.push_routines`, `gym.push_changes` and `gym.pull_changes` stay for older APKs, and `push_changes_v2` uses the first one. `push_changes` ignores changed or deleted exercises without an error, so a change in what an RPC accepts needs a new name.
 - Undoing a saved deletion creates a copy with new ids, because deletions always win.
 - Deleted routines, exercises of a routine and sets keep their row with `deleted_at`, on the phone and in Supabase. Every query that shows them leaves the deleted ones out. Removing an exercise from a routine deletes only its `routine_exercises` row.
 - Login is required once, with email and password; after that the app works offline. The app has a single user, so it keeps one SQLite file.
 - Data and its outbox entry are written in the same SQLite transaction, through a single write queue (`runInTransaction` in `shared/database`) using `withTransactionAsync` (the exclusive variant opens a new connection and loses `foreign_keys=ON`).
 - Synced rows have: UUID `id`, `user_id`, `created_at`, `updated_at`, `deleted_at`, `server_seq`.
-- Push: idempotent batch RPC, parents before children, with a per-user lock. Pull: rows with `server_seq` above the local cursor.
-- Conflicts: last `updated_at` wins per row; deletes always win; the server caps future timestamps.
+- Push: idempotent batch RPC, parents before children, with a per-user lock. Pull: rows with `server_seq` above the local cursor. A trigger assigns `server_seq` while holding that lock, or a batch could be skipped for ever.
+- Conflicts: last `updated_at` wins per row; deletes always win; the server caps future timestamps. On the phone, a row without an outbox entry takes the version of the server.
 - Workouts sync when finished, not while in progress.
 - Timers persist timestamps, never a counter.
 

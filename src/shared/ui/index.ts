@@ -1,4 +1,5 @@
 export { Button } from './button';
+export { EmptyMessage } from './empty-message';
 export { ErrorMessage } from './error-message';
 export { IconButton } from './icon-button';
 export { LoadError } from './load-error';

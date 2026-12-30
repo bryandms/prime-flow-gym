@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { usePreventRemove, useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -23,6 +23,7 @@ export function RoutineForm({ savedValues, onSave, children, footer }: RoutineFo
     control,
     formState: { errors, isSubmitting, isSubmitSuccessful },
     handleSubmit,
+    reset,
     setError,
   } = useForm({
     resolver: zodResolver(routineSchema),
@@ -30,6 +31,12 @@ export function RoutineForm({ savedValues, onSave, children, footer }: RoutineFo
   });
   const isSaving = isSubmitting || isSubmitSuccessful;
   const disablePrevention = usePreventRemove(isSubmitting, () => {});
+
+  // They change when a download ends. What is being saved was already read, so it waits.
+  useEffect(() => {
+    if (!savedValues || isSaving) return;
+    reset(savedValues, { keepDirtyValues: true, keepErrors: true, keepIsSubmitted: true });
+  }, [savedValues, isSaving, reset]);
 
   async function saveAndReturn(values: RoutineValues) {
     try {

@@ -2,6 +2,7 @@ import {
   runAsUser,
   runSql,
   startPostgres,
+  startPostgresBefore,
   stopPostgres,
   users,
 } from '../test-support/local-postgres';
@@ -49,6 +50,14 @@ const changes = {
   exercises: [exercise],
   routine_exercises: [routineExercise],
   planned_sets: [firstSet, secondSet],
+};
+
+const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
+
+/** Postgres writes the dates of the rows above in another way. */
+const serverDates = {
+  created_at: '2026-01-01T00:00:00+00:00',
+  updated_at: '2026-01-01T00:00:00+00:00',
 };
 
 type Changes = { [Table in keyof typeof changes]: object[] };
@@ -153,10 +162,6 @@ it('returns every row of the user, beyond 1_000', async () => {
   // One value in one row, which the row limit of Supabase cannot cut.
   expect(replies).toHaveLength(1);
   const { reply } = replies[0] as { reply: typeof changes };
-  const serverDates = {
-    created_at: '2026-01-01T00:00:00+00:00',
-    updated_at: '2026-01-01T00:00:00+00:00',
-  };
   expect(reply).toEqual({
     routines: expect.any(Array),
     exercises: [{ ...exercise, ...serverDates }],
@@ -190,7 +195,6 @@ it('does not let a user read the exercises of another or add to their routines',
   const strangerRoutine = { ...routine, id: '10000000-0000-4000-8000-00000000000a' };
   const borrowedExercise = { ...routineExercise, id: intrusion.id, routine_id: strangerRoutine.id };
   const strangerSet = { ...firstSet, id: '10000000-0000-4000-8000-00000000000d' };
-  const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
 
   expect(await runAsUser(users.stranger, 'SELECT gym.pull_changes() AS reply')).toEqual([
     { reply: noChanges },
@@ -327,7 +331,6 @@ it('limits future dates of exercises and sets', async () => {
 
 it('does not let a user change or remove the exercises of another', async () => {
   await pushChanges(users.owner, changes);
-  const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
   const laterDate = '2026-01-02T00:00:00.000Z';
   const removal = { updated_at: laterDate, deleted_at: laterDate };
   const strangerRoutine = { ...routine, id: '10000000-0000-4000-8000-00000000000a' };
@@ -373,10 +376,139 @@ it('does not let a user change or remove the exercises of another', async () => 
   ]);
 });
 
+it('returns only the rows changed after the cursor', async () => {
+  await pushChanges(users.owner, changes);
+  const everything = await pullChanges(users.owner, 0);
+  expect(listIds(everything)).toEqual({
+    routines: [routine.id],
+    exercises: [exercise.id],
+    routine_exercises: [routineExercise.id],
+    planned_sets: [firstSet.id, secondSet.id],
+  });
+
+  const newRoutine = { ...routine, id: '00000000-0000-4000-8000-00000000000f', name: 'Rutina B' };
+  const newSet = { ...firstSet, id: '00000000-0000-4000-8000-000000000010', position: 3 };
+  await pushChanges(users.owner, {
+    ...noChanges,
+    routines: [newRoutine],
+    planned_sets: [newSet],
+  });
+
+  const news = await pullChanges(users.owner, everything.cursor);
+  expect(news).toEqual({
+    ...noChanges,
+    cursor: expect.any(Number),
+    routines: [{ ...newRoutine, ...serverDates }],
+    planned_sets: [{ ...newSet, ...serverDates }],
+  });
+  expect(await pullChanges(users.owner, news.cursor)).toEqual({
+    ...noChanges,
+    cursor: news.cursor,
+  });
+});
+
+it('returns edits and deletions made after the cursor', async () => {
+  await pushChanges(users.owner, changes);
+  const { cursor } = await pullChanges(users.owner, 0);
+  const laterDate = '2026-01-02T00:00:00.000Z';
+  const laterServerDate = '2026-01-02T00:00:00+00:00';
+
+  await pushChanges(users.owner, {
+    routines: [{ ...routine, name: 'Rutina de pierna', updated_at: laterDate }],
+    exercises: [],
+    routine_exercises: [{ ...routineExercise, updated_at: laterDate, deleted_at: laterDate }],
+    planned_sets: [
+      { ...firstSet, reps: 8, updated_at: laterDate },
+      { ...secondSet, updated_at: laterDate, deleted_at: laterDate },
+    ],
+  });
+
+  const news = await pullChanges(users.owner, cursor);
+  const edit = { ...serverDates, updated_at: laterServerDate };
+  const deletion = { ...edit, deleted_at: laterServerDate };
+  expect(news.routines).toEqual([{ ...routine, ...edit, name: 'Rutina de pierna' }]);
+  expect(news.exercises).toEqual([]);
+  expect(news.routine_exercises).toEqual([{ ...routineExercise, ...deletion }]);
+  expect(news.planned_sets).toHaveLength(2);
+  expect(news.planned_sets).toEqual(
+    expect.arrayContaining([
+      { ...firstSet, ...edit, reps: 8 },
+      { ...secondSet, ...deletion },
+    ]),
+  );
+});
+
+it('does not advance the cursor for a change that lost the conflict', async () => {
+  await pushChanges(users.owner, changes);
+  const { cursor } = await pullChanges(users.owner, 0);
+
+  const olderDate = '2025-12-31T00:00:00.000Z';
+  await pushChanges(users.owner, {
+    routines: [{ ...routine, name: 'Rutina vieja', updated_at: olderDate }],
+    exercises: [{ ...exercise, name: 'Press viejo' }],
+    routine_exercises: [{ ...routineExercise, weight_unit: 'kg', updated_at: olderDate }],
+    planned_sets: [{ ...firstSet, reps: 1, updated_at: olderDate }],
+  });
+
+  expect(await pullChanges(users.owner, cursor)).toEqual({ ...noChanges, cursor });
+});
+
+it('returns rows saved before this version', async () => {
+  await stopPostgres();
+  const applyThisVersion = await startPostgresBefore('20261230300000_download_changes.sql');
+  await pushChanges(users.owner, changes);
+
+  await applyThisVersion();
+
+  const everything = await pullChanges(users.owner, 0);
+  expect(listIds(everything)).toEqual({
+    routines: [routine.id],
+    exercises: [exercise.id],
+    routine_exercises: [routineExercise.id],
+    planned_sets: [firstSet.id, secondSet.id],
+  });
+  expect(await pullChanges(users.owner, everything.cursor)).toEqual({
+    ...noChanges,
+    cursor: everything.cursor,
+  });
+});
+
+it('does not return the changes of another user', async () => {
+  await pushChanges(users.owner, changes);
+
+  expect(await pullChanges(users.stranger, 0)).toEqual({ ...noChanges, cursor: 0 });
+
+  const strangerRoutine = { ...routine, id: '10000000-0000-4000-8000-00000000000a' };
+  await pushChanges(users.stranger, { ...noChanges, routines: [strangerRoutine] });
+  const { cursor, routines } = await pullChanges(users.stranger, 0);
+  expect(routines.map(({ id }) => id)).toEqual([strangerRoutine.id]);
+  const { cursor: ownerCursor, ...ownerRows } = await pullChanges(users.owner, 0);
+  expect(ownerCursor).toBeLessThan(cursor);
+  expect(ownerRows.routines.map(({ id }) => id)).toEqual([routine.id]);
+});
+
 function pushChanges(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes_v2(changes => $1)', [JSON.stringify(batch)]);
 }
 
 function pushChangesWithoutEdits(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes(changes => $1)', [JSON.stringify(batch)]);
+}
+
+type Download = typeof changes & { cursor: number };
+
+async function pullChanges(userId: string, previousCursor: number) {
+  const [{ reply }] = await runAsUser(
+    userId,
+    'SELECT gym.pull_changes_v2(previous_cursor => $1) AS reply',
+    [previousCursor],
+  );
+  return reply as Download;
+}
+
+function listIds({ routines, exercises, routine_exercises, planned_sets }: Download) {
+  const tables = { routines, exercises, routine_exercises, planned_sets };
+  return Object.fromEntries(
+    Object.entries(tables).map(([table, rows]) => [table, rows.map(({ id }) => id).sort()]),
+  );
 }

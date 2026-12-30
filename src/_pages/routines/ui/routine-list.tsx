@@ -2,11 +2,19 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Button, ErrorMessage, LoadError, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import {
+  Button,
+  EmptyMessage,
+  ErrorMessage,
+  LoadError,
+  colors,
+  fonts,
+  fontSizes,
+  spacing,
+} from '@/shared/ui';
 
 import type { Routine } from '../api/list-routines';
 import type { LoadedRoutines } from '../model/use-routines';
-import { EmptyMessage } from './empty-message';
 import { RoutineCard } from './routine-card';
 
 const RECOVERY_PROGRESS = 'Recuperando tus rutinas…';

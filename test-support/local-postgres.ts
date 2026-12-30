@@ -17,10 +17,24 @@ export const users = {
 let worker: Worker;
 
 export async function startPostgres() {
+  await startPostgresBefore(null);
+}
+
+/** Leaves out that migration and the later ones, until the returned function is called. */
+export async function startPostgresBefore(migration: string | null) {
+  const fileNames = readdirSync(MIGRATIONS_FOLDER).sort();
+  const pendingFrom = migration === null ? fileNames.length : fileNames.indexOf(migration);
+  if (pendingFrom === -1) throw new Error(`There is no migration ${migration}.`);
+
   worker = new Worker(join(__dirname, 'postgres-worker.mjs'));
   await runSql(supabaseSetup);
+  await applyMigrations(fileNames.slice(0, pendingFrom));
+  return () => applyMigrations(fileNames.slice(pendingFrom));
+}
+
+async function applyMigrations(fileNames: string[]) {
   await runSql('SET ROLE project_owner');
-  for (const fileName of readdirSync(MIGRATIONS_FOLDER).sort()) {
+  for (const fileName of fileNames) {
     await runSql(readFileSync(join(MIGRATIONS_FOLDER, fileName), 'utf8'));
   }
   await runSql('RESET ROLE');

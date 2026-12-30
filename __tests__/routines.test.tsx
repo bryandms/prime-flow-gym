@@ -8,6 +8,7 @@ import { colors } from '@/shared/ui';
 import {
   account,
   countDownloads,
+  lastDownload,
   limitRequests,
   listUploads,
   loseConnection,
@@ -446,16 +447,19 @@ it('downloads the routines only once', async () => {
   serverRoutines.push(backedUpRoutine);
   await renderRouter('./app', { initialUrl: '/' });
   await screen.findByText('Rutina A');
+  expect(lastDownload().routines).toHaveLength(1);
 
   await fireEvent.press(screen.getByRole('button', { name: 'Crear rutina' }));
   await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
   await screen.findByText('Rutina A');
+  expect(countDownloads()).toBe(1);
   await screen.unmount();
   await renderRouter('./app', { initialUrl: '/' });
   await screen.findByText('Rutina A');
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
 
-  expect(countDownloads()).toBe(1);
+  expect(countDownloads()).toBe(2);
+  expect(lastDownload().routines).toEqual([]);
 });
 
 it('shows that routines are loading while they download', async () => {
@@ -537,7 +541,8 @@ it('keeps showing the routines on the device when the download fails', async () 
   await screen.findByText('Rutina A');
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
 
-  expect(countDownloads()).toBe(1);
+  // The one of opening the app and the one of the list.
+  expect(countDownloads()).toBe(2);
   expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
   expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Reintentar' })).toBeOnTheScreen();
@@ -558,7 +563,7 @@ it('keeps showing the recovery error after creating a routine', async () => {
   await screen.findByText('Rutina A');
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
 
-  expect(countDownloads()).toBe(2);
+  expect(countDownloads()).toBe(3);
   expect(screen.getByText('Rutina A')).toBeOnTheScreen();
   expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
   expect(screen.getByText(PENDING_NOTICE)).toBeOnTheScreen();
@@ -1237,7 +1242,8 @@ it('keeps offline changes when signing in again', async () => {
   await screen.findByRole('header', { name: 'Tus rutinas' });
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
 
-  expect(countDownloads()).toBe(2);
+  // The second one was refused with the rejected session.
+  expect(countDownloads()).toBe(3);
   expect(routineNamesFromTopToBottom()).toEqual(['Rutina de pierna']);
 
   await act(async () => resumeUploads());
