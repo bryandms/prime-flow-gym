@@ -648,6 +648,32 @@ it('ignores a second press right after completing a set', async () => {
   expect(await screen.findByRole('header', { name: 'Elige un ejercicio' })).toBeOnTheScreen();
 });
 
+it('shows no error when the button is pressed again before the list reloads', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  const startButton = await screen.findByRole('button', { name: 'Iniciar Rutina A' });
+
+  // Only the six queries that save the workout run: its row, and its exercise with two sets.
+  const resumeQueries = pauseQueries({ after: 6 });
+  await fireEvent.press(startButton);
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(screen.queryByRole('header', { name: 'Tus rutinas' })).not.toBeOnTheScreen();
+  await fireEvent.press(startButton);
+  await act(async () => resumeQueries());
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  await press('Volver');
+
+  expect(await screen.findByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(screen.queryByText(/^No se pudo iniciar el entrenamiento/)).not.toBeOnTheScreen();
+
+  await continueWorkout();
+  await press('Finalizar entrenamiento');
+  await confirmFinish();
+  await press('Listo');
+  await startWorkout('Rutina A');
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';

@@ -103,6 +103,7 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
     hasLoadError,
     // Only one error fits under the list, and retrying the recovery reloads the pages too.
     hasNextPageError: hasNextPageError && !hasRecoveryError,
+    loadRoutines,
     retryLoading,
     loadNextRoutines,
   };

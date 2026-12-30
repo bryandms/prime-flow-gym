@@ -32,8 +32,11 @@ export function RoutinesScreen() {
     hasRecoveryError,
     hasLoadError,
     hasNextPageError,
+    loadRoutines,
   } = loadedRoutines;
-  const { startingRoutineId, failedRoutineId, startAndOpen } = useWorkoutStart();
+  const { startingRoutineId, failedRoutineId, startAndOpen } = useWorkoutStart({
+    onStarted: loadRoutines,
+  });
   const hasNoSavedRoutines = routines?.length === 0 && unavailableCount === 0;
   const showsError = hasLoadError || (hasNoSavedRoutines && hasRecoveryError) || hasNextPageError;
   const hasNoRoutines = hasNoSavedRoutines && !isRecovering && !hasRecoveryError;
