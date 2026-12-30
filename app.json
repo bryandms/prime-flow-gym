@@ -61,7 +61,7 @@
         }
       ],
       "@react-native-vector-icons/lucide",
-      "expo-secure-store"
+      ["expo-secure-store", { "configureAndroidBackup": false }]
     ]
   }
 }
