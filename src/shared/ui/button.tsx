@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, fonts, fontSizes, opacities, spacing } from './theme';
+import { colors, fonts, fontSizes, opacities, radii, spacing } from './theme';
 
 type ButtonProps = {
   label: string;
@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 64,
-    borderRadius: 14,
+    borderRadius: radii.medium,
   },
   loading: {
     opacity: opacities.loading,

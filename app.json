@@ -14,7 +14,7 @@
       "bundleIdentifier": "com.primeflow.gym"
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       [
         "expo-splash-screen",
         {
@@ -60,7 +60,8 @@
           }
         }
       ],
-      "@react-native-vector-icons/lucide"
+      "@react-native-vector-icons/lucide",
+      ["expo-secure-store", { "configureAndroidBackup": false }]
     ]
   }
 }

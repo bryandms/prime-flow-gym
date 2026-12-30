@@ -16,6 +16,7 @@ What the app must do, and the link to the approved mockups: [`docs/requirements.
 - PR descriptions include `Closes #N`.
 - Code, issues and PRs in English. UI copy in Spanish.
 - Names in code are full, meaningful words. No single letters or unpronounceable abbreviations, not even in callbacks or tests.
+- Numbers of 1,000 or more use separators (`1_000`), except years.
 - Follow [clean-code-typescript](https://github.com/labs42io/clean-code-typescript) where it fits: functions do one thing, take two arguments or fewer and sit below their caller; throw `Error`; no dead code or redundant comments. Its class and SOLID sections don't apply: we use functions. Only exception: a library that requires a class.
 - Run `pnpm check` before suggesting a commit.
 - No personal health data or secrets in the repo.
@@ -40,7 +41,8 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Pages first: code starts in its page and moves down a layer only when reused.
 - Business logic stays out of UI components.
 - File and folder names use kebab-case, except names a tool requires, such as `_layout.tsx`. Code keeps PascalCase for components and camelCase for functions.
-- Colours, fonts, font sizes and spacing come from `shared/ui` (`theme.ts`), never hard-coded in a screen.
+- Colours, fonts, font sizes, spacing and border radius come from `shared/ui` (`theme.ts`), never hard-coded in a screen.
+- Load data on focus with `useIsFocused` + `useEffect`; `useFocusEffect` does not run on screens revealed by `Stack.Protected` (expo-router 58.1.2).
 - `shared/sync` knows nothing about the gym domain; `_app` registers the tables.
 
 ## Domain model
@@ -57,7 +59,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 
 ## Offline and sync
 
-- Login is required once, with email and password; after that the app works offline. One SQLite file per user.
+- Login is required once, with email and password; after that the app works offline. The app has a single user, so it keeps one SQLite file.
 - Data and its outbox entry are written in the same SQLite transaction, through a single write queue using `withTransactionAsync` (the exclusive variant opens a new connection and loses `foreign_keys=ON`).
 - Synced rows have: UUID `id`, `user_id`, `created_at`, `updated_at`, `deleted_at`, `server_seq`.
 - Push: idempotent batch RPC, parents before children, with a per-user lock. Pull: rows with `server_seq` above the local cursor.

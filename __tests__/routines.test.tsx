@@ -11,8 +11,12 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
+import { startSignedIn } from '../test-support/secure-store';
 
-beforeEach(startWithEmptyDatabase);
+beforeEach(() => {
+  startWithEmptyDatabase();
+  startSignedIn();
+});
 
 it('opens normally after the first launch was interrupted', async () => {
   const resumeMigrations = interruptMigrations();
@@ -58,7 +62,7 @@ it('shows the newest routine first', async () => {
 
   await createRoutine('Rutina A');
   await screen.findByText('Rutina A');
-  await act(async () => jest.advanceTimersByTime(1000));
+  await act(async () => jest.advanceTimersByTime(1_000));
   await createRoutine('Rutina B');
   await screen.findByText('Rutina B');
 
@@ -154,7 +158,7 @@ it('still shows every routine after closing and reopening the app', async () => 
   await renderRouter('./app', { initialUrl: '/' });
   await createRoutine('Rutina A');
   await screen.findByText('Rutina A');
-  await act(async () => jest.advanceTimersByTime(1000));
+  await act(async () => jest.advanceTimersByTime(1_000));
   await createRoutine('Rutina B');
   await screen.findByText('Rutina B');
 
@@ -170,7 +174,7 @@ it('loads the next routines at the end of the list until all are shown once', as
   await openAppWithRoutines(45);
 
   const resumeQueries = pauseQueries();
-  await scrollTo(1100);
+  await scrollTo(1_100);
   expect(screen.getByText('Rutina 26')).toBeOnTheScreen();
   expect(screen.queryByText('Rutina 25')).not.toBeOnTheScreen();
   await act(async () => resumeQueries());
@@ -189,7 +193,7 @@ it('keeps the loaded routines and offers a retry when the next page fails', asyn
   await openAppWithRoutines(45);
 
   runOnDatabase('ALTER TABLE routines RENAME TO unreachable_routines');
-  await scrollTo(1100);
+  await scrollTo(1_100);
   expect(await screen.findByText('No se pudieron cargar más rutinas.')).toBeOnTheScreen();
   expect(screen.getByText('Rutina 26')).toBeOnTheScreen();
 
@@ -239,8 +243,8 @@ it('returns to the list when the form was opened from a link', async () => {
 
 it('keeps the loaded routines when coming back without creating one', async () => {
   await openAppWithRoutines(45);
-  await scrollTo(1100);
-  await scrollTo(2500);
+  await scrollTo(1_100);
+  await scrollTo(2_500);
   expect(screen.getByText('Rutina 15')).toBeOnTheScreen();
 
   const listScroll = watchListScroll();
@@ -255,8 +259,8 @@ it('keeps the loaded routines when coming back without creating one', async () =
 
 it('scrolls to the top after creating a routine', async () => {
   await openAppWithRoutines(45);
-  await scrollTo(1100);
-  await scrollTo(2500);
+  await scrollTo(1_100);
+  await scrollTo(2_500);
 
   const listScroll = watchListScroll();
   await createRoutine('Rutina 46');
@@ -366,7 +370,7 @@ async function scrollTo(offset: number) {
 
 async function routineNamesInWholeList() {
   const nameByPosition = new Map<number, string>();
-  for (let offset = 0; offset <= 5000; offset += 500) {
+  for (let offset = 0; offset <= 5_000; offset += 500) {
     await scrollTo(offset);
     for (const routine of screen.getAllByText(/^Rutina/)) {
       nameByPosition.set(distanceFromTop(routine), routine.props.children);
