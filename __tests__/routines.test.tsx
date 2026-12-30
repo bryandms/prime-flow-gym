@@ -6,6 +6,12 @@ import { migrateDatabase } from '@/_app/database/migrate-database';
 import { colors } from '@/shared/ui';
 
 import {
+  loseConnection,
+  pauseServer,
+  serverRoutines,
+  startAuthServer,
+} from '../test-support/auth-server';
+import {
   interruptMigrations,
   pauseQueries,
   runOnDatabase,
@@ -16,6 +22,7 @@ import { startSignedIn } from '../test-support/secure-store';
 beforeEach(() => {
   startWithEmptyDatabase();
   startSignedIn();
+  startAuthServer();
 });
 
 it('opens normally after the first launch was interrupted', async () => {
@@ -316,6 +323,72 @@ it('announces errors to screen readers', async () => {
   expect(await screen.findByText('Escribe un nombre para la rutina.')).toHaveProp(
     'accessibilityLiveRegion',
     'polite',
+  );
+});
+
+it('backs up a routine after creating it', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina A' })]),
+  );
+});
+
+it('backs up routines created before this version when the app opens', async () => {
+  runOnDatabase(`
+    CREATE TABLE routines (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    INSERT INTO routines (id, name, created_at, updated_at) VALUES
+      ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
+      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    PRAGMA user_version = 1;
+  `);
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  await waitFor(() =>
+    expect(serverRoutines.map((routine) => routine.name).sort()).toEqual(['Rutina A', 'Rutina B']),
+  );
+});
+
+it('saves a routine offline and backs it up the next time the app opens with internet', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  loseConnection();
+
+  await createRoutine('Rutina A');
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  await screen.unmount();
+
+  startAuthServer();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina A' })]),
+  );
+});
+
+it('returns to the list without waiting for the backup', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  const resumeServer = pauseServer();
+
+  await createRoutine('Rutina A');
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(serverRoutines).toEqual([]);
+
+  await act(async () => resumeServer());
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina A' })]),
   );
 });
 

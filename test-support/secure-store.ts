@@ -25,7 +25,13 @@ export function startSignedOut() {
 }
 
 export function startSignedIn() {
-  storedValues.set('session', '{}');
+  const session = {
+    access_token: 'access-token',
+    refresh_token: 'refresh-token',
+    expires_at: Date.UTC(2100, 0, 1) / 1_000,
+    user: { id: 'f3b0c1de-0000-4000-8000-000000000001' },
+  };
+  storedValues.set('session', JSON.stringify(session));
 }
 
 /** Makes reading fail, like a damaged encryption key would, until a value is saved again. */

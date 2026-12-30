@@ -1,9 +1,10 @@
 import { Stack } from 'expo-router';
-import { SQLiteProvider } from 'expo-sqlite';
-import { useState } from 'react';
+import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { backUpRoutines } from '@/entities/routine';
 import { useIsSignedIn } from '@/shared/auth';
 import { LoadError, colors, spacing } from '@/shared/ui';
 
@@ -35,6 +36,7 @@ export function RootLayout() {
       onError={showDatabaseError}
       onInit={migrateDatabase}
     >
+      {isSignedIn && <RoutineBackup />}
       <Stack screenOptions={{ headerShown: false, contentStyle: styles.screen }}>
         <Stack.Protected guard={isSignedIn} redirectTo="sign-in">
           <Stack.Screen name="index" />
@@ -46,6 +48,16 @@ export function RootLayout() {
       </Stack>
     </SQLiteProvider>
   );
+}
+
+function RoutineBackup() {
+  const database = useSQLiteContext();
+
+  useEffect(() => {
+    backUpRoutines(database);
+  }, [database]);
+
+  return null;
 }
 
 const styles = StyleSheet.create({

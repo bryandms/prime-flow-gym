@@ -1,10 +1,16 @@
-/** Simulates Supabase's sign-in endpoint, so requests never leave the computer. */
+/** Simulates the Supabase endpoints the app uses, so requests never leave the computer. */
 export const account = { email: 'persona@example.com', password: 'correct-password' };
 
+type ServerRoutine = { id: string; name: string; created_at: string; updated_at: string };
+
+export let serverRoutines: ServerRoutine[] = [];
+
 export function startAuthServer() {
+  serverRoutines = [];
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
+    if (pathname === '/rest/v1/routines' && request?.method === 'POST') return addRoutines(request);
     if (pathname !== '/auth/v1/token' || searchParams.get('grant_type') !== 'password') {
       throw new Error(`Unexpected request: ${address}`);
     }
@@ -13,6 +19,16 @@ export function startAuthServer() {
     const isAccount = email === account.email && password === account.password;
     return isAccount ? respond(200, newSession()) : respond(400, invalidCredentials);
   });
+}
+
+function addRoutines(request: RequestInit) {
+  const headers = new Headers(request.headers);
+  const isAuthorized = headers.get('Authorization') === 'Bearer access-token';
+  if (!isAuthorized) return respond(401, { message: 'permission denied' });
+  if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
+
+  serverRoutines.push(...JSON.parse(String(request.body)));
+  return new Response(null, { status: 201 });
 }
 
 const invalidCredentials = {
