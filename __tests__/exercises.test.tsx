@@ -589,6 +589,24 @@ it('does not duplicate an exercise when the reply to its upload was lost', async
   expect(serverPlannedSets.map(({ reps }) => reps)).toEqual([12, 10]);
 });
 
+it('does not keep an exercise that could not be added to the outbox', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12' }]);
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox WHEN NEW.table_name = 'planned_sets'
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(
+    await screen.findByText('No se pudo guardar el ejercicio. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  await expectNoExercises('Rutina A');
+  expect(serverExercises).toEqual([]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
