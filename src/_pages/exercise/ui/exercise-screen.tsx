@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SetRow, SetTableHeader } from '@/entities/exercise';
+import { SetRow, SetTableHeader, type WeightUnit } from '@/entities/exercise';
 import { ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import type { SavedExercise } from '../api/find-exercise';
@@ -34,15 +34,15 @@ function SavedSets({ exercise: { name, weightUnit, sets } }: { exercise: SavedEx
           testID="saved-set"
           position={position}
           reps={<Text style={styles.value}>{reps}</Text>}
-          weight={
-            <Text style={styles.value}>
-              {weight === null ? 'Sin peso' : `${weight} ${weightUnit}`}
-            </Text>
-          }
+          weight={<Text style={styles.value}>{formatWeight(weight, weightUnit)}</Text>}
         />
       ))}
     </ScrollView>
   );
+}
+
+function formatWeight(weight: number | null, unit: WeightUnit) {
+  return weight === null ? 'Sin peso' : `${String(weight).replace('.', ',')} ${unit}`;
 }
 
 const styles = StyleSheet.create({

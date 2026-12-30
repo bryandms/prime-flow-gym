@@ -182,6 +182,21 @@ it('removes only the chosen set', async () => {
   ]);
 });
 
+it('accepts a decimal weight with a comma', async () => {
+  await openNewRoutine('Rutina A');
+
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '22,5' },
+    { reps: '10', weight: '27.25' },
+  ]);
+
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5 kg'],
+    ['2', '10', '27,25 kg'],
+  ]);
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();

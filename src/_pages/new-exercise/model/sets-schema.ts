@@ -4,7 +4,7 @@ import { WEIGHT_UNITS } from '@/entities/exercise';
 
 const setSchema = z.object({
   reps: z.string().transform(Number),
-  weight: z.string().transform((text) => (text === '' ? null : Number(text))),
+  weight: z.string().transform((text) => (text === '' ? null : Number(text.replace(',', '.')))),
 });
 
 export const setsSchema = z.object({
