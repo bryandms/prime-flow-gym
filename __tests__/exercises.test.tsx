@@ -197,6 +197,19 @@ it('accepts a decimal weight with a comma', async () => {
   ]);
 });
 
+it('does not continue with a blank name', async () => {
+  await openNewRoutine('Rutina A');
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar ejercicio' }));
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), '   ');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
+
+  expect(await screen.findByText('Escribe un nombre para el ejercicio.')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Nuevo ejercicio' })).toBeOnTheScreen();
+  await expectNoExercises('Rutina A');
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
@@ -292,4 +305,11 @@ function savedSets() {
       .getAllByText(/./)
       .map((cell) => String(cell.props.children)),
   );
+}
+
+async function expectNoExercises(routineName: string) {
+  await reopenRoutine(routineName);
+  await screen.findByRole('button', { name: 'Agregar ejercicio' });
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+  expect(screen.queryByText(/ series?$/)).not.toBeOnTheScreen();
 }

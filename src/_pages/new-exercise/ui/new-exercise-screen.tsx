@@ -1,3 +1,4 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
@@ -5,10 +6,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, ScreenHeader, TextField, colors, spacing } from '@/shared/ui';
 
+import { nameSchema } from '../model/name-schema';
+
 export function NewExerciseScreen() {
   const router = useRouter();
   const { id, routineName } = useLocalSearchParams<{ id: string; routineName: string }>();
-  const { control, handleSubmit } = useForm({ defaultValues: { name: '' } });
+  const { control, handleSubmit } = useForm({
+    resolver: zodResolver(nameSchema),
+    defaultValues: { name: '' },
+  });
 
   const submit = handleSubmit(({ name }) =>
     router.push({
@@ -25,10 +31,11 @@ export function NewExerciseScreen() {
           <Controller
             control={control}
             name="name"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <TextField
                 label="Nombre"
                 autoFocus
+                errorMessage={fieldState.error?.message}
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
                 onSubmitEditing={() => submit()}
