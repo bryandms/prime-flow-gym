@@ -29,9 +29,14 @@ export function disconnectNetwork() {
   changeNetwork({ isConnected: false, isInternetReachable: false });
 }
 
+/** Joins a network that has not confirmed that it has internet, like a gym's Wi-Fi before its login. */
+export function connectWithoutInternet() {
+  changeNetwork({ isConnected: true, isInternetReachable: false });
+}
+
 /** Android connects to the network first, and confirms that it has internet later. */
 export function reconnectNetwork() {
-  changeNetwork({ isConnected: true, isInternetReachable: false });
+  connectWithoutInternet();
   changeNetwork({ isConnected: true, isInternetReachable: true });
 }
 

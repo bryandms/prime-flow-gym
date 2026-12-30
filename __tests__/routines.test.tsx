@@ -18,7 +18,12 @@ import {
   startSupabaseServer,
 } from '../test-support/supabase-server';
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
-import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
+import {
+  connectWithoutInternet,
+  disconnectNetwork,
+  reconnectNetwork,
+  startWithNetwork,
+} from '../test-support/network';
 import {
   interruptMigrations,
   pauseQueries,
@@ -682,6 +687,9 @@ it('shows that there is no connection until it returns', async () => {
   expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
 
   const recoverConnection = await goOffline();
+  expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+
+  await act(async () => connectWithoutInternet());
   expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
 
   await recoverConnection();
