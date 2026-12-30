@@ -79,6 +79,15 @@ export function countDownloads() {
     ).length;
 }
 
+export function countUploads() {
+  return jest
+    .mocked(fetch)
+    .mock.calls.filter(
+      ([address, request]) =>
+        String(address).includes('/rest/v1/routines') && request?.method === 'POST',
+    ).length;
+}
+
 export function countSignInRequests() {
   return jest
     .mocked(fetch)
@@ -105,8 +114,13 @@ function respond(status: number, body: object) {
   return new Response(JSON.stringify(body), { status });
 }
 
+/** Makes every request fail, until the returned function is called. */
 export function loseConnection() {
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
   jest.mocked(fetch).mockRejectedValue(new TypeError('Network request failed'));
+  return () => {
+    jest.mocked(fetch).mockImplementation(answerRequest);
+  };
 }
 
 /** Refuses every request for a while, like Supabase does after too many. */

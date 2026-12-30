@@ -8,6 +8,7 @@ import { colors } from '@/shared/ui';
 import {
   account,
   countDownloads,
+  countUploads,
   limitRequests,
   loseConnection,
   loseReplies,
@@ -15,6 +16,7 @@ import {
   serverRoutines,
   startSupabaseServer,
 } from '../test-support/supabase-server';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
   interruptMigrations,
   pauseQueries,
@@ -40,6 +42,7 @@ beforeEach(() => {
   startWithEmptyDatabase();
   startSignedIn();
   startSupabaseServer();
+  startWithNetwork();
 });
 
 it('opens normally after the first launch was interrupted', async () => {
@@ -594,6 +597,34 @@ it.each([
 
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
 });
+
+it('backs up offline routines once when the connection returns', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  const recoverConnection = await goOffline();
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  const uploadsWhileOffline = countUploads();
+
+  await recoverConnection();
+  await act(async () => jest.advanceTimersByTimeAsync(60_000));
+
+  expect(serverRoutines.map((routine) => routine.name).sort()).toEqual(['Rutina A', 'Rutina B']);
+  expect(countUploads() - uploadsWhileOffline).toBe(1);
+});
+
+/** Turns on airplane mode, until the returned function is called. */
+async function goOffline() {
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+  };
+}
 
 /** Leaves the device as the version without backups did, with two routines. */
 function startWithPreviousVersion() {

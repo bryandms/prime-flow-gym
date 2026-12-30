@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { backUpRoutines } from '@/entities/routine';
 import { useIsSignedIn } from '@/shared/auth';
+import { useIsOffline } from '@/shared/network';
 import { LoadError, colors, spacing } from '@/shared/ui';
 
 import { migrateDatabase } from '../database/migrate-database';
@@ -52,10 +53,11 @@ export function RootLayout() {
 
 function RoutineBackup() {
   const database = useSQLiteContext();
+  const isOffline = useIsOffline();
 
   useEffect(() => {
-    backUpRoutines(database);
-  }, [database]);
+    if (!isOffline) backUpRoutines(database);
+  }, [database, isOffline]);
 
   return null;
 }
