@@ -528,6 +528,23 @@ it('shows the hours of a long workout', async () => {
   expect(screen.getByText('1:05:09')).toBeOnTheScreen();
 });
 
+it('allows a new workout after finishing', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await screen.findByRole('button', { name: 'Completar serie 2' });
+  await press('Finalizar');
+  await confirmFinish();
+  await press('Listo');
+
+  await startWorkout('Rutina A');
+
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+  await reopenWorkout();
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
