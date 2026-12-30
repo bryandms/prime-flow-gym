@@ -4,9 +4,9 @@ import { getSupabaseClient } from '@/shared/auth';
 import { runInTransaction } from '@/shared/database';
 
 import { getBackup, recordBackupResult } from './backup';
+import { runRequest } from './run-request';
 import { runTransfer } from './run-transfer';
 import { listSyncedTables, type SyncedTable } from './synced-tables';
-import { withTimeLimit } from './with-time-limit';
 
 // Uploads wait for the download, so without a limit two session renewals in a row could make the
 // app miss the moment when the connection returns.
@@ -35,7 +35,10 @@ async function backUpPendingChanges(database: SQLiteDatabase) {
     const pending = await readPendingChanges(database);
     if (!pending) return true;
 
-    await withTimeLimit(uploadChanges(pending.changes), UPLOAD_TIME_LIMIT);
+    await runRequest(database, {
+      send: () => uploadChanges(pending.changes),
+      timeLimit: UPLOAD_TIME_LIMIT,
+    });
     await removeEntriesUntil(database, pending.lastEntryId);
     return true;
   } catch {

@@ -336,6 +336,21 @@ export function delayDownloads() {
   return resolve;
 }
 
+/** Leaves only the next download waiting, until the returned function is called. */
+export function holdNextDownload() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
+  let isHeld = false;
+  jest.mocked(fetch).mockImplementation(async (address, request) => {
+    if (isDownload(address) && !isHeld) {
+      isHeld = true;
+      await promise;
+    }
+    return answerRequest(address, request);
+  });
+  return resolve;
+}
+
 /** Handles requests but loses their replies, until the returned function is called. */
 export function loseReplies() {
   const answerRequest = jest.mocked(fetch).getMockImplementation()!;

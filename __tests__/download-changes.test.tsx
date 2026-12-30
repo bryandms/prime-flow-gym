@@ -3,9 +3,11 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
-import { startSignedIn } from '../test-support/secure-store';
+import { startSignedIn, startWithRejectedSession } from '../test-support/secure-store';
 import {
+  account,
   delayDownloads,
+  holdNextDownload,
   lastDownload,
   loseConnection,
   refuseDownloads,
@@ -412,6 +414,21 @@ it('lists exercises with the same position in the same order on every device', a
   expect(namesOnThisDevice).toEqual(['Aperturas', 'Press de banca']);
 });
 
+it('does not join a recovery started with the rejected session', async () => {
+  serverRoutines.push({ ...backedUpRoutine });
+  startWithRejectedSession();
+  const answerRefusedDownload = holdNextDownload();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await signIn();
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  await act(async () => answerRefusedDownload());
+  await act(async () => jest.advanceTimersByTimeAsync(20_000));
+  expect(screen.getByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
@@ -525,4 +542,10 @@ function savedSets() {
 
 function exerciseNames() {
   return screen.getAllByText(/^(Aperturas|Press de banca)$/).map((name) => name.props.children);
+}
+
+async function signIn() {
+  await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+  await fireEvent.press(screen.getByRole('button', { name: 'Entrar' }));
 }

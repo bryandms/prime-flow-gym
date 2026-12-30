@@ -4,9 +4,9 @@ import { getSupabaseClient } from '@/shared/auth';
 import { runInTransaction } from '@/shared/database';
 
 import { recordDownload } from './download-count';
+import { runRequest } from './run-request';
 import { runTransfer } from './run-transfer';
 import { listSyncedTables, type SyncedTable } from './synced-tables';
-import { withTimeLimit } from './with-time-limit';
 
 const DOWNLOAD_TIME_LIMIT = 10_000;
 
@@ -40,10 +40,10 @@ export function findRunningDownload(database: SQLiteDatabase) {
 async function downloadNewChanges(database: SQLiteDatabase) {
   const previousCursor = await findCursor(database);
   const isFirstDownload = previousCursor === null;
-  const { cursor, ...rows } = await withTimeLimit(
-    requestChanges(previousCursor ?? 0),
-    DOWNLOAD_TIME_LIMIT,
-  );
+  const { cursor, ...rows } = await runRequest(database, {
+    send: () => requestChanges(previousCursor ?? 0),
+    timeLimit: DOWNLOAD_TIME_LIMIT,
+  });
   const hasChanges = Object.values(rows).some((tableRows) => tableRows.length > 0);
   if (!hasChanges && !isFirstDownload) return;
 
