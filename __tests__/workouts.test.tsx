@@ -227,6 +227,35 @@ it('saves the weight and reps done, also after reopening the app', async () => {
   expect(setValues()).toEqual({ reps: '10', weight: '25', weightUnit: 'kg' });
 });
 
+it('leaves an exercise unfinished and resumes it later', async () => {
+  const longFlyes: ExerciseValues = { name: 'Aperturas', sets: [{ reps: '15' }, { reps: '14' }] };
+  await openAppWithRoutine('Rutina A', [benchPress, longFlyes]);
+  await startWorkout('Rutina A');
+
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await returnToExercises();
+  await waitFor(() =>
+    expect(exerciseLabels()).toEqual([
+      'Press de banca, 1 de 2 series, En curso',
+      'Aperturas, 2 series, Pendiente',
+    ]),
+  );
+  await openExercise('Aperturas');
+  await completeSet(1);
+  await reopenWorkout();
+
+  expect(exerciseLabels()).toEqual([
+    'Press de banca, 1 de 2 series, En curso',
+    'Aperturas, 1 de 2 series, En curso',
+  ]);
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps × 20 kg, Hecha',
+    'Serie 2, 10 reps × 25 kg, Ahora',
+  ]);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
