@@ -1086,6 +1086,24 @@ it('shows the newest version of a routine when a restored device signs in', asyn
   expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
 });
 
+it('does not keep a change that could not be added to the outbox', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await renameRoutine('Rutina A', 'Rutina de pierna');
+
+  expect(
+    await screen.findByText('No se pudo guardar la rutina. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina de pierna')).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
