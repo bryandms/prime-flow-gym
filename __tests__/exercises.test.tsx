@@ -1125,6 +1125,15 @@ it('keeps the exercise and shows an error when removing it fails', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([['1', '12', '', 'kg']]);
+
+  const resumeSaving = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar ejercicio' }));
+  await act(async () => resumeSaving());
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+  expect(screen.queryByText('Press de banca quitado')).not.toBeOnTheScreen();
+  expect(screen.getByText('Press de banca')).toBeOnTheScreen();
 });
 
 /** Turns on airplane mode, until the returned function is called. */
