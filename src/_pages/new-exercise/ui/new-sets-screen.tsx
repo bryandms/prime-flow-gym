@@ -19,10 +19,15 @@ export function NewSetsScreen() {
     routineName: string;
     exerciseName: string;
   }>();
-  const { control, handleSubmit } = useForm<SetsInput>({
+  const {
+    control,
+    formState: { isSubmitting, isSubmitSuccessful },
+    handleSubmit,
+  } = useForm<SetsInput>({
     defaultValues: { sets: [{ reps: '', weight: '' }] },
   });
   const { fields, append } = useFieldArray({ control, name: 'sets' });
+  const isSaving = isSubmitting || isSubmitSuccessful;
 
   async function saveAndReturn({ sets }: SetsInput) {
     await saveExercise(database, {
@@ -56,7 +61,11 @@ export function NewSetsScreen() {
             onPress={() => append({ reps: '', weight: '' })}
           />
         </ScrollView>
-        <Button label="Listo" onPress={handleSubmit(saveAndReturn)} />
+        <Button
+          label={isSaving ? 'Guardando…' : 'Listo'}
+          isLoading={isSaving}
+          onPress={handleSubmit(saveAndReturn)}
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { pauseQueries, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
 
@@ -78,6 +78,21 @@ it('keeps unsaved routine changes when adding an exercise', async () => {
     'value',
     false,
   );
+});
+
+it('saves the exercise only once when the button is pressed twice', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12' }]);
+
+  const saveButton = screen.getByRole('button', { name: 'Listo' });
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(saveButton);
+  await fireEvent.press(saveButton);
+  await act(async () => resumeQueries());
+
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  expect(await screen.findAllByText('Press de banca')).toHaveLength(1);
 });
 
 /** Turns on airplane mode. */
