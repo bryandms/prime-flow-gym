@@ -301,6 +301,23 @@ it('keeps the values and saves nothing when saving fails halfway', async () => {
   await expectNoExercises('Rutina A');
 });
 
+it('shows an error and a retry when the exercise cannot be loaded', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12', weight: '20' }]);
+  const exercise = await screen.findByRole('button', { name: 'Press de banca, 1 serie' });
+
+  runOnDatabase('ALTER TABLE planned_sets RENAME TO unreachable_sets');
+  await fireEvent.press(exercise);
+  expect(await screen.findByText('No se pudo cargar el ejercicio.')).toBeOnTheScreen();
+
+  runOnDatabase('ALTER TABLE unreachable_sets RENAME TO planned_sets');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  expect(savedSets()).toEqual([['1', '12', '20 kg']]);
+  expect(screen.queryByText('No se pudo cargar el ejercicio.')).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();

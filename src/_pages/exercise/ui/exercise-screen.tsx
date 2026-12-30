@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SetRow, SetTableHeader, type WeightUnit } from '@/entities/exercise';
-import { ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { LoadError, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import type { SavedExercise } from '../api/find-exercise';
 import { useSavedExercise } from '../model/use-saved-exercise';
@@ -11,11 +11,14 @@ import { useSavedExercise } from '../model/use-saved-exercise';
 export function ExerciseScreen() {
   const router = useRouter();
   const { routineExerciseId } = useLocalSearchParams<{ routineExerciseId: string }>();
-  const { exercise } = useSavedExercise(routineExerciseId);
+  const { exercise, hasLoadError, loadExercise } = useSavedExercise(routineExerciseId);
 
   return (
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title={exercise?.routineName ?? ''} onBack={() => router.back()} />
+      {hasLoadError && (
+        <LoadError message="No se pudo cargar el ejercicio." onRetry={loadExercise} />
+      )}
       {exercise && <SavedSets exercise={exercise} />}
     </SafeAreaView>
   );

@@ -1,15 +1,28 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { findExercise, type SavedExercise } from '../api/find-exercise';
 
 export function useSavedExercise(routineExerciseId: string) {
   const database = useSQLiteContext();
   const [exercise, setExercise] = useState<SavedExercise>();
+  const [hasLoadError, setHasLoadError] = useState(false);
+
+  const loadExercise = useCallback(
+    () =>
+      findExercise(database, routineExerciseId).then(
+        (savedExercise) => {
+          setExercise(savedExercise);
+          setHasLoadError(false);
+        },
+        () => setHasLoadError(true),
+      ),
+    [database, routineExerciseId],
+  );
 
   useEffect(() => {
-    findExercise(database, routineExerciseId).then(setExercise);
-  }, [database, routineExerciseId]);
+    loadExercise();
+  }, [loadExercise]);
 
-  return { exercise };
+  return { exercise, hasLoadError, loadExercise };
 }
