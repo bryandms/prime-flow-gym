@@ -20,7 +20,7 @@ type Routine = Omit<typeof routine, 'deleted_at'> & { deleted_at: string | null 
 
 beforeAll(startPostgres, 60_000);
 afterAll(stopPostgres);
-beforeEach(() => runSql('TRUNCATE gym.routines'));
+beforeEach(() => runSql('TRUNCATE gym.routines CASCADE'));
 
 it('keeps the newest version of a routine', async () => {
   const newest = { ...routine, name: 'Rutina nueva', updated_at: '2026-01-03T00:00:00.000Z' };
