@@ -24,7 +24,6 @@ const routineExercise = {
   routine_id: routine.id,
   exercise_id: exercise.id,
   position: 1,
-  weight_unit: 'lb',
   deleted_at: null,
   ...dates,
 };
@@ -34,6 +33,7 @@ const firstSet = {
   position: 1,
   reps: 12,
   weight: 22.5,
+  weight_unit: 'lb',
   deleted_at: null,
   ...dates,
 };
@@ -52,6 +52,12 @@ const changes = {
   planned_sets: [firstSet, secondSet],
 };
 
+/** What the apps from before each set had its own unit upload. */
+const changesWithUnitPerExercise = {
+  ...changes,
+  routine_exercises: [{ ...routineExercise, weight_unit: 'lb' }],
+};
+
 const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
 
 /** Postgres writes the dates of the rows above in another way. */
@@ -62,10 +68,10 @@ const serverDates = {
 
 type Changes = { [Table in keyof typeof changes]: object[] };
 
-/** The app uses version 2. Those from before exercises could change use the first one. */
+/** The app uses version 3. Those from before exercises could change use the first one. */
 const eachPush = it.each([
   ['v1', pushChangesWithoutEdits],
-  ['v2', pushChanges],
+  ['v3', pushChanges],
 ]);
 
 beforeAll(startPostgres, 60_000);
@@ -85,16 +91,13 @@ eachPush(
       { id: exercise.id, name: 'Press de banca' },
     ]);
     expect(
-      await runSql(
-        'SELECT id, routine_id, exercise_id, position, weight_unit FROM gym.routine_exercises',
-      ),
+      await runSql('SELECT id, routine_id, exercise_id, position FROM gym.routine_exercises'),
     ).toEqual([
       {
         id: routineExercise.id,
         routine_id: routine.id,
         exercise_id: exercise.id,
         position: 1,
-        weight_unit: 'lb',
       },
     ]);
     expect(
@@ -157,12 +160,13 @@ it('returns every row of the user, beyond 1_000', async () => {
     planned_sets: manySets,
   });
 
-  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes() AS reply');
+  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v3(0) AS reply');
 
   // One value in one row, which the row limit of Supabase cannot cut.
   expect(replies).toHaveLength(1);
   const { reply } = replies[0] as { reply: typeof changes };
   expect(reply).toEqual({
+    cursor: expect.any(Number),
     routines: expect.any(Array),
     exercises: [{ ...exercise, ...serverDates }],
     routine_exercises: [{ ...routineExercise, ...serverDates }],
@@ -196,9 +200,7 @@ it('does not let a user read the exercises of another or add to their routines',
   const borrowedExercise = { ...routineExercise, id: intrusion.id, routine_id: strangerRoutine.id };
   const strangerSet = { ...firstSet, id: '10000000-0000-4000-8000-00000000000d' };
 
-  expect(await runAsUser(users.stranger, 'SELECT gym.pull_changes() AS reply')).toEqual([
-    { reply: noChanges },
-  ]);
+  expect(await pullChanges(users.stranger, 0)).toEqual({ ...noChanges, cursor: 0 });
   await expect(
     pushChanges(users.stranger, {
       ...noChanges,
@@ -266,6 +268,31 @@ it('keeps the newest version of a set', async () => {
   ]);
 });
 
+it('keeps the weight and unit of the newest version of a set', async () => {
+  await pushChanges(users.owner, changes);
+
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [
+      { ...firstSet, weight: 25, weight_unit: 'kg', updated_at: '2026-01-03T00:00:00.000Z' },
+      { ...secondSet, weight: 30, weight_unit: 'kg', updated_at: '2025-12-31T00:00:00.000Z' },
+    ],
+  });
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...firstSet, weight: 45, updated_at: '2026-01-02T00:00:00.000Z' }],
+  });
+
+  const { planned_sets: savedSets } = await pullChanges(users.owner, 0);
+  expect(savedSets).toHaveLength(2);
+  expect(savedSets).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: firstSet.id, weight: 25, weight_unit: 'kg' }),
+      expect.objectContaining({ id: secondSet.id, weight: null, weight_unit: 'lb' }),
+    ]),
+  );
+});
+
 it('keeps a removed exercise deleted when a newer edit arrives', async () => {
   const deletedAt = '2026-01-02T00:00:00.000Z';
   await pushChanges(users.owner, changes);
@@ -281,16 +308,18 @@ it('keeps a removed exercise deleted when a newer edit arrives', async () => {
   const newerDate = '2026-01-03T00:00:00.000Z';
   await pushChanges(users.owner, {
     ...changes,
-    routine_exercises: [{ ...routineExercise, weight_unit: 'kg', updated_at: newerDate }],
-    planned_sets: [{ ...firstSet, reps: 5, updated_at: newerDate }],
+    routine_exercises: [{ ...routineExercise, updated_at: newerDate }],
+    planned_sets: [{ ...firstSet, reps: 5, weight_unit: 'kg', updated_at: newerDate }],
   });
 
-  expect(await runSql('SELECT weight_unit, deleted_at FROM gym.routine_exercises')).toEqual([
-    { weight_unit: 'lb', deleted_at: new Date(deletedAt) },
+  expect(await runSql('SELECT deleted_at FROM gym.routine_exercises')).toEqual([
+    { deleted_at: new Date(deletedAt) },
   ]);
-  expect(await runSql('SELECT reps, deleted_at FROM gym.planned_sets ORDER BY position')).toEqual([
-    { reps: 12, deleted_at: new Date(deletedAt) },
-    { reps: 10, deleted_at: null },
+  expect(
+    await runSql('SELECT reps, weight_unit, deleted_at FROM gym.planned_sets ORDER BY position'),
+  ).toEqual([
+    { reps: 12, weight_unit: 'lb', deleted_at: new Date(deletedAt) },
+    { reps: 10, weight_unit: 'lb', deleted_at: null },
   ]);
 });
 
@@ -367,12 +396,14 @@ it('does not let a user change or remove the exercises of another', async () => 
     ).rejects.toThrow('permission denied');
   }
 
-  expect(await runSql('SELECT id, weight_unit, deleted_at FROM gym.routine_exercises')).toEqual([
-    { id: routineExercise.id, weight_unit: 'lb', deleted_at: null },
+  expect(await runSql('SELECT id, deleted_at FROM gym.routine_exercises')).toEqual([
+    { id: routineExercise.id, deleted_at: null },
   ]);
-  expect(await runSql('SELECT id, reps, deleted_at FROM gym.planned_sets ORDER BY id')).toEqual([
-    { id: firstSet.id, reps: 12, deleted_at: null },
-    { id: secondSet.id, reps: 10, deleted_at: null },
+  expect(
+    await runSql('SELECT id, reps, weight_unit, deleted_at FROM gym.planned_sets ORDER BY id'),
+  ).toEqual([
+    { id: firstSet.id, reps: 12, weight_unit: 'lb', deleted_at: null },
+    { id: secondSet.id, reps: 10, weight_unit: 'lb', deleted_at: null },
   ]);
 });
 
@@ -446,8 +477,8 @@ it('does not advance the cursor for a change that lost the conflict', async () =
   await pushChanges(users.owner, {
     routines: [{ ...routine, name: 'Rutina vieja', updated_at: olderDate }],
     exercises: [{ ...exercise, name: 'Press viejo' }],
-    routine_exercises: [{ ...routineExercise, weight_unit: 'kg', updated_at: olderDate }],
-    planned_sets: [{ ...firstSet, reps: 1, updated_at: olderDate }],
+    routine_exercises: [{ ...routineExercise, updated_at: olderDate }],
+    planned_sets: [{ ...firstSet, reps: 1, weight_unit: 'kg', updated_at: olderDate }],
   });
 
   expect(await pullChanges(users.owner, cursor)).toEqual({ ...noChanges, cursor });
@@ -456,7 +487,7 @@ it('does not advance the cursor for a change that lost the conflict', async () =
 it('returns rows saved before this version', async () => {
   await stopPostgres();
   const applyThisVersion = await startPostgresBefore('20261230300000_download_changes.sql');
-  await pushChanges(users.owner, changes);
+  await pushChangesWithUnitPerExercise(users.owner, changesWithUnitPerExercise);
 
   await applyThisVersion();
 
@@ -488,11 +519,15 @@ it('does not return the changes of another user', async () => {
 });
 
 function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v2(changes => $1)', [JSON.stringify(batch)]);
+  return runAsUser(userId, 'SELECT gym.push_changes_v3(changes => $1)', [JSON.stringify(batch)]);
 }
 
 function pushChangesWithoutEdits(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes(changes => $1)', [JSON.stringify(batch)]);
+}
+
+function pushChangesWithUnitPerExercise(userId: string, batch: Changes) {
+  return runAsUser(userId, 'SELECT gym.push_changes_v2(changes => $1)', [JSON.stringify(batch)]);
 }
 
 type Download = typeof changes & { cursor: number };
@@ -500,7 +535,7 @@ type Download = typeof changes & { cursor: number };
 async function pullChanges(userId: string, previousCursor: number) {
   const [{ reply }] = await runAsUser(
     userId,
-    'SELECT gym.pull_changes_v2(previous_cursor => $1) AS reply',
+    'SELECT gym.pull_changes_v3(previous_cursor => $1) AS reply',
     [previousCursor],
   );
   return reply as Download;
