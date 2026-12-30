@@ -99,6 +99,8 @@ it('downloads everything once when updating from the previous version', async ()
   await openAppWithTwoRoutines();
   await screen.unmount();
   runOnDatabase(`
+    ALTER TABLE routine_exercises ADD COLUMN weight_unit TEXT NOT NULL DEFAULT 'kg';
+    ALTER TABLE planned_sets DROP COLUMN weight_unit;
     ALTER TABLE recoveries DROP COLUMN last_server_seq;
     PRAGMA user_version = 7;
   `);
@@ -257,8 +259,12 @@ it('updates an open exercise without unsaved changes', async () => {
     ['2', '10', '20', 'kg'],
   ]);
 
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
-  Object.assign(serverPlannedSets[0], { reps: 8, weight: 45, updated_at: laterDate });
+  Object.assign(serverPlannedSets[0], {
+    reps: 8,
+    weight: 45,
+    weight_unit: 'lb',
+    updated_at: laterDate,
+  });
   Object.assign(secondSet, { updated_at: laterDate, deleted_at: laterDate });
   serverPlannedSets.push({ ...serverPlannedSets[0], id: '6', position: 3, reps: 6 });
   await returnToApp();
@@ -305,8 +311,8 @@ it('saves the weight with the unit that was on screen', async () => {
   ]);
 
   const newestDate = '2026-01-03T00:00:00.000Z';
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: newestDate });
-  Object.assign(secondSet, { reps: 6, weight: 65, updated_at: newestDate });
+  Object.assign(firstSet, { weight_unit: 'lb', updated_at: newestDate });
+  Object.assign(secondSet, { reps: 6, weight: 65, weight_unit: 'lb', updated_at: newestDate });
   await returnToApp();
   const setsOnScreen = [
     ['1', '12', '22,5', 'kg'],
@@ -319,12 +325,11 @@ it('saves the weight with the unit that was on screen', async () => {
   await openExercise('Press de banca');
   expect(savedSets()).toEqual(setsOnScreen);
   await waitFor(() => expect(serverPlannedSets).toHaveLength(4));
-  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' });
   expect(serverPlannedSets).toEqual([
-    expect.objectContaining({ reps: 12, weight: 22.5, deleted_at: null }),
-    expect.objectContaining({ reps: 6, weight: 30, deleted_at: null }),
+    expect.objectContaining({ reps: 12, weight: 22.5, weight_unit: 'kg', deleted_at: null }),
+    expect.objectContaining({ reps: 6, weight: 30, weight_unit: 'kg', deleted_at: null }),
     expect.objectContaining({ id: '6', deleted_at: expect.any(String) }),
-    expect.objectContaining({ reps: 10, weight: 25, deleted_at: null }),
+    expect.objectContaining({ reps: 10, weight: 25, weight_unit: 'kg', deleted_at: null }),
   ]);
 });
 
@@ -444,7 +449,7 @@ it('keeps the weight on screen when only its unit was changed', async () => {
 
   expect(savedSets()).toEqual([['1', '8', '20', 'lb']]);
   await saveSets();
-  await waitFor(() => expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'lb' }));
+  await waitFor(() => expect(serverPlannedSets[0]).toMatchObject({ weight_unit: 'lb' }));
   expect(serverPlannedSets[0]).toMatchObject({ reps: 8, weight: 20 });
 });
 
@@ -456,10 +461,11 @@ it('keeps the weights on screen when a second download has another unit', async 
   await openEditor('Rutina A');
   await openExercise('Press de banca');
   await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '22,5');
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  Object.assign(serverPlannedSets[0], { weight_unit: 'lb', updated_at: laterDate });
+  Object.assign(secondSet, { weight_unit: 'lb', updated_at: laterDate });
   await returnToApp();
 
-  Object.assign(secondSet, { weight: 45, updated_at: laterDate });
+  Object.assign(secondSet, { weight: 45, updated_at: '2026-01-03T00:00:00.000Z' });
   await returnToApp();
 
   expect(savedSets()).toEqual([
@@ -467,8 +473,8 @@ it('keeps the weights on screen when a second download has another unit', async 
     ['2', '12', '20', 'kg'],
   ]);
   await saveSets();
-  await waitFor(() => expect(secondSet).toMatchObject({ weight: 20 }));
-  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' });
+  await waitFor(() => expect(secondSet).toMatchObject({ weight: 20, weight_unit: 'kg' }));
+  expect(serverPlannedSets[0]).toMatchObject({ weight: 22.5, weight_unit: 'kg' });
 });
 
 it.each([
@@ -478,7 +484,7 @@ it.each([
   },
   {
     change: 'changes the unit',
-    changeElsewhere: () => Object.assign(serverRoutineExercises[0], { weight_unit: 'lb' }),
+    changeElsewhere: () => Object.assign(serverPlannedSets[0], { weight_unit: 'lb' }),
   },
 ])('closes the undo of a removed set when a download $change', async ({ changeElsewhere }) => {
   backUpExercise();
@@ -583,21 +589,21 @@ it('does not upload when the session was rejected', async () => {
   expect(listUploads()).toEqual([]);
 });
 
-it('shows a new set without weight when it arrives with another unit', async () => {
+it('shows a new set with its weight when it arrives with another unit', async () => {
   backUpExercise();
   await openAppWithRoutine();
   await openEditor('Rutina A');
   await openExercise('Press de banca');
   await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '22,5');
 
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  Object.assign(serverPlannedSets[0], { weight_unit: 'lb', updated_at: laterDate });
   const newSet = { ...serverPlannedSets[0], id: '5', position: 2, reps: 6, weight: 100 };
   serverPlannedSets.push(newSet);
   await returnToApp();
 
   const setsOnScreen = [
     ['1', '12', '22,5', 'kg'],
-    ['2', '6', '', 'kg'],
+    ['2', '6', '100', 'lb'],
   ];
   expect(savedSets()).toEqual(setsOnScreen);
   // Leaving without saving changes nothing.
@@ -609,26 +615,32 @@ it('shows a new set without weight when it arrives with another unit', async () 
   ]);
 });
 
-it('saves without weight a new set that arrived with another unit', async () => {
+it('does not change a new set that arrived with another unit when saving', async () => {
   backUpExercise();
   await openAppWithRoutine();
   await openEditor('Rutina A');
   await openExercise('Press de banca');
   await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '22,5');
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  Object.assign(serverPlannedSets[0], { weight_unit: 'lb', updated_at: laterDate });
   const newSet = { ...serverPlannedSets[0], id: '5', position: 2, reps: 6, weight: 100 };
   serverPlannedSets.push(newSet);
   await returnToApp();
 
   await saveSets();
 
-  await waitFor(() => expect(newSet).toMatchObject({ reps: 6, weight: null }));
-  expect(serverPlannedSets[0]).toMatchObject({ weight: 22.5 });
-  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' });
+  await waitFor(() =>
+    expect(serverPlannedSets[0]).toMatchObject({ weight: 22.5, weight_unit: 'kg' }),
+  );
+  expect(newSet).toMatchObject({
+    reps: 6,
+    weight: 100,
+    weight_unit: 'lb',
+    updated_at: laterDate,
+  });
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([
     ['1', '12', '22,5', 'kg'],
-    ['2', '6', '', 'kg'],
+    ['2', '6', '100', 'lb'],
   ]);
 });
 
@@ -644,10 +656,35 @@ it('saves the unit with a weight changed offline', async () => {
 
   await recoverConnection();
 
-  await waitFor(() => expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' }));
+  await waitFor(() => expect(serverPlannedSets[0]).toMatchObject({ weight_unit: 'kg' }));
   expect(serverPlannedSets[0]).toMatchObject({ weight: 25 });
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([['1', '12', '25', 'kg']]);
+});
+
+it('keeps the unit of the other sets when one weight changes offline', async () => {
+  backUpExercise();
+  const secondSet = { ...serverPlannedSets[0], id: '5', position: 2 };
+  serverPlannedSets.push(secondSet);
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  const recoverConnection = await goOffline();
+  await openExercise('Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '25');
+  await saveSets();
+  Object.assign(secondSet, { weight: 45, weight_unit: 'lb', updated_at: laterDate });
+
+  await recoverConnection();
+
+  await waitFor(() =>
+    expect(serverPlannedSets[0]).toMatchObject({ weight: 25, weight_unit: 'kg' }),
+  );
+  expect(secondSet).toMatchObject({ weight: 45, weight_unit: 'lb', updated_at: laterDate });
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '25', 'kg'],
+    ['2', '12', '45', 'lb'],
+  ]);
 });
 
 it('saves the unit with a set added offline with weight', async () => {
@@ -664,11 +701,10 @@ it('saves the unit with a set added offline with weight', async () => {
   await recoverConnection();
 
   await waitFor(() => expect(serverPlannedSets).toHaveLength(2));
-  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' });
-  expect(serverPlannedSets[1]).toMatchObject({ weight: 25 });
+  expect(serverPlannedSets[1]).toMatchObject({ weight: 25, weight_unit: 'kg' });
 });
 
-it('does not save the unit when no weight was written', async () => {
+it('keeps the unit of a set when only its reps change offline', async () => {
   backUpExercise();
   serverPlannedSets.push({ ...serverPlannedSets[0], id: '5', position: 2 });
   await openAppWithRoutine();
@@ -678,14 +714,18 @@ it('does not save the unit when no weight was written', async () => {
   await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '8');
   await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
   await saveSets();
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  changeUnitElsewhere();
 
   await recoverConnection();
 
-  await waitFor(() => expect(serverPlannedSets[0]).toMatchObject({ reps: 8 }));
+  // The whole set wins, so the 45 lb of the other device are lost.
+  await waitFor(() =>
+    expect(serverPlannedSets[0]).toMatchObject({ reps: 8, weight: 20, weight_unit: 'kg' }),
+  );
   expect(serverPlannedSets[1]).toMatchObject({ deleted_at: expect.any(String) });
   expect(lastUpload().routine_exercises).toEqual([]);
-  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'lb' });
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '8', '20', 'kg']]);
 });
 
 it('shows the weights of the other device when the unit is again the saved one', async () => {
@@ -695,7 +735,7 @@ it('shows the weights of the other device when the unit is again the saved one',
   await returnToApp();
   expect(savedSets()).toEqual([
     ['1', '12', '20', 'lb'],
-    ['2', '12', '', 'lb'],
+    ['2', '12', '50', 'kg'],
   ]);
 
   await fireEvent.press(screen.getByRole('radio', { name: 'kg' }));
@@ -710,13 +750,12 @@ it('shows the weights of the other device when the unit is again the saved one',
   expect(serverPlannedSets.map(({ weight }) => weight)).toEqual([30, 50]);
 });
 
-it('shows the weight of a new set when a second download brings the unit back', async () => {
+it('shows the new weight and unit of a set that arrived with another unit', async () => {
   await openExerciseWithOneSet();
   const newSet = await receiveSetInPoundsWhileWriting();
 
   const newestDate = '2026-01-03T00:00:00.000Z';
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'kg', updated_at: newestDate });
-  Object.assign(newSet, { weight: 45, updated_at: newestDate });
+  Object.assign(newSet, { weight: 45, weight_unit: 'kg', updated_at: newestDate });
   await returnToApp();
 
   expect(savedSets()).toEqual([
@@ -728,7 +767,7 @@ it('shows the weight of a new set when a second download brings the unit back', 
   expect(newSet).toMatchObject({ weight: 45, updated_at: newestDate });
 });
 
-it('shows the weight of a new set when its unit is chosen, and keeps the written one', async () => {
+it('keeps the weight of a new set and the written one when a unit is chosen', async () => {
   await openExerciseWithOneSet();
   const newSet = await receiveSetInPoundsWhileWriting();
 
@@ -749,7 +788,7 @@ it('keeps the weights written after a download when the unit changes', async () 
   changeWeightsElsewhere();
   await returnToApp();
   await fireEvent.changeText(screen.getByLabelText('Peso en lb, serie 1'), '25');
-  await fireEvent.changeText(screen.getByLabelText('Peso en lb, serie 2'), '60');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 2'), '60');
   const writtenSets = [
     ['1', '12', '25', 'kg'],
     ['2', '12', '60', 'kg'],
@@ -765,7 +804,7 @@ it('keeps the weights written after a download when the unit changes', async () 
   await waitFor(() => expect(serverPlannedSets.map(({ weight }) => weight)).toEqual([25, 60]));
 });
 
-it('closes the undo of a set left without weight when its unit is chosen', async () => {
+it('restores a set that arrived with another unit after its unit is chosen', async () => {
   await openExerciseWithOneSet();
   await receiveSetInPoundsWhileWriting();
   await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
@@ -773,23 +812,26 @@ it('closes the undo of a set left without weight when its unit is chosen', async
 
   await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
 
-  // It would return empty, and saving would erase the weight of the other device.
-  expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeOnTheScreen();
   expect(savedSets()).toEqual([['1', '12', '22,5', 'lb']]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5', 'lb'],
+    ['2', '12', '100', 'lb'],
+  ]);
 });
 
-it('does not save the unit when a weight is cleared', async () => {
+it('keeps the unit of a set when its weight is cleared offline', async () => {
   await openExerciseWithOneSet();
   const recoverConnection = await goOffline();
   await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '');
   await saveSets();
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  changeUnitElsewhere();
 
   await recoverConnection();
 
   await waitFor(() => expect(serverPlannedSets[0]).toMatchObject({ weight: null }));
   expect(lastUpload().routine_exercises).toEqual([]);
-  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'lb' });
+  expect(serverPlannedSets[0]).toMatchObject({ weight_unit: 'kg' });
 });
 
 it('shows a weight from another device after the written one was undone', async () => {
@@ -815,7 +857,7 @@ it('keeps the unit of the weight written in a new set', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
   await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 2'), '25');
 
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  Object.assign(serverPlannedSets[0], { weight_unit: 'lb', updated_at: laterDate });
   await returnToApp();
 
   expect(savedSets()).toEqual([
@@ -846,8 +888,7 @@ function changeRoutinesElsewhere() {
 }
 
 function changeUnitElsewhere() {
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
-  Object.assign(serverPlannedSets[0], { weight: 45, updated_at: laterDate });
+  Object.assign(serverPlannedSets[0], { weight: 45, weight_unit: 'lb', updated_at: laterDate });
 }
 
 async function expectRoutinesChangedElsewhere() {
@@ -871,7 +912,6 @@ function backUpExercise() {
     routine_id: '1',
     exercise_id: '2',
     position: 1,
-    weight_unit: 'kg',
     ...dates,
   });
   serverPlannedSets.push({
@@ -880,6 +920,7 @@ function backUpExercise() {
     position: 1,
     reps: 12,
     weight: 20,
+    weight_unit: 'kg',
     ...dates,
   });
 }
@@ -964,16 +1005,22 @@ function changeWeightsElsewhere() {
   serverPlannedSets.push({ ...serverPlannedSets[0], id: '5', position: 2, weight: 50 });
 }
 
-/** The first set has 22,5 kg written when another one of 100 lb arrives, which is shown empty. */
+/** The first set has 22,5 kg written when the other device changes to lb and adds one of 100 lb. */
 async function receiveSetInPoundsWhileWriting() {
   await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '22,5');
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
-  const newSet = { ...serverPlannedSets[0], id: '5', position: 2, weight: 100 };
+  const newSet = {
+    ...serverPlannedSets[0],
+    id: '5',
+    position: 2,
+    weight: 100,
+    weight_unit: 'lb',
+  };
+  Object.assign(serverPlannedSets[0], { weight_unit: 'lb', updated_at: laterDate });
   serverPlannedSets.push(newSet);
   await returnToApp();
   expect(savedSets()).toEqual([
     ['1', '12', '22,5', 'kg'],
-    ['2', '12', '', 'kg'],
+    ['2', '12', '100', 'lb'],
   ]);
   return newSet;
 }

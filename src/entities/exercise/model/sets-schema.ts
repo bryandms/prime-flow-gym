@@ -2,8 +2,6 @@ import { z } from 'zod';
 
 import { WEIGHT_UNITS } from './weight-unit';
 
-export const EMPTY_SET = { reps: '', weight: '' };
-
 const REPS_MESSAGE = 'Escribe repeticiones entre 1 y 999.';
 const WEIGHT_MESSAGE = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
 
@@ -22,12 +20,14 @@ const setSchema = z.object({
     .regex(/^(\d+([.,]\d{0,2})?|[.,]\d{1,2})?$/, WEIGHT_MESSAGE)
     .transform((text) => (text === '' ? null : Number(text.replace(',', '.'))))
     .pipe(z.number().min(0.01, WEIGHT_MESSAGE).max(999.99, WEIGHT_MESSAGE).nullable()),
+  weightUnit: z.enum(WEIGHT_UNITS),
 });
 
 export const setsSchema = z.object({
-  weightUnit: z.enum(WEIGHT_UNITS),
   sets: z.array(setSchema).min(1, 'Agrega al menos una serie.'),
 });
 
 export type SetsInput = z.input<typeof setsSchema>;
 export type SetsValues = z.output<typeof setsSchema>;
+
+export const EMPTY_SET: SetsInput['sets'][number] = { reps: '', weight: '', weightUnit: 'kg' };

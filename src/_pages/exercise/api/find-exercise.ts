@@ -2,20 +2,24 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { WeightUnit } from '@/entities/exercise';
 
-export type SavedSet = { id: string; reps: number; weight: number | null };
+export type SavedSet = {
+  id: string;
+  reps: number;
+  weight: number | null;
+  weightUnit: WeightUnit;
+};
 
 export type SavedExercise = {
   id: string;
   name: string;
   routineId: string;
   routineName: string;
-  weightUnit: WeightUnit;
   sets: SavedSet[];
   isRemoved: boolean;
   isRoutineDeleted: boolean;
 };
 
-type ExerciseRow = Pick<SavedExercise, 'name' | 'routineId' | 'routineName' | 'weightUnit'> & {
+type ExerciseRow = Pick<SavedExercise, 'name' | 'routineId' | 'routineName'> & {
   isRemoved: number;
   isRoutineDeleted: number;
 };
@@ -26,7 +30,7 @@ export async function findExercise(
 ): Promise<SavedExercise> {
   const exercise = await database.getFirstAsync<ExerciseRow>(
     `SELECT exercises.name, routines.id AS routineId, routines.name AS routineName,
-       weight_unit AS weightUnit, routine_exercises.deleted_at IS NOT NULL AS isRemoved,
+       routine_exercises.deleted_at IS NOT NULL AS isRemoved,
        routines.deleted_at IS NOT NULL AS isRoutineDeleted
      FROM routine_exercises
      JOIN exercises ON exercises.id = routine_exercises.exercise_id
@@ -38,7 +42,7 @@ export async function findExercise(
 
   // Two devices can give the same position to different sets, so the id decides.
   const sets = await database.getAllAsync<SavedSet>(
-    `SELECT id, reps, weight
+    `SELECT id, reps, weight, weight_unit AS weightUnit
      FROM planned_sets
      WHERE routine_exercise_id = ? AND deleted_at IS NULL
      ORDER BY position, id`,

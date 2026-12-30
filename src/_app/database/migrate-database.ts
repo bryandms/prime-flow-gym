@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 8;
+const DATABASE_VERSION = 9;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -27,6 +27,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
     if (currentVersion < 6) await acceptAnyTableInOutbox(database);
     if (currentVersion < 7) await addExerciseDeletionDates(database);
     if (currentVersion < 8) await addDownloadCursor(database);
+    if (currentVersion < 9) await moveWeightUnitToSets(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -131,4 +132,16 @@ function addDownloadCursor(database: SQLiteDatabase) {
   return database.execAsync(
     'ALTER TABLE recoveries ADD COLUMN last_server_seq INTEGER NOT NULL DEFAULT 0',
   );
+}
+
+function moveWeightUnitToSets(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE planned_sets ADD COLUMN weight_unit TEXT NOT NULL DEFAULT 'kg';
+    UPDATE planned_sets SET weight_unit = (
+      SELECT routine_exercises.weight_unit
+      FROM routine_exercises
+      WHERE routine_exercises.id = planned_sets.routine_exercise_id
+    );
+    ALTER TABLE routine_exercises DROP COLUMN weight_unit;
+  `);
 }

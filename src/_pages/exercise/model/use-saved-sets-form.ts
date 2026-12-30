@@ -20,7 +20,11 @@ export function useSavedSetsForm(exercise: SavedExercise) {
   const { control, getValues, reset, trigger } = form;
   const { isSubmitted, isSubmitting, isSubmitSuccessful } = form.formState;
   const isSaving = isSubmitting || isSubmitSuccessful;
-  const weightUnit = useWatch({ control, name: 'weightUnit' });
+  const weightUnits = useWatch({
+    control,
+    name: 'sets',
+    compute: (sets) => sets.map(({ weightUnit }) => weightUnit),
+  });
 
   // Also after choosing another unit: the weights of the other device may be hidden until then.
   useEffect(() => {
@@ -29,7 +33,7 @@ export function useSavedSetsForm(exercise: SavedExercise) {
 
     const previous = toSetsInput(loadedExercise.current);
     const incoming = toSetsInput(exercise);
-    const shown = { weightUnit, sets: getValues('sets') };
+    const shown = { sets: getValues('sets') };
     loadedExercise.current = exercise;
     const hasChanged = JSON.stringify(previous) !== JSON.stringify(incoming);
     const hidesWeights = hidesSavedWeights(shown, {
@@ -49,7 +53,7 @@ export function useSavedSetsForm(exercise: SavedExercise) {
     reset(merged.values, { keepIsSubmitted: true });
     setVersion((current) => current + 1);
     if (isSubmitted) trigger();
-  }, [exercise, weightUnit, isSaving, isSubmitted, getValues, reset, trigger]);
+  }, [exercise, weightUnits, isSaving, isSubmitted, getValues, reset, trigger]);
 
   return { form, loadedExercise, version };
 }

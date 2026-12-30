@@ -507,7 +507,6 @@ it('backs up an exercise with its sets after creating it', async () => {
       routine_id: serverRoutines[0].id,
       exercise_id: serverExercises[0].id,
       position: 1,
-      weight_unit: 'lb',
     }),
   ]);
   const routineExerciseId = serverRoutineExercises[0].id;
@@ -517,12 +516,14 @@ it('backs up an exercise with its sets after creating it', async () => {
       position: 1,
       reps: 12,
       weight: 22.5,
+      weight_unit: 'lb',
     }),
     expect.objectContaining({
       routine_exercise_id: routineExerciseId,
       position: 2,
       reps: 10,
       weight: null,
+      weight_unit: 'lb',
     }),
   ]);
 });
@@ -557,11 +558,23 @@ it('backs up exercises created before this version', async () => {
 
   expect(serverExercises).toEqual([expect.objectContaining({ id: '2', name: 'Press de banca' })]);
   expect(serverRoutineExercises).toEqual([
-    expect.objectContaining({ routine_id: '1', exercise_id: '2', position: 1, weight_unit: 'lb' }),
+    expect.objectContaining({ routine_id: '1', exercise_id: '2', position: 1 }),
   ]);
   expect(serverPlannedSets).toEqual([
-    expect.objectContaining({ routine_exercise_id: '3', position: 1, reps: 12, weight: 22.5 }),
-    expect.objectContaining({ routine_exercise_id: '3', position: 2, reps: 10, weight: null }),
+    expect.objectContaining({
+      routine_exercise_id: '3',
+      position: 1,
+      reps: 12,
+      weight: 22.5,
+      weight_unit: 'lb',
+    }),
+    expect.objectContaining({
+      routine_exercise_id: '3',
+      position: 2,
+      reps: 10,
+      weight: null,
+      weight_unit: 'lb',
+    }),
   ]);
   expect(listUploads()).toHaveLength(1);
 });
@@ -989,19 +1002,16 @@ it('backs up offline set changes when the connection returns', async () => {
   await recoverConnection();
   await waitFor(() => expect(serverPlannedSets).toHaveLength(4));
 
-  expect(serverRoutineExercises).toEqual([
-    expect.objectContaining({ weight_unit: 'lb', deleted_at: null }),
-  ]);
+  const inPounds = { weight_unit: 'lb', deleted_at: null };
   expect(serverPlannedSets).toEqual([
-    expect.objectContaining({ position: 1, reps: 12, weight: 20, deleted_at: null }),
-    expect.objectContaining({ position: 2, reps: 6, weight: 25, deleted_at: null }),
+    expect.objectContaining({ position: 1, reps: 12, weight: 20, ...inPounds }),
+    expect.objectContaining({ position: 2, reps: 6, weight: 25, ...inPounds }),
     expect.objectContaining({ reps: 8, weight: 30, deleted_at: expect.any(String) }),
-    expect.objectContaining({ position: 3, reps: 6, weight: null, deleted_at: null }),
+    expect.objectContaining({ position: 3, reps: 6, weight: null, ...inPounds }),
   ]);
-  const [firstSetId, ...changedSetIds] = serverPlannedSets.map(({ id }) => id);
+  // The unit changed in every set, also in the one without other changes.
   const uploadedSetIds = lastUpload().planned_sets.map(({ id }) => id);
-  expect(uploadedSetIds.sort()).toEqual(changedSetIds.sort());
-  expect(uploadedSetIds).not.toContain(firstSetId);
+  expect(uploadedSetIds.sort()).toEqual(serverPlannedSets.map(({ id }) => id).sort());
 });
 
 it('does not record a change when no set was edited', async () => {
@@ -1281,15 +1291,20 @@ it('applies changes made elsewhere when signing in again', async () => {
   await fireEvent.changeText(repsInput(3), '7');
   await saveSets();
   await screen.unmount();
-  const [benchPress, flyes] = serverRoutineExercises;
+  const [, flyes] = serverRoutineExercises;
   const [firstSet, secondSet, thirdSet, fourthSet] = serverPlannedSets;
-  Object.assign(benchPress, { weight_unit: 'lb', updated_at: laterDate });
   Object.assign(flyes, { updated_at: laterDate, deleted_at: laterDate });
   Object.assign(firstSet, { updated_at: laterDate, deleted_at: laterDate });
-  Object.assign(secondSet, { position: 4, reps: 5, weight: null, updated_at: laterDate });
-  Object.assign(fourthSet, { position: 2, updated_at: laterDate });
+  Object.assign(secondSet, {
+    position: 4,
+    reps: 5,
+    weight: null,
+    weight_unit: 'lb',
+    updated_at: laterDate,
+  });
+  Object.assign(fourthSet, { position: 2, weight_unit: 'lb', updated_at: laterDate });
   // An older version does not replace the one on the phone.
-  Object.assign(thirdSet, { reps: 1, updated_at: firstDate });
+  Object.assign(thirdSet, { reps: 1, weight_unit: 'lb', updated_at: firstDate });
 
   await recoverConnection();
   // The download ends first, so it still misses the change made on the phone.
@@ -1306,7 +1321,7 @@ it('applies changes made elsewhere when signing in again', async () => {
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([
     ['1', '6', '35', 'lb'],
-    ['2', '7', '30', 'lb'],
+    ['2', '7', '30', 'kg'],
     ['3', '5', '', 'lb'],
   ]);
 });
@@ -1383,9 +1398,10 @@ it('does not overwrite values from another device that were not edited', async (
   await waitFor(() => expect(serverPlannedSets).toHaveLength(3));
   const finishRecovery = await reopenDuringRecovery('Rutina A');
   await openExercise('Press de banca');
-  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
-  Object.assign(serverPlannedSets[1], { reps: 5, updated_at: laterDate });
-  Object.assign(serverPlannedSets[2], { weight: 45, updated_at: laterDate });
+  const changeInPounds = { weight_unit: 'lb', updated_at: laterDate };
+  Object.assign(serverPlannedSets[0], changeInPounds);
+  Object.assign(serverPlannedSets[1], { reps: 5, ...changeInPounds });
+  Object.assign(serverPlannedSets[2], { weight: 45, ...changeInPounds });
   await finishRecovery();
 
   await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
@@ -1399,7 +1415,7 @@ it('does not overwrite values from another device that were not edited', async (
   ]);
   await waitFor(() => expect(serverPlannedSets[2]).toMatchObject({ reps: 6, weight: 45 }));
   expect(serverPlannedSets[1]).toMatchObject({ reps: 5, weight: 25, deleted_at: null });
-  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'lb' });
+  expect(serverPlannedSets.map((set) => set.weight_unit)).toEqual(['lb', 'lb', 'lb']);
 });
 
 it('lists an exercise whose sets were all removed, to add sets or remove it', async () => {
@@ -1579,7 +1595,6 @@ function backUpExercise(routineId: string) {
     routine_id: routineId,
     exercise_id: '2',
     position: 1,
-    weight_unit: 'kg',
     deleted_at: null,
     ...dates,
   });
@@ -1589,6 +1604,7 @@ function backUpExercise(routineId: string) {
     position: 1,
     reps: 12,
     weight: 20,
+    weight_unit: 'kg',
     deleted_at: null,
     ...dates,
   });

@@ -12,7 +12,7 @@ type ChangedRow = { id: string };
 
 /**
  * Writes only what the user changed since the exercise was loaded: a download may have saved newer
- * values meanwhile, which the user never saw. A weight takes its unit with it.
+ * values meanwhile, which the user never saw. A weight and its unit are always saved together.
  */
 export async function saveSets(database: SQLiteDatabase, { loaded, edited }: EditedExercise) {
   const now = new Date().toISOString();
@@ -20,25 +20,10 @@ export async function saveSets(database: SQLiteDatabase, { loaded, edited }: Edi
   const removedSets = loaded.sets.filter(({ id }) => !keptIds.has(id));
   const newSets = edited.sets
     .filter(({ savedId }) => savedId === undefined)
-    .map(({ reps, weight }) => ({ id: randomUUID(), reps, weight }));
+    .map(({ reps, weight, weightUnit }) => ({ id: randomUUID(), reps, weight, weightUnit }));
   const setChanges = listSetChanges({ loaded, edited });
-  // A weight means nothing without its unit, which another device may have changed meanwhile.
-  const hasWrittenWeights =
-    setChanges.some(({ hasNewWeight, weight }) => hasNewWeight && weight !== null) ||
-    newSets.some(({ weight }) => weight !== null);
 
   await saveWithBackup(database, async () => {
-    const changedExercises: ChangedRow[] = [];
-    if (edited.weightUnit !== loaded.weightUnit || hasWrittenWeights) {
-      changedExercises.push(
-        ...(await saveWeightUnit(database, {
-          id: loaded.id,
-          weightUnit: edited.weightUnit,
-          now,
-        })),
-      );
-    }
-
     const changedSets: ChangedRow[] = [];
     for (const { id } of removedSets) {
       changedSets.push(...(await removeSet(database, { id, now })));
@@ -58,10 +43,7 @@ export async function saveSets(database: SQLiteDatabase, { loaded, edited }: Edi
       });
     }
 
-    return [
-      ...changedExercises.map(({ id }) => ({ table: 'routine_exercises', id })),
-      ...[...changedSets, ...newSets].map(({ id }) => ({ table: 'planned_sets', id })),
-    ];
+    return [...changedSets, ...newSets].map(({ id }) => ({ table: 'planned_sets', id }));
   });
 }
 
@@ -69,27 +51,15 @@ type SetChange = SavedSet & { hasNewReps: boolean; hasNewWeight: boolean };
 
 function listSetChanges({ loaded, edited }: EditedExercise): SetChange[] {
   const editedSets = new Map(edited.sets.map((set) => [set.savedId, set]));
-  return loaded.sets.flatMap(({ id, reps, weight }) => {
+  return loaded.sets.flatMap(({ id, reps, weight, weightUnit }) => {
     const editedSet = editedSets.get(id);
     if (!editedSet) return [];
 
     const hasNewReps = editedSet.reps !== reps;
-    const hasNewWeight = editedSet.weight !== weight;
+    const hasNewWeight = editedSet.weight !== weight || editedSet.weightUnit !== weightUnit;
     if (!hasNewReps && !hasNewWeight) return [];
-    return [{ id, reps: editedSet.reps, weight: editedSet.weight, hasNewReps, hasNewWeight }];
+    return [{ ...editedSet, id, hasNewReps, hasNewWeight }];
   });
-}
-
-type UnitChange = Pick<SavedExercise, 'id' | 'weightUnit'> & { now: string };
-
-function saveWeightUnit(database: SQLiteDatabase, { id, weightUnit, now }: UnitChange) {
-  return database.getAllAsync<ChangedRow>(
-    `UPDATE routine_exercises
-     SET weight_unit = $weightUnit, updated_at = ${NEXT_UPDATE_DATE}
-     WHERE id = $id AND deleted_at IS NULL
-     RETURNING id`,
-    { $id: id, $weightUnit: weightUnit, $now: now },
-  );
 }
 
 /** Keeps the row marked as deleted: the backup needs it, and a recovery cannot bring it back. */
@@ -105,12 +75,13 @@ function removeSet(database: SQLiteDatabase, { id, now }: { id: string; now: str
 
 function changeSet(
   database: SQLiteDatabase,
-  { id, reps, weight, hasNewReps, hasNewWeight, now }: SetChange & { now: string },
+  { id, reps, weight, weightUnit, hasNewReps, hasNewWeight, now }: SetChange & { now: string },
 ) {
   return database.getAllAsync<ChangedRow>(
     `UPDATE planned_sets
      SET reps = iif($hasNewReps, $reps, reps),
        weight = iif($hasNewWeight, $weight, weight),
+       weight_unit = iif($hasNewWeight, $weightUnit, weight_unit),
        updated_at = ${NEXT_UPDATE_DATE}
      WHERE id = $id AND deleted_at IS NULL
      RETURNING id`,
@@ -118,6 +89,7 @@ function changeSet(
       $id: id,
       $reps: reps,
       $weight: weight,
+      $weightUnit: weightUnit,
       $hasNewReps: hasNewReps ? 1 : 0,
       $hasNewWeight: hasNewWeight ? 1 : 0,
       $now: now,

@@ -4,7 +4,11 @@ import { colors, fonts, fontSizes, opacities, radii, spacing } from '@/shared/ui
 
 import { WEIGHT_UNITS, type WeightUnit } from '../model/weight-unit';
 
-type WeightUnitSelectorProps = { value: WeightUnit; onChange: (unit: WeightUnit) => void };
+type WeightUnitSelectorProps = {
+  /** Undefined when the sets have different units. */
+  value: WeightUnit | undefined;
+  onChange: (unit: WeightUnit) => void;
+};
 
 export function WeightUnitSelector({ value, onChange }: WeightUnitSelectorProps) {
   return (
