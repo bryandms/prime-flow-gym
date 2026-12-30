@@ -1,10 +1,11 @@
 import { useController, type Control } from 'react-hook-form';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
-import { SetRow, type WeightUnit } from '@/entities/exercise';
 import { ErrorMessage, IconButton, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
 import type { SetsInput, SetsValues } from '../model/sets-schema';
+import type { WeightUnit } from '../model/weight-unit';
+import { SetRow } from './set-table';
 
 type SetFieldsProps = {
   control: Control<SetsInput, unknown, SetsValues>;

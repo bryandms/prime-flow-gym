@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-import { WEIGHT_UNITS } from '@/entities/exercise';
+import { WEIGHT_UNITS } from './weight-unit';
+
+export const EMPTY_SET = { reps: '', weight: '' };
 
 const REPS_MESSAGE = 'Escribe repeticiones entre 1 y 999.';
 const WEIGHT_MESSAGE = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
