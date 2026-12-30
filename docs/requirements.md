@@ -85,7 +85,9 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 
 - Every action works without internet and is saved on the device immediately.
 - Pending changes sync when the connection returns, without duplicates.
-- Conflicts between devices, failed operations and deletions are handled.
+- Changes made on another device appear when opening the app, when returning to it and when the connection returns, also on the screen that is open, without losing what the user is writing.
+- If the same thing changed on two devices, the newest change wins, and a deletion always wins.
+- If the open routine or exercise was deleted on another device, the screen says so.
 - Workouts sync when finished. A workout in progress exists only on its device.
 
 ## 11. Experience
@@ -101,6 +103,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 | Invalid field                                                 | Message under the field                            | When corrected                  |
 | An action on the screen failed, such as saving                | Message above its button                           | On retry                        |
 | The screen could not load                                     | Message in place of the content, with "Reintentar" | When loaded                     |
+| What was open was deleted on another device                   | Message in place of the content                    | When going back                 |
 | An action finished without a visible result, or can be undone | Snackbar                                           | On its own, after a few seconds |
 | Destructive action that cannot be undone                      | Confirmation dialog                                | When decided                    |
 | Offline, or changes waiting to sync                           | Discreet fixed text                                | When solved                     |

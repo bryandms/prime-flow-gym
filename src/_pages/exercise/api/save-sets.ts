@@ -11,7 +11,7 @@ type EditedExercise = { loaded: SavedExercise; edited: SetsValues };
 type ChangedRow = { id: string };
 
 /**
- * Writes only what the user changed since the exercise was loaded: a recovery may have saved newer
+ * Writes only what the user changed since the exercise was loaded: a download may have saved newer
  * values meanwhile, which the user never saw.
  */
 export async function saveSets(database: SQLiteDatabase, { loaded, edited }: EditedExercise) {

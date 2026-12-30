@@ -12,7 +12,6 @@ export function ExerciseScreen() {
   const router = useRouter();
   const { routineExerciseId } = useLocalSearchParams<{ routineExerciseId: string }>();
   const { exercise, hasLoadError, loadExercise } = useSavedExercise(routineExerciseId);
-
   const isDeleted = exercise && (exercise.isRemoved || exercise.isRoutineDeleted);
 
   return (
