@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useWorkout } from '@/entities/workout';
+import { WorkoutLoadError, useWorkout } from '@/entities/workout';
 import { Button, colors, spacing } from '@/shared/ui';
 
 import { WorkoutDuration } from './workout-duration';
@@ -11,16 +11,19 @@ import { WorkoutResults } from './workout-results';
 export function WorkoutSummaryScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { workout } = useWorkout(id);
-
-  if (!workout?.finishedAt) return null;
+  const { workout, hasLoadError, loadWorkout } = useWorkout(id);
 
   return (
     <SafeAreaView edges={['right', 'bottom', 'left']} style={styles.screen}>
-      <ScrollView style={styles.scroll}>
-        <WorkoutDuration workout={workout} finishedAt={new Date(workout.finishedAt)} />
-        <WorkoutResults workout={workout} />
-      </ScrollView>
+      <View style={styles.content}>
+        {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
+        {workout?.finishedAt && (
+          <ScrollView>
+            <WorkoutDuration workout={workout} finishedAt={new Date(workout.finishedAt)} />
+            <WorkoutResults workout={workout} />
+          </ScrollView>
+        )}
+      </View>
       <View style={styles.footer}>
         <Button label="Listo" onPress={() => router.dismissTo('/')} />
       </View>
@@ -33,7 +36,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  scroll: {
+  content: {
     flex: 1,
   },
   footer: {

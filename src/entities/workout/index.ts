@@ -9,3 +9,4 @@ export { useWorkout } from './model/use-workout';
 export { formatDuration } from './model/workout-duration';
 export { ElapsedTime } from './ui/elapsed-time';
 export { PlatesBar } from './ui/plates-bar';
+export { WorkoutLoadError } from './ui/workout-load-error';

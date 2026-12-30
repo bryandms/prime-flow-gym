@@ -596,6 +596,31 @@ it('keeps the workout in progress when finishing fails', async () => {
   expect(await screen.findByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
 });
 
+it('shows an error and a retry when the workout cannot be loaded', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await press('Volver');
+  await screen.findByRole('button', { name: 'Continuar entrenamiento' });
+
+  hideWorkoutSets();
+  await press('Continuar entrenamiento');
+  await expectLoadErrorAndRetry();
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+
+  hideWorkoutSets();
+  await fireEvent.press(screen.getByRole('button', { name: /^Press de banca, / }));
+  await expectLoadErrorAndRetry();
+  expect(await screen.findByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  expect(setLabels()).toHaveLength(2);
+
+  hideWorkoutSets();
+  await press('Finalizar');
+  await confirmFinish();
+  await expectLoadErrorAndRetry();
+  expect(await screen.findByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -801,4 +826,17 @@ function plannedSets() {
       reps.props.value,
       screen.getByLabelText(`Peso en kg, serie ${index + 1}`).props.value,
     ]);
+}
+
+function hideWorkoutSets() {
+  runOnDatabase('ALTER TABLE workout_sets RENAME TO unreachable_sets');
+}
+
+/** Retries after the sets can be read again. */
+async function expectLoadErrorAndRetry() {
+  const loadError = 'No se pudo cargar el entrenamiento.';
+  expect(await screen.findByText(loadError)).toBeOnTheScreen();
+  runOnDatabase('ALTER TABLE unreachable_sets RENAME TO workout_sets');
+  await press('Reintentar');
+  await waitFor(() => expect(screen.queryByText(loadError)).not.toBeOnTheScreen());
 }

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ElapsedTime, useWorkout } from '@/entities/workout';
+import { ElapsedTime, WorkoutLoadError, useWorkout } from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, spacing } from '@/shared/ui';
 
@@ -14,7 +14,7 @@ export function WorkoutExerciseScreen() {
     id: string;
     workoutExerciseId: string;
   }>();
-  const { workout, loadWorkout } = useWorkout(id);
+  const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
   const exercise = workout?.exercises.find((candidate) => candidate.id === workoutExerciseId);
 
@@ -38,6 +38,7 @@ export function WorkoutExerciseScreen() {
         onBack={() => router.back()}
       />
       <FinishError workoutFinish={workoutFinish} />
+      {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
       {workout && exercise && (
         <SetLog workout={workout} exercise={exercise} onSaved={loadWorkout} />
       )}

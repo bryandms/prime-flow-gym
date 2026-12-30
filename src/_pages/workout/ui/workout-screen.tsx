@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ElapsedTime, PlatesBar, useWorkout } from '@/entities/workout';
+import { ElapsedTime, PlatesBar, WorkoutLoadError, useWorkout } from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
@@ -11,7 +11,7 @@ import { ExerciseRow } from './exercise-row';
 export function WorkoutScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { workout } = useWorkout(id);
+  const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
 
   return (
@@ -21,6 +21,7 @@ export function WorkoutScreen() {
         action={workout && <ElapsedTime workout={workout} />}
         onBack={() => router.back()}
       />
+      {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
       {workout && (
         <>
           <ScrollView contentContainerStyle={styles.content}>

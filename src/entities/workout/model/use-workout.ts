@@ -8,12 +8,26 @@ export function useWorkout(id: string) {
   const database = useSQLiteContext();
   const isFocused = useIsFocused();
   const [workout, setWorkout] = useState<Workout>();
+  const [hasLoadError, setHasLoadError] = useState(false);
 
-  const loadWorkout = useCallback(() => findWorkout(database, id).then(setWorkout), [database, id]);
+  const loadWorkout = useCallback(
+    () =>
+      findWorkout(database, id).then(
+        (savedWorkout) => {
+          setWorkout(savedWorkout);
+          setHasLoadError(false);
+        },
+        () => {
+          setWorkout(undefined);
+          setHasLoadError(true);
+        },
+      ),
+    [database, id],
+  );
 
   useEffect(() => {
     if (isFocused) loadWorkout();
   }, [isFocused, loadWorkout]);
 
-  return { workout, loadWorkout };
+  return { workout, hasLoadError, loadWorkout };
 }
