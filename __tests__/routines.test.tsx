@@ -623,6 +623,17 @@ it('keeps showing the progress while a recovery is running', async () => {
   expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
 });
 
+it('keeps the sync notice when every routine is unavailable and the recovery fails', async () => {
+  loseConnection();
+  await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine('Rutina A');
+  await changeAvailability('Rutina A', false);
+
+  expect(await screen.findByText('No disponibles (1)')).toBeOnTheScreen();
+  expect(await screen.findByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.getByText(PENDING_NOTICE)).toBeOnTheScreen();
+});
+
 it('renews an expired session and backs up pending routines', async () => {
   startWithPreviousVersion();
   startWithExpiredSession();

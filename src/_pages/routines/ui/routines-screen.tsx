@@ -21,9 +21,9 @@ export function RoutinesScreen() {
     hasLoadError,
     hasNextPageError,
   } = loadedRoutines;
-  const isEmpty = routines?.length === 0;
-  const showsError = hasLoadError || (isEmpty && hasRecoveryError) || hasNextPageError;
-  const hasNoRoutines = isEmpty && unavailableCount === 0 && !isRecovering && !hasRecoveryError;
+  const hasNoSavedRoutines = routines?.length === 0 && unavailableCount === 0;
+  const showsError = hasLoadError || (hasNoSavedRoutines && hasRecoveryError) || hasNextPageError;
+  const hasNoRoutines = hasNoSavedRoutines && !isRecovering && !hasRecoveryError;
 
   return (
     <SafeAreaView style={styles.screen}>
