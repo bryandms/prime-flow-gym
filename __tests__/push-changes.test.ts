@@ -164,6 +164,61 @@ it('returns every row of the user, beyond 1_000', async () => {
   expect(reply.planned_sets).toContainEqual({ ...firstSet, ...serverDates, id: manySets[0].id });
 });
 
+it('does not let a user read the exercises of another or add to their routines', async () => {
+  await pushChanges(users.owner, changes);
+  const strangerExercise = {
+    ...exercise,
+    id: '10000000-0000-4000-8000-00000000000b',
+    name: 'Fondos',
+  };
+  const intrusion = {
+    ...routineExercise,
+    id: '10000000-0000-4000-8000-00000000000c',
+    exercise_id: strangerExercise.id,
+  };
+  const strangerSet = { ...firstSet, id: '10000000-0000-4000-8000-00000000000d' };
+  const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
+
+  expect(await runAsUser(users.stranger, 'SELECT gym.pull_changes() AS reply')).toEqual([
+    { reply: noChanges },
+  ]);
+  await expect(
+    pushChanges(users.stranger, {
+      ...noChanges,
+      exercises: [strangerExercise],
+      routine_exercises: [intrusion],
+    }),
+  ).rejects.toThrow('foreign key');
+  await expect(
+    pushChanges(users.stranger, { ...noChanges, planned_sets: [strangerSet] }),
+  ).rejects.toThrow('foreign key');
+  const rowsForOwner = {
+    exercises: strangerExercise,
+    routine_exercises: { ...intrusion, exercise_id: exercise.id },
+    planned_sets: strangerSet,
+  };
+  for (const [table, row] of Object.entries(rowsForOwner)) {
+    expect(await runAsUser(users.stranger, `SELECT id FROM gym.${table}`)).toEqual([]);
+    await expect(
+      runAsUser(
+        users.stranger,
+        `INSERT INTO gym.${table}
+         SELECT (jsonb_populate_record(null::gym.${table}, $1)).*`,
+        [JSON.stringify({ ...row, user_id: users.owner })],
+      ),
+    ).rejects.toThrow('row-level security');
+  }
+
+  expect(await runSql('SELECT id FROM gym.exercises')).toEqual([{ id: exercise.id }]);
+  expect(await runSql('SELECT id FROM gym.routine_exercises')).toEqual([
+    { id: routineExercise.id },
+  ]);
+  expect(await runSql('SELECT id FROM gym.planned_sets ORDER BY position')).toEqual([
+    { id: firstSet.id },
+    { id: secondSet.id },
+  ]);
+});
+
 function pushChanges(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes(changes => $1)', [JSON.stringify(batch)]);
 }
