@@ -1,22 +1,15 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { addPlannedSet, type WeightUnit } from '@/entities/exercise';
+import { addPlannedSet, type SetsValues } from '@/entities/exercise';
 import { saveWithBackup } from '@/shared/sync';
 
-type PlannedSet = { reps: number; weight: number | null };
-
-type NewExercise = {
-  routineId: string;
-  name: string;
-  weightUnit: WeightUnit;
-  sets: PlannedSet[];
-};
+type NewExercise = SetsValues & { routineId: string; name: string };
 
 /** Saves the exercise at the end of the routine. */
 export async function saveExercise(
   database: SQLiteDatabase,
-  { routineId, name, weightUnit, sets }: NewExercise,
+  { routineId, name, sets }: NewExercise,
 ) {
   const exerciseId = randomUUID();
   const routineExerciseId = randomUUID();
@@ -30,15 +23,14 @@ export async function saveExercise(
     );
     await database.runAsync(
       `INSERT INTO routine_exercises
-         (id, routine_id, exercise_id, position, weight_unit, created_at, updated_at)
-       SELECT $id, $routineId, $exerciseId, coalesce(max(position), 0) + 1, $weightUnit, $now, $now
+         (id, routine_id, exercise_id, position, created_at, updated_at)
+       SELECT $id, $routineId, $exerciseId, coalesce(max(position), 0) + 1, $now, $now
        FROM routine_exercises
        WHERE routine_id = $routineId`,
       {
         $id: routineExerciseId,
         $routineId: routineId,
         $exerciseId: exerciseId,
-        $weightUnit: weightUnit,
         $now: now,
       },
     );

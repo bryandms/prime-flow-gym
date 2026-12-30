@@ -1,12 +1,13 @@
 import { usePreventRemove } from 'expo-router';
 import { useState } from 'react';
-import { Controller, useFieldArray, useWatch } from 'react-hook-form';
+import { useFieldArray, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, ErrorMessage, Snackbar, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { EMPTY_SET, type SetsInput, type SetsValues } from '../model/sets-schema';
 import type { SetsFormState } from '../model/use-sets-form';
+import type { WeightUnit } from '../model/weight-unit';
 import { SetFields } from './set-fields';
 import { SetTableHeader } from './set-table';
 import { WeightUnitSelector } from './weight-unit-selector';
@@ -46,7 +47,14 @@ export function SetsForm({
     setValue,
   } = form;
   const { fields, append, insert, remove } = useFieldArray({ control, name: 'sets' });
-  const weightUnit = useWatch({ control, name: 'weightUnit' });
+  const weightUnits = useWatch({
+    control,
+    name: 'sets',
+    compute: (sets) => sets.map(({ weightUnit }) => weightUnit),
+  });
+  const [unitWithoutSets, setUnitWithoutSets] = useState(EMPTY_SET.weightUnit);
+  const [firstUnit = unitWithoutSets, ...otherUnits] = weightUnits;
+  const hasSameUnit = otherUnits.every((unit) => unit === firstUnit);
   const [removedSet, setRemovedSet] = useState<RemovedSet>();
   const canRestoreSet = removedSet?.version === version;
   const isSaving = isSubmitting || isSubmitSuccessful;
@@ -72,14 +80,25 @@ export function SetsForm({
     if (!isSaving) edit();
   }
 
+  function chooseUnit(unit: WeightUnit) {
+    setUnitWithoutSets(unit);
+    getValues('sets').forEach((_set, index) => setValue(`sets.${index}.weightUnit`, unit));
+    // The set that can still be restored returns in the same unit as the others.
+    setRemovedSet(
+      (removed) => removed && { ...removed, values: { ...removed.values, weightUnit: unit } },
+    );
+  }
+
   function addSet() {
-    const { reps, weight } = getValues('sets').at(-1) ?? EMPTY_SET;
-    append({ reps, weight });
+    const emptySet = { ...EMPTY_SET, weightUnit: unitWithoutSets };
+    const { reps, weight, weightUnit } = getValues('sets').at(-1) ?? emptySet;
+    append({ reps, weight, weightUnit });
   }
 
   function removeSet(index: number) {
     const values = getValues(`sets.${index}`);
     setRemovedSet({ fieldId: fields[index].id, index, values, version });
+    setUnitWithoutSets(values.weightUnit);
     remove(index);
   }
 
@@ -89,10 +108,11 @@ export function SetsForm({
   }
 
   function equalizeSets() {
-    const [{ reps, weight }, ...otherSets] = getValues('sets');
+    const [{ reps, weight, weightUnit }, ...otherSets] = getValues('sets');
     otherSets.forEach((_set, index) => {
       setValue(`sets.${index + 1}.reps`, reps, { shouldValidate: isSubmitted });
       setValue(`sets.${index + 1}.weight`, weight, { shouldValidate: isSubmitted });
+      setValue(`sets.${index + 1}.weightUnit`, weightUnit);
     });
   }
 
@@ -106,15 +126,9 @@ export function SetsForm({
         <Text accessibilityRole="header" style={styles.title}>
           {exerciseName}
         </Text>
-        <Controller
-          control={control}
-          name="weightUnit"
-          render={({ field }) => (
-            <WeightUnitSelector
-              value={field.value}
-              onChange={(unit) => editUnlessSaving(() => field.onChange(unit))}
-            />
-          )}
+        <WeightUnitSelector
+          value={hasSameUnit ? firstUnit : undefined}
+          onChange={(unit) => editUnlessSaving(() => chooseUnit(unit))}
         />
         <SetTableHeader />
         {fields.map((field, index) => (
@@ -122,7 +136,7 @@ export function SetsForm({
             key={field.id}
             control={control}
             index={index}
-            weightUnit={weightUnit}
+            showsUnit={!hasSameUnit}
             onEdit={editUnlessSaving}
             onRemove={() => editUnlessSaving(() => removeSet(index))}
           />

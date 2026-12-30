@@ -4,7 +4,7 @@ type SetInput = SetsInput['sets'][number];
 
 /**
  * The weight that each saved set shows unless the user writes another one, so a different weight on
- * the screen was written. It is the saved weight, except while the form keeps another unit.
+ * the screen was written. It is the saved weight, except while the set keeps another unit.
  */
 export type UnwrittenWeights = Map<SetInput['savedId'], string>;
 
@@ -20,8 +20,8 @@ type MergedVersions = {
 
 /**
  * The incoming version, with what the user wrote on top. A weight means nothing without its unit:
- * while the form keeps another unit than the incoming one, the weights on the screen stay too, and
- * the ones of new sets are left empty.
+ * a set keeps the unit on the screen only if the user chose it or wrote the weight of that set, and
+ * while it differs from the incoming one, its weight on the screen stays too.
  */
 export function mergeSets({ previous, shown, unwrittenWeights, incoming }: MergedVersions) {
   const previousSets = new Map(previous.sets.map((set) => [set.savedId, set]));
@@ -29,50 +29,51 @@ export function mergeSets({ previous, shown, unwrittenWeights, incoming }: Merge
   const newSets = shown.sets.filter(({ savedId }) => savedId === undefined);
 
   const isWritten = ({ savedId, weight }: SetInput) => unwrittenWeights.get(savedId) !== weight;
-  const hasWrittenWeights = shown.sets.some((set) =>
-    set.savedId === undefined ? set.weight !== '' : isWritten(set),
-  );
-  const keepsUnit = hasWrittenWeights || shown.weightUnit !== previous.weightUnit;
-  const weightUnit = keepsUnit ? shown.weightUnit : incoming.weightUnit;
-  const keepsWeights = weightUnit !== incoming.weightUnit;
-
   const mergedUnwrittenWeights: UnwrittenWeights = new Map();
   const savedSets = incoming.sets.flatMap((incomingSet): SetInput[] => {
     const { savedId } = incomingSet;
     const previousSet = previousSets.get(savedId);
     const shownSet = shownSets.get(savedId);
-    if (previousSet && !shownSet) return [];
+    if (!previousSet) {
+      mergedUnwrittenWeights.set(savedId, incomingSet.weight);
+      return [incomingSet];
+    }
+    if (!shownSet) return [];
 
-    const unwrittenWeight = keepsWeights
-      ? (unwrittenWeights.get(savedId) ?? '')
-      : incomingSet.weight;
+    const hasChosenUnit = shownSet.weightUnit !== previousSet.weightUnit;
+    const keepsUnit = hasChosenUnit || isWritten(shownSet);
+    const weightUnit = keepsUnit ? shownSet.weightUnit : incomingSet.weightUnit;
+    const unwrittenWeight =
+      weightUnit === incomingSet.weightUnit
+        ? incomingSet.weight
+        : (unwrittenWeights.get(savedId) ?? '');
     mergedUnwrittenWeights.set(savedId, unwrittenWeight);
-    if (!shownSet) return [{ ...incomingSet, weight: unwrittenWeight }];
-
     return [
       {
         savedId,
-        reps: shownSet.reps === previousSet?.reps ? incomingSet.reps : shownSet.reps,
+        reps: shownSet.reps === previousSet.reps ? incomingSet.reps : shownSet.reps,
         weight: isWritten(shownSet) ? shownSet.weight : unwrittenWeight,
+        weightUnit,
       },
     ];
   });
 
   return {
-    values: { weightUnit, sets: [...savedSets, ...newSets] },
+    values: { sets: [...savedSets, ...newSets] },
     unwrittenWeights: mergedUnwrittenWeights,
   };
 }
 
-/** True when the form is again in the unit of the saved weights, but shows others in their place. */
+/** True when a set is again in the unit of its saved weight, but shows another one in its place. */
 export function hidesSavedWeights(
   shown: SetsInput,
   { saved, unwrittenWeights }: { saved: SetsInput; unwrittenWeights: UnwrittenWeights },
 ) {
-  if (shown.weightUnit !== saved.weightUnit) return false;
-  return saved.sets.some(({ savedId, weight }) => {
-    const unwrittenWeight = unwrittenWeights.get(savedId);
-    return unwrittenWeight !== undefined && unwrittenWeight !== weight;
+  const savedSets = new Map(saved.sets.map((set) => [set.savedId, set]));
+  return shown.sets.some(({ savedId, weightUnit }) => {
+    const savedSet = savedSets.get(savedId);
+    if (savedSet?.weightUnit !== weightUnit) return false;
+    return unwrittenWeights.get(savedId) !== savedSet.weight;
   });
 }
 

@@ -37,6 +37,7 @@ Types and what each set configures:
 
 - Sets are configured individually. Example: 12 reps × 20 kg, 10 reps × 25 kg, to failure × 25 kg.
 - All sets can also be given the same values.
+- Each set keeps the unit its weight was written in. The unit selector applies to every set, without converting the numbers. When the sets have different units, each weight shows its own and the selector has none selected.
 - The screen shows only the fields that apply to the exercise type.
 
 ## 4. Workout
@@ -86,7 +87,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - Every action works without internet and is saved on the device immediately.
 - Pending changes sync when the connection returns, without duplicates.
 - Changes made on another device appear when opening the app, when returning to it and when the connection returns, also on the screen that is open, without losing what the user is writing.
-- If the same thing changed on two devices, the newest change wins, and a deletion always wins.
+- If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps, weight and unit.
 - If the open routine or exercise was deleted on another device, the screen says so.
 - Workouts sync when finished. A workout in progress exists only on its device.
 

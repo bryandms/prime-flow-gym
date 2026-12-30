@@ -15,7 +15,6 @@ type ServerRoutineExercise = DeletableRow & {
   routine_id: string;
   exercise_id: string;
   position: number;
-  weight_unit: string;
 };
 
 type ServerPlannedSet = DeletableRow & {
@@ -23,6 +22,7 @@ type ServerPlannedSet = DeletableRow & {
   position: number;
   reps: number;
   weight: number | null;
+  weight_unit: string;
 };
 
 type Changes = {
@@ -60,8 +60,8 @@ export function startSupabaseServer() {
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/rpc/push_changes_v2') return receiveChanges(request);
-    if (pathname === '/rest/v1/rpc/pull_changes_v2') return sendChanges(request);
+    if (pathname === '/rest/v1/rpc/push_changes_v3') return receiveChanges(request);
+    if (pathname === '/rest/v1/rpc/pull_changes_v3') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -102,7 +102,7 @@ function renewSession(request?: RequestInit) {
 }
 
 /**
- * Follows the rules of `gym.push_changes_v2`: everything is saved or nothing is. The newest version
+ * Follows the rules of `gym.push_changes_v3`: everything is saved or nothing is. The newest version
  * of each row wins, and its deletion always wins. The names of exercises are only added.
  */
 function receiveChanges(request?: RequestInit) {
@@ -113,6 +113,10 @@ function receiveChanges(request?: RequestInit) {
   const { changes }: { changes: Changes } = JSON.parse(String(request?.body));
   if (hasMissingParent(changes)) {
     return respond(409, { code: '23503', message: 'violates foreign key constraint' });
+  }
+
+  if (changes.planned_sets.some((row) => !row.weight_unit)) {
+    return respond(400, { code: '23502', message: 'violates not-null constraint' });
   }
 
   saveNewestRows(serverRoutines, changes.routines);
@@ -157,7 +161,7 @@ function replaces(change: DeletableRow, savedRow: DeletableRow) {
   return Date.parse(change.updated_at) > Date.parse(savedRow.updated_at);
 }
 
-/** Like `gym.pull_changes_v2`, replies with the rows changed after the cursor, in no order. */
+/** Like `gym.pull_changes_v3`, replies with the rows changed after the cursor, in no order. */
 function sendChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
@@ -220,7 +224,7 @@ export function countDownloads() {
 }
 
 function isDownload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/pull_changes_v2');
+  return String(address).includes('/rest/v1/rpc/pull_changes_v3');
 }
 
 /** The rows the last download returned. */
@@ -245,7 +249,7 @@ function readUploads(): Changes[] {
 }
 
 function isUpload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/push_changes_v2');
+  return String(address).includes('/rest/v1/rpc/push_changes_v3');
 }
 
 export function countSignInRequests() {
