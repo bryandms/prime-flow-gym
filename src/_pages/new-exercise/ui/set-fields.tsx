@@ -1,12 +1,12 @@
 import { Controller, type Control } from 'react-hook-form';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
+import { SetRow } from '@/entities/exercise';
 import { colors, fonts, fontSizes, radii } from '@/shared/ui';
 
-import type { SetsInput } from '../model/sets-input';
-import { SetRow } from './set-table';
+import type { SetsInput, SetsValues } from '../model/sets-schema';
 
-type SetFieldsProps = { control: Control<SetsInput>; index: number };
+type SetFieldsProps = { control: Control<SetsInput, unknown, SetsValues>; index: number };
 
 export function SetFields({ control, index }: SetFieldsProps) {
   const position = index + 1;

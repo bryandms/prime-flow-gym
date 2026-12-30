@@ -93,6 +93,7 @@ function createExercises(database: SQLiteDatabase) {
       routine_exercise_id TEXT NOT NULL REFERENCES routine_exercises (id),
       position INTEGER NOT NULL,
       reps INTEGER NOT NULL,
+      weight REAL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );

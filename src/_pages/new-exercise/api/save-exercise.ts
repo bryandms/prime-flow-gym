@@ -3,7 +3,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { runInTransaction } from '@/shared/database';
 
-type NewExercise = { routineId: string; name: string; sets: { reps: number }[] };
+type PlannedSet = { reps: number; weight: number | null };
+
+type NewExercise = { routineId: string; name: string; sets: PlannedSet[] };
 
 /** Saves the exercise at the end of the routine. */
 export async function saveExercise(
@@ -27,16 +29,17 @@ export async function saveExercise(
        WHERE routine_id = $routineId`,
       { $id: routineExerciseId, $routineId: routineId, $exerciseId: exerciseId, $now: now },
     );
-    for (const [index, { reps }] of sets.entries()) {
+    for (const [index, { reps, weight }] of sets.entries()) {
       await database.runAsync(
         `INSERT INTO planned_sets
-           (id, routine_exercise_id, position, reps, created_at, updated_at)
-         VALUES ($id, $routineExerciseId, $position, $reps, $now, $now)`,
+           (id, routine_exercise_id, position, reps, weight, created_at, updated_at)
+         VALUES ($id, $routineExerciseId, $position, $reps, $weight, $now, $now)`,
         {
           $id: randomUUID(),
           $routineExerciseId: routineExerciseId,
           $position: index + 1,
           $reps: reps,
+          $weight: weight,
           $now: now,
         },
       );

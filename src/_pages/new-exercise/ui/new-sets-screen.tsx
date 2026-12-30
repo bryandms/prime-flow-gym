@@ -1,15 +1,16 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SetTableHeader } from '@/entities/exercise';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { saveExercise } from '../api/save-exercise';
-import type { SetsInput } from '../model/sets-input';
+import { setsSchema, type SetsValues } from '../model/sets-schema';
 import { SetFields } from './set-fields';
-import { SetTableHeader } from './set-table';
 
 export function NewSetsScreen() {
   const router = useRouter();
@@ -23,18 +24,15 @@ export function NewSetsScreen() {
     control,
     formState: { isSubmitting, isSubmitSuccessful },
     handleSubmit,
-  } = useForm<SetsInput>({
+  } = useForm({
+    resolver: zodResolver(setsSchema),
     defaultValues: { sets: [{ reps: '', weight: '' }] },
   });
   const { fields, append } = useFieldArray({ control, name: 'sets' });
   const isSaving = isSubmitting || isSubmitSuccessful;
 
-  async function saveAndReturn({ sets }: SetsInput) {
-    await saveExercise(database, {
-      routineId: id,
-      name: exerciseName,
-      sets: sets.map(({ reps }) => ({ reps: Number(reps) })),
-    });
+  async function saveAndReturn({ sets }: SetsValues) {
+    await saveExercise(database, { routineId: id, name: exerciseName, sets });
     router.dismissTo({ pathname: '/routines/[id]', params: { id } });
   }
 

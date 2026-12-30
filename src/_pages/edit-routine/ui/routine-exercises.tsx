@@ -1,7 +1,8 @@
+import { Lucide } from '@react-native-vector-icons/lucide';
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, LoadError, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, LoadError, colors, fonts, fontSizes, opacities, spacing } from '@/shared/ui';
 
 import type { SavedRoutine } from '../api/find-routine';
 import type { RoutineExercise } from '../api/list-exercises';
@@ -19,7 +20,16 @@ export function RoutineExercises({ routine }: { routine: SavedRoutine }) {
     <View style={styles.content}>
       <View>
         {exercises.map((exercise) => (
-          <ExerciseRow key={exercise.id} exercise={exercise} />
+          <ExerciseRow
+            key={exercise.id}
+            exercise={exercise}
+            onPress={() =>
+              router.push({
+                pathname: '/routines/[id]/exercises/[routineExerciseId]',
+                params: { id: routine.id, routineExerciseId: exercise.id },
+              })
+            }
+          />
         ))}
       </View>
       <Button
@@ -37,12 +47,24 @@ export function RoutineExercises({ routine }: { routine: SavedRoutine }) {
   );
 }
 
-function ExerciseRow({ exercise: { name, setCount } }: { exercise: RoutineExercise }) {
+type ExerciseRowProps = { exercise: RoutineExercise; onPress: () => void };
+
+function ExerciseRow({ exercise: { name, setCount }, onPress }: ExerciseRowProps) {
+  const setCountLabel = setCount === 1 ? '1 serie' : `${setCount} series`;
+
   return (
-    <View style={styles.row}>
-      <Text style={styles.name}>{name}</Text>
-      <Text style={styles.setCount}>{setCount === 1 ? '1 serie' : `${setCount} series`}</Text>
-    </View>
+    <Pressable
+      accessibilityLabel={`${name}, ${setCountLabel}`}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <View style={styles.description}>
+        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.setCount}>{setCountLabel}</Text>
+      </View>
+      <Lucide color={colors.mutedText} name="chevron-right" size={20} />
+    </Pressable>
   );
 }
 
@@ -51,11 +73,16 @@ const styles = StyleSheet.create({
     gap: spacing.medium,
   },
   row: {
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.medium,
     minHeight: 64,
     paddingVertical: spacing.small,
     borderTopWidth: 1,
     borderTopColor: colors.raisedSurface,
+  },
+  description: {
+    flex: 1,
   },
   name: {
     color: colors.text,
@@ -67,5 +94,8 @@ const styles = StyleSheet.create({
     color: colors.mutedText,
     fontFamily: fonts.body,
     fontSize: fontSizes.small,
+  },
+  pressed: {
+    opacity: opacities.pressed,
   },
 });

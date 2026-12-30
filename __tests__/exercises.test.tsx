@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
@@ -107,6 +107,30 @@ it('keeps the routines when updating from the previous version', async () => {
   expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
 });
 
+it('keeps the reps and weight of each set when opening the exercise again', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8' },
+  ]);
+
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20 kg'],
+    ['2', '10', '25 kg'],
+    ['3', '8', 'Sin peso'],
+  ]);
+
+  await reopenRoutine('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20 kg'],
+    ['2', '10', '25 kg'],
+    ['3', '8', 'Sin peso'],
+  ]);
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
@@ -184,4 +208,18 @@ function repsInput(position: number) {
 
 function weightInput(position: number) {
   return screen.getByLabelText(new RegExp(`^Peso en (kg|lb), serie ${position}$`));
+}
+
+async function openExercise(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('header', { name });
+}
+
+/** The position, reps and weight of each row, as the user reads them. */
+function savedSets() {
+  return screen.getAllByTestId('saved-set').map((row) =>
+    within(row)
+      .getAllByText(/./)
+      .map((cell) => String(cell.props.children)),
+  );
 }

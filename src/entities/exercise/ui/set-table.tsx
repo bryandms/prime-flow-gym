@@ -13,11 +13,11 @@ export function SetTableHeader({ weightLabel }: { weightLabel: string }) {
   );
 }
 
-type SetRowProps = { position: number; reps: ReactNode; weight: ReactNode };
+type SetRowProps = { position: number; reps: ReactNode; weight: ReactNode; testID?: string };
 
-export function SetRow({ position, reps, weight }: SetRowProps) {
+export function SetRow({ position, reps, weight, testID }: SetRowProps) {
   return (
-    <View style={styles.row}>
+    <View style={styles.row} testID={testID}>
       <Text style={[styles.position, styles.positionLabel]}>{position}</Text>
       <View style={styles.value}>{reps}</View>
       <View style={styles.value}>{weight}</View>
