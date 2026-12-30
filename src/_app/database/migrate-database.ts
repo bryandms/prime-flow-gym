@@ -27,7 +27,10 @@ export async function migrateDatabase(database: SQLiteDatabase) {
     if (currentVersion < 6) await acceptAnyTableInOutbox(database);
     if (currentVersion < 7) await addExerciseDeletionDates(database);
     if (currentVersion < 8) await addDownloadCursor(database);
-    if (currentVersion < 9) await moveWeightUnitToSets(database);
+    if (currentVersion < 9) {
+      await moveWeightUnitToSets(database);
+      await queueSetsOfPendingExercises(database);
+    }
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -145,5 +148,29 @@ function moveWeightUnitToSets(database: SQLiteDatabase) {
     );
     ALTER TABLE routine_exercises DROP COLUMN weight_unit;
     UPDATE recoveries SET last_server_seq = 0;
+  `);
+}
+
+// A unit change that was not uploaded yet now belongs to the sets. Their date is the one of the
+// change, and always later than before, so they replace the version that has the previous unit.
+function queueSetsOfPendingExercises(database: SQLiteDatabase) {
+  return database.execAsync(`
+    CREATE TEMP TABLE sets_to_upload AS
+      SELECT planned_sets.id, routine_exercises.updated_at AS changed_at
+      FROM planned_sets
+      JOIN routine_exercises ON routine_exercises.id = planned_sets.routine_exercise_id
+      WHERE planned_sets.deleted_at IS NULL AND routine_exercises.deleted_at IS NULL
+        AND routine_exercises.id IN (
+          SELECT row_id FROM outbox WHERE table_name = 'routine_exercises'
+        );
+    UPDATE planned_sets
+      SET updated_at = max(
+        strftime('%Y-%m-%dT%H:%M:%fZ', sets_to_upload.changed_at),
+        strftime('%Y-%m-%dT%H:%M:%fZ', planned_sets.updated_at, '+0.001 seconds')
+      )
+      FROM sets_to_upload
+      WHERE sets_to_upload.id = planned_sets.id;
+    INSERT INTO outbox (table_name, row_id) SELECT 'planned_sets', id FROM sets_to_upload;
+    DROP TABLE sets_to_upload;
   `);
 }

@@ -1378,6 +1378,43 @@ it('keeps the unit of each weight when updating from the previous version', asyn
   expect(savedSets()).toEqual(setsInPounds);
 });
 
+it('uploads a unit change that was pending when updating', async () => {
+  startWithUnitPerExercise();
+  runOnDatabase(`
+    UPDATE routine_exercises SET updated_at = '2026-01-03T00:00:00.000Z' WHERE id = '3';
+    UPDATE planned_sets SET updated_at = '2026-01-04T00:00:00.000Z' WHERE id = '5';
+    INSERT INTO outbox (table_name, row_id) VALUES ('routine_exercises', '3');
+  `);
+  backUpExercisesInKilograms();
+  // Saved on another device before the unit changed here.
+  serverPlannedSets[0].updated_at = '2026-01-02T12:00:00.000Z';
+  // Changed after the unit, when the clock of the phone was ahead.
+  serverPlannedSets[1].updated_at = '2026-01-04T00:00:00.000Z';
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await screen.findByText('Rutina A');
+  await waitFor(() =>
+    expect(serverPlannedSets).toEqual([
+      expect.objectContaining({ id: '4', weight: 22.5, weight_unit: 'lb' }),
+      expect.objectContaining({ id: '5', weight: null, weight_unit: 'lb' }),
+      expect.objectContaining({ id: '8', weight: 10, weight_unit: 'kg' }),
+    ]),
+  );
+  // Only the exercise with the pending change is uploaded.
+  expect(
+    lastUpload()
+      .planned_sets.map(({ id }) => id)
+      .sort(),
+  ).toEqual(['4', '5']);
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5', 'lb'],
+    ['2', '10', '', 'lb'],
+  ]);
+});
+
 it('keeps a set from another device that arrives while the exercise is open', async () => {
   await openNewRoutine('Rutina A');
   await addExercise('Press de banca', [{ reps: '12', weight: '20' }, { reps: '10' }]);
@@ -1633,6 +1670,28 @@ function startWithUnitPerExercise() {
       VALUES ('8', '7', 1, 15, 10, '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
     PRAGMA user_version = 8;
   `);
+}
+
+/** The same exercises in the backup, which gave each set the unit it knew: always kg. */
+function backUpExercisesInKilograms() {
+  const createdAt = '2026-01-02T00:00:00.000Z';
+  const dates = { created_at: createdAt, updated_at: createdAt };
+  const activeRow = { ...dates, deleted_at: null };
+  serverRoutines.push(backedUpRoutine);
+  serverExercises.push(
+    { id: '2', name: 'Press de banca', ...dates },
+    { id: '6', name: 'Aperturas', ...dates },
+  );
+  serverRoutineExercises.push(
+    { id: '3', routine_id: '1', exercise_id: '2', position: 1, ...activeRow },
+    { id: '7', routine_id: '1', exercise_id: '6', position: 2, ...activeRow },
+  );
+  const kilograms = { weight_unit: 'kg', ...activeRow };
+  serverPlannedSets.push(
+    { id: '4', routine_exercise_id: '3', position: 1, reps: 12, weight: 22.5, ...kilograms },
+    { id: '5', routine_exercise_id: '3', position: 2, reps: 10, weight: null, ...kilograms },
+    { id: '8', routine_exercise_id: '7', position: 1, reps: 15, weight: 10, ...kilograms },
+  );
 }
 
 /** Leaves one exercise with one set in the backup of that routine. */
