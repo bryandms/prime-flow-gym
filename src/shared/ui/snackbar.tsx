@@ -10,7 +10,7 @@ type SnackbarProps = {
   actionLabel: string;
   onAction: () => void;
   onTimeout: () => void;
-  /** Without it, the message stays until the screen removes it. */
+  /** When false, the message stays until the screen removes it. */
   isTimed?: boolean;
 };
 
