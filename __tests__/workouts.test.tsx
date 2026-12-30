@@ -1,11 +1,17 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
-import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
-import { startSignedIn } from '../test-support/secure-store';
 import {
+  pauseQueries,
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
+import { startSignedIn, startSignedOut } from '../test-support/secure-store';
+import {
+  account,
   listWorkoutUploads,
   loseConnection,
   loseReplies,
@@ -1012,6 +1018,68 @@ it('keeps a workout in progress when updating and backs it up when it finishes',
   expect(serverWorkoutSets).toHaveLength(4);
 });
 
+it('recovers a finished workout on another device', async () => {
+  const benchPressInPounds: ExerciseValues = { ...benchPress, weightUnit: 'lb' };
+  await openAppWithRoutine('Rutina A', [benchPressInPounds, flyes]);
+  jest.setSystemTime(new Date('2026-12-28T10:00:00.000Z'));
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11', weight: '22,5' });
+  await returnToExercises();
+  jest.setSystemTime(new Date('2026-12-28T10:48:20.500Z'));
+  await finishWithPendingExercises();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  const [{ id }] = serverWorkouts;
+
+  await signInOnAnotherDevice();
+  await screen.findByText('Rutina A');
+  await openLink(`/workouts/${id}/summary`);
+
+  expect(await screen.findByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+  expect(screen.getByText(/^48:(19|20)$/)).toBeOnTheScreen();
+  expect(screen.getByLabelText('2 ejercicios sin completar')).toBeOnTheScreen();
+  expect(screen.getByLabelText('1 serie realizada')).toBeOnTheScreen();
+  await openLink(`/workouts/${id}`);
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  expect(exerciseLabels()).toEqual([
+    'Press de banca, 1 de 2 series, En curso',
+    'Aperturas, 1 serie, Pendiente',
+  ]);
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual([
+    'Serie 1, 11 reps × 22,5 lb, Hecha',
+    'Serie 2, 10 reps × 25 lb, Ahora',
+  ]);
+  // No screen shows the planned values of a completed set, nor the exact dates.
+  expect(
+    readFromDatabase(`
+      SELECT position, planned_reps, planned_weight, weight_unit, reps, weight,
+        julianday(completed_at) BETWEEN julianday('2026-12-28T10:00:00Z')
+          AND julianday('2026-12-28T10:00:20Z') AS has_date
+      FROM workout_sets WHERE weight_unit = 'lb' ORDER BY position
+    `),
+  ).toEqual([
+    {
+      position: 1,
+      planned_reps: 12,
+      planned_weight: 20,
+      weight_unit: 'lb',
+      reps: 11,
+      weight: 22.5,
+      has_date: 1,
+    },
+    {
+      position: 2,
+      planned_reps: 10,
+      planned_weight: 25,
+      weight_unit: 'lb',
+      reps: null,
+      weight: null,
+      has_date: null,
+    },
+  ]);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -1230,6 +1298,20 @@ async function finishWithPendingExercises() {
   await press('Finalizar entrenamiento');
   await confirmFinish();
   await screen.findByRole('header', { name: / terminada$/ });
+}
+
+async function signInOnAnotherDevice() {
+  await screen.unmount();
+  startWithEmptyDatabase();
+  startSignedOut();
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+  await press('Entrar');
+}
+
+async function openLink(address: Href) {
+  await act(async () => router.push(address));
 }
 
 /** The reps and weight of each set in the editor of the routine. */
