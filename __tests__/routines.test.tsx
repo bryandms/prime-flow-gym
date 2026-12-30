@@ -1052,6 +1052,21 @@ it('dates an edit after the version it replaces when the clock of the phone move
   expect(Date.parse(serverRoutines[0].updated_at)).toBeGreaterThan(Date.parse(replacedDate));
 });
 
+it('removes a routine deleted elsewhere when a restored device signs in', async () => {
+  serverRoutines.push(backedUpRoutine);
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  await screen.unmount();
+
+  damageStoredValues();
+  serverRoutines[0] = { ...backedUpRoutine, deleted_at: '2026-01-02T00:00:00.000Z' };
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+
+  expect(await screen.findByText('Aún no tienes rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();

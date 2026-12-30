@@ -103,6 +103,7 @@ function sendRoutines(request: RequestInit, searchParams: URLSearchParams) {
     ...routine,
     created_at: asPostgresDate(routine.created_at),
     updated_at: asPostgresDate(routine.updated_at),
+    deleted_at: routine.deleted_at && asPostgresDate(routine.deleted_at),
   }));
   return respond(
     200,
