@@ -695,6 +695,65 @@ it('does not ask before finishing while the last set is being saved', async () =
   expect(await screen.findByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
 });
 
+it('leaves removed exercises and sets out of the routine and its workout', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress, flyes]);
+  await openEditor('Rutina A');
+  await openExerciseEditor(benchPress);
+  await press('Quitar serie 1');
+  await press('Listo');
+  await openExerciseEditor(flyes);
+  await press('Quitar ejercicio');
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await press('Volver');
+
+  expect(await screen.findByText('1 ejercicio, 1 serie')).toBeOnTheScreen();
+  await startWorkout('Rutina A');
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 serie, Pendiente']);
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual(['Serie 1, 10 reps × 25 kg, Ahora']);
+});
+
+it('ignores changes to the sets while one is being saved', async () => {
+  const threeSets = [...benchPress.sets, { reps: '8', weight: '30' }];
+  await openAppWithRoutine('Rutina A', [{ ...benchPress, sets: threeSets }]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Completar serie 1' }));
+  await fireEvent.changeText(repsInput(), '99');
+  await press('Más kg');
+  expect(setValues()).toMatchObject({ reps: '12', weight: '20' });
+  await chooseSet(3);
+  await act(async () => resumeQueries());
+
+  await waitFor(() =>
+    expect(setLabels()).toEqual([
+      'Serie 1, 12 reps × 20 kg, Hecha',
+      'Serie 2, 10 reps × 25 kg, Ahora',
+      'Serie 3, 8 reps × 30 kg, Pendiente',
+    ]),
+  );
+});
+
+it('stays on the exercise until the set is saved', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Completar serie 1' }));
+  await press('Volver');
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  await act(async () => resumeQueries());
+
+  await screen.findByRole('button', { name: 'Completar serie 2' });
+  await returnToExercises();
+  await waitFor(() =>
+    expect(exerciseLabels()).toEqual(['Press de banca, 1 de 2 series, En curso']),
+  );
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
