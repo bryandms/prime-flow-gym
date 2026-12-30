@@ -55,7 +55,7 @@ async function saveRecoveredRows(database: SQLiteDatabase, { table, rows }: Reco
   );
 }
 
-// Follows the rule of gym.push_changes, so changes made on the phone meanwhile are kept.
+// Follows the rule of gym.push_changes_v2, so changes made on the phone meanwhile are kept.
 // The server and the phone write dates differently, so they are not compared as text.
 function conflictRule({ name, editableColumns }: SyncedTable) {
   if (!editableColumns) return 'DO NOTHING';

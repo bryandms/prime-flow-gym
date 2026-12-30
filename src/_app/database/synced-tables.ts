@@ -23,6 +23,7 @@ export const SYNCED_TABLES: SyncedTable[] = [
       'updated_at',
       'deleted_at',
     ],
+    editableColumns: ['weight_unit', 'updated_at', 'deleted_at'],
   },
   {
     name: 'planned_sets',
@@ -36,5 +37,6 @@ export const SYNCED_TABLES: SyncedTable[] = [
       'updated_at',
       'deleted_at',
     ],
+    editableColumns: ['position', 'reps', 'weight', 'updated_at', 'deleted_at'],
   },
 ];

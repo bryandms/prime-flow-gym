@@ -1253,6 +1253,48 @@ it('recovers changed sets without the removed ones on another device', async () 
   ]);
 });
 
+it('applies changes made elsewhere when signing in again', async () => {
+  const laterDate = '2100-01-01T00:00:00.000Z';
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8', weight: '30' },
+  ]);
+  await addExercise('Aperturas', [{ reps: '15' }]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(4));
+  const recoverConnection = await goOffline();
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(3), '7');
+  await saveSets();
+  await screen.unmount();
+  const [benchPress, flyes] = serverRoutineExercises;
+  const [firstSet, secondSet, thirdSet] = serverPlannedSets;
+  Object.assign(benchPress, { weight_unit: 'lb', updated_at: laterDate });
+  Object.assign(flyes, { updated_at: laterDate, deleted_at: laterDate });
+  Object.assign(firstSet, { updated_at: laterDate, deleted_at: laterDate });
+  Object.assign(secondSet, { position: 1, reps: 5, weight: null, updated_at: laterDate });
+  // An older version does not replace the one on the phone.
+  Object.assign(thirdSet, { reps: 1, updated_at: firstDate });
+
+  await recoverConnection();
+  // The download ends first, so it still misses the change made on the phone.
+  pauseUploads();
+  startWithRejectedSession();
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+  await waitFor(() => expect(countDownloads()).toBe(2));
+
+  await openEditor('Rutina A');
+  await screen.findByText('Press de banca');
+  expect(exerciseNames()).toEqual(['Press de banca']);
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '5', '', 'lb'],
+    ['2', '7', '30', 'lb'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
