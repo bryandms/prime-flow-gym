@@ -1090,6 +1090,39 @@ it('hides the undo message after a few seconds', async () => {
   expect(screen.queryByText('Serie 2 quitada')).not.toBeOnTheScreen();
 });
 
+it('keeps the exercise and shows an error when removing it fails', async () => {
+  const message = 'No se pudo quitar el ejercicio. Inténtalo de nuevo.';
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(1), '8');
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar ejercicio' }));
+
+  expect(await screen.findByText(message)).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  expect(savedSets()).toEqual([['1', '8', '', 'kg']]);
+  await screen.unmount();
+  runOnDatabase('DROP TRIGGER reject_entries');
+  await renderRouter('./app', { initialUrl: '/' });
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '12', '', 'kg']]);
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar ejercicio' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  await act(async () => resumeQueries());
+  expect(await screen.findByText('Press de banca quitado')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Editar rutina' })).toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();

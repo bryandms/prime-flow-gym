@@ -14,13 +14,15 @@ import { WeightUnitSelector } from './weight-unit-selector';
 type SetsFormProps = {
   exerciseName: string;
   form: SetsFormState;
+  /** Ignores the save button while the screen does something else with the exercise. */
+  isLocked?: boolean;
   onSave: (values: SetsValues) => Promise<void>;
   onSaved: () => void;
 };
 
 type RemovedSet = { fieldId: string; index: number; values: SetsInput['sets'][number] };
 
-export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps) {
+export function SetsForm({ exerciseName, form, isLocked = false, onSave, onSaved }: SetsFormProps) {
   const {
     control,
     formState: { errors, isSubmitted, isSubmitting, isSubmitSuccessful },
@@ -44,6 +46,10 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
     }
     disablePrevention();
     onSaved();
+  }
+
+  function saveUnlessLocked() {
+    if (!isLocked) handleSubmit(saveAndLeave)();
   }
 
   function addSet() {
@@ -121,7 +127,7 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
       <Button
         label={isSaving ? 'Guardando…' : 'Listo'}
         isLoading={isSaving}
-        onPress={handleSubmit(saveAndLeave)}
+        onPress={saveUnlessLocked}
       />
     </KeyboardAvoidingView>
   );
