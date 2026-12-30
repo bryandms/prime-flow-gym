@@ -1038,6 +1038,20 @@ it('does not recover deleted routines on another device', async () => {
   expect(routineNamesFromTopToBottom()).toEqual(['Rutina B']);
 });
 
+it('dates an edit after the version it replaces when the clock of the phone moved back', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  const [{ updated_at: replacedDate }] = serverRoutines;
+  jest.setSystemTime(Date.parse(replacedDate) - 3_600_000);
+
+  await renameRoutine('Rutina A', 'Rutina de pierna');
+  await screen.findByText('Rutina de pierna');
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina de pierna' })]),
+  );
+  expect(Date.parse(serverRoutines[0].updated_at)).toBeGreaterThan(Date.parse(replacedDate));
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
