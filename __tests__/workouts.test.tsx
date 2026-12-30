@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
@@ -114,6 +114,39 @@ it('does not offer to start a routine without sets', async () => {
   expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
 });
 
+it('keeps the workout unchanged when its routine changes or is deleted', async () => {
+  const labels = ['Press de banca, 2 series, Pendiente', 'Aperturas, 1 serie, Pendiente'];
+  await openAppWithRoutine('Rutina A', [benchPress, flyes]);
+  await startWorkout('Rutina A');
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+
+  await openEditor('Rutina A');
+  await openExerciseEditor(benchPress);
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await openExerciseEditor(flyes);
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar ejercicio' }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Rutina B');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  expect(await screen.findByText('Rutina B')).toBeOnTheScreen();
+
+  await continueWorkout();
+  expect(screen.getByRole('header', { name: 'Rutina A' })).toBeOnTheScreen();
+  expect(exerciseLabels()).toEqual(labels);
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+
+  await openEditor('Rutina B');
+  await fireEvent.press(screen.getByRole('button', { name: 'Eliminar rutina' }));
+  await screen.findByRole('header', { name: '¿Eliminar Rutina B?' });
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Eliminar rutina' }).at(-1)!);
+  await waitFor(() => expect(screen.queryByText('Rutina B')).not.toBeOnTheScreen());
+
+  await continueWorkout();
+  expect(screen.getByRole('header', { name: 'Rutina A' })).toBeOnTheScreen();
+  expect(exerciseLabels()).toEqual(labels);
+});
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await createRoutine(name, exercises);
@@ -180,4 +213,9 @@ async function reopenWorkout() {
 async function continueWorkout() {
   await fireEvent.press(await screen.findByRole('button', { name: 'Continuar entrenamiento' }));
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+async function openExerciseEditor({ name }: ExerciseValues) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('button', { name: 'Quitar ejercicio' });
 }
