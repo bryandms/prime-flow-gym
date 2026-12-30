@@ -63,7 +63,7 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
         <>
           {isRecovering && <Text style={styles.recoveryProgress}>{RECOVERY_PROGRESS}</Text>}
           {hasRecoveryError && <FooterError message={RECOVERY_ERROR} onRetry={retryLoading} />}
-          {hasNextPageError && !hasRecoveryError && (
+          {hasNextPageError && (
             <FooterError message="No se pudieron cargar más rutinas." onRetry={loadNextRoutines} />
           )}
           {footer}

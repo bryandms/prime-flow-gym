@@ -634,6 +634,23 @@ it('keeps the sync notice when every routine is unavailable and the recovery fai
   expect(screen.getByText(PENDING_NOTICE)).toBeOnTheScreen();
 });
 
+it('keeps the sync notice when the recovery and the next page fail', async () => {
+  await openAppWithRoutines(45);
+  await screen.unmount();
+  runOnDatabase('DELETE FROM recoveries');
+  await goOffline();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('No se pudieron recuperar tus rutinas.');
+
+  runOnDatabase('ALTER TABLE routines RENAME TO unreachable_routines');
+  await scrollTo(1_100);
+
+  expect(screen.getByText('Rutina 26')).toBeOnTheScreen();
+  expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron cargar más rutinas.')).not.toBeOnTheScreen();
+  expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+});
+
 it('renews an expired session and backs up pending routines', async () => {
   startWithPreviousVersion();
   startWithExpiredSession();
