@@ -18,6 +18,7 @@ export function SetFields({ control, index, weightUnit, onRemove }: SetFieldsPro
   const reps = useController({ control, name: `sets.${index}.reps` });
   const weight = useController({ control, name: `sets.${index}.weight` });
   const repsError = reps.fieldState.error;
+  const weightError = weight.fieldState.error;
 
   return (
     <View style={styles.set}>
@@ -36,7 +37,7 @@ export function SetFields({ control, index, weightUnit, onRemove }: SetFieldsPro
         weight={
           <NumberInput
             accessibilityLabel={`Peso en ${weightUnit}, serie ${position}`}
-            hasError={false}
+            hasError={weightError !== undefined}
             keyboardType="decimal-pad"
             onBlur={weight.field.onBlur}
             onChangeText={weight.field.onChange}
@@ -53,6 +54,7 @@ export function SetFields({ control, index, weightUnit, onRemove }: SetFieldsPro
         }
       />
       {repsError && <ErrorMessage message={repsError.message} />}
+      {weightError && <ErrorMessage message={weightError.message} />}
     </View>
   );
 }

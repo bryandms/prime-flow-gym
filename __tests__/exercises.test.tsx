@@ -248,6 +248,33 @@ it('does not save a set without valid reps', async () => {
   await expectNoExercises('Rutina A');
 });
 
+it('does not save a set with an invalid weight', async () => {
+  const message = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '0' },
+  ]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(await screen.findAllByText(message)).toHaveLength(1);
+  expect(weightInput(2)).toHaveStyle({ borderColor: colors.error });
+  for (const invalidWeight of ['1000', '-5', '1,2,3', 'veinte']) {
+    await fireEvent.changeText(weightInput(2), '');
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeOnTheScreen());
+    await fireEvent.changeText(weightInput(2), invalidWeight);
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+  }
+  for (const validWeight of ['0,01', '999,99']) {
+    await fireEvent.changeText(weightInput(2), validWeight);
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeOnTheScreen());
+    await fireEvent.changeText(weightInput(2), '0');
+    await screen.findByText(message);
+  }
+  await expectNoExercises('Rutina A');
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { WEIGHT_UNITS } from '@/entities/exercise';
 
 const REPS_MESSAGE = 'Escribe repeticiones entre 1 y 999.';
+const WEIGHT_MESSAGE = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
 
 const setSchema = z.object({
   reps: z
@@ -11,7 +12,12 @@ const setSchema = z.object({
     .regex(/^\d+$/, REPS_MESSAGE)
     .transform(Number)
     .pipe(z.number().min(1, REPS_MESSAGE).max(999, REPS_MESSAGE)),
-  weight: z.string().transform((text) => (text === '' ? null : Number(text.replace(',', '.')))),
+  weight: z
+    .string()
+    .trim()
+    .regex(/^(\d+([.,]\d{0,2})?)?$/, WEIGHT_MESSAGE)
+    .transform((text) => (text === '' ? null : Number(text.replace(',', '.'))))
+    .pipe(z.number().min(0.01, WEIGHT_MESSAGE).max(999.99, WEIGHT_MESSAGE).nullable()),
 });
 
 export const setsSchema = z.object({
