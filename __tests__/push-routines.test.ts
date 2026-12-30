@@ -1,0 +1,39 @@
+import {
+  runAsUser,
+  runSql,
+  startPostgres,
+  stopPostgres,
+  users,
+} from '../test-support/local-postgres';
+
+const routine = {
+  id: '00000000-0000-4000-8000-00000000000a',
+  name: 'Rutina A',
+  is_available: true,
+  created_at: '2026-01-01T00:00:00.000Z',
+  updated_at: '2026-01-01T00:00:00.000Z',
+  deleted_at: null,
+};
+
+type Routine = Omit<typeof routine, 'deleted_at'> & { deleted_at: string | null };
+
+beforeAll(startPostgres, 60_000);
+afterAll(stopPostgres);
+beforeEach(() => runSql('TRUNCATE gym.routines'));
+
+it('keeps the newest version of a routine', async () => {
+  const newest = { ...routine, name: 'Rutina nueva', updated_at: '2026-01-03T00:00:00.000Z' };
+  const older = { ...routine, name: 'Rutina vieja', updated_at: '2026-01-02T00:00:00.000Z' };
+
+  await pushRoutines(users.owner, [routine]);
+  await pushRoutines(users.owner, [{ ...newest, is_available: false }]);
+  await pushRoutines(users.owner, [older]);
+
+  expect(await runSql('SELECT name, is_available FROM gym.routines')).toEqual([
+    { name: 'Rutina nueva', is_available: false },
+  ]);
+});
+
+function pushRoutines(userId: string, changes: Routine[]) {
+  return runAsUser(userId, 'SELECT gym.push_routines(changes => $1)', [JSON.stringify(changes)]);
+}
