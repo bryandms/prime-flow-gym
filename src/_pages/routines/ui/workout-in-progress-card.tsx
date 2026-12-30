@@ -9,20 +9,26 @@ export function WorkoutInProgressCard({ workout }: { workout: WorkoutInProgress 
   const router = useRouter();
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.name}>{workout.routineName}</Text>
-      <Button
-        label="Continuar entrenamiento"
-        onPress={() => router.push({ pathname: '/workouts/[id]', params: { id: workout.id } })}
-      />
+    <View style={styles.content}>
+      <View style={styles.card}>
+        <Text style={styles.name}>{workout.routineName}</Text>
+        <Button
+          label="Continuar entrenamiento"
+          onPress={() => router.push({ pathname: '/workouts/[id]', params: { id: workout.id } })}
+        />
+      </View>
+      <Text style={styles.hint}>Finaliza este entrenamiento para iniciar otro.</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  content: {
     gap: spacing.medium,
     marginBottom: spacing.medium,
+  },
+  card: {
+    gap: spacing.medium,
     padding: spacing.large,
     borderWidth: 2,
     borderColor: colors.accent,
@@ -34,5 +40,10 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: fontSizes.heading,
     fontWeight: '700',
+  },
+  hint: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.small,
   },
 });

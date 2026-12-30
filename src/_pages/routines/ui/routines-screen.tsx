@@ -53,7 +53,7 @@ export function RoutinesScreen() {
           hasNoRoutines ? <NoRoutines /> : <EmptyMessage message="No tienes rutinas disponibles." />
         }
         header={workoutInProgress && <WorkoutInProgressCard workout={workoutInProgress} />}
-        renderAction={(routine) => <StartWorkout routine={routine} />}
+        renderAction={(routine) => !workoutInProgress && <StartWorkout routine={routine} />}
         footer={unavailableCount > 0 && <UnavailableRoutinesLink count={unavailableCount} />}
       />
     </SafeAreaView>

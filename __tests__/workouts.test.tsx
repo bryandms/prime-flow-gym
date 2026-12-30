@@ -61,6 +61,22 @@ it('keeps the workout in progress after reopening the app', async () => {
   ]);
 });
 
+it('does not offer to start another workout while one is in progress', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await createRoutine('Rutina B', [flyes]);
+  expect(await screen.findByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Iniciar Rutina B' })).toBeOnTheScreen();
+
+  await startWorkout('Rutina A');
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+
+  expect(
+    await screen.findByText('Finaliza este entrenamiento para iniciar otro.'),
+  ).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /^Iniciar/ })).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await createRoutine(name, exercises);
