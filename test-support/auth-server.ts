@@ -1,11 +1,20 @@
-/** Simulates Supabase's sign-in endpoint, so requests never leave the computer. */
+/** Simulates the Supabase endpoints the app uses, so requests never leave the computer. */
 export const account = { email: 'persona@example.com', password: 'correct-password' };
 
+type ServerRoutine = { id: string; name: string; created_at: string; updated_at: string };
+
+export let serverRoutines: ServerRoutine[] = [];
+
 export function startAuthServer() {
+  serverRoutines = [];
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname !== '/auth/v1/token' || searchParams.get('grant_type') !== 'password') {
+    if (pathname === '/rest/v1/routines' && request?.method === 'POST') return addRoutines(request);
+    if (pathname === '/rest/v1/routines' && request?.method === 'GET') return sendRoutines(request);
+    const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
+    if (grantType === 'refresh_token') return renewSession(request);
+    if (grantType !== 'password') {
       throw new Error(`Unexpected request: ${address}`);
     }
 
@@ -13,6 +22,67 @@ export function startAuthServer() {
     const isAccount = email === account.email && password === account.password;
     return isAccount ? respond(200, newSession()) : respond(400, invalidCredentials);
   });
+}
+
+function renewSession(request?: RequestInit) {
+  const { refresh_token: refreshToken } = JSON.parse(String(request?.body));
+  return refreshToken === 'refresh-token'
+    ? respond(200, newSession())
+    : respond(400, { code: 'refresh_token_not_found', message: 'Invalid Refresh Token' });
+}
+
+function addRoutines(request: RequestInit) {
+  const headers = new Headers(request.headers);
+  if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
+  if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
+
+  const routines: ServerRoutine[] = JSON.parse(String(request.body));
+  const newRoutines = routines.filter(({ id }) => !serverRoutines.some((saved) => saved.id === id));
+  const ignoresDuplicates = headers.get('Prefer')?.includes('resolution=ignore-duplicates');
+  // Like Postgres, one repeated routine rejects the whole request.
+  if (newRoutines.length < routines.length && !ignoresDuplicates) {
+    return respond(409, { code: '23505', message: 'duplicate key value' });
+  }
+
+  serverRoutines.push(...newRoutines);
+  return new Response(null, { status: 201 });
+}
+
+function sendRoutines(request: RequestInit) {
+  const headers = new Headers(request.headers);
+  if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
+  if (headers.get('Accept-Profile') !== 'gym') throw new Error('Unexpected schema');
+
+  const routines = serverRoutines.map((routine) => ({
+    ...routine,
+    created_at: asPostgresDate(routine.created_at),
+    updated_at: asPostgresDate(routine.updated_at),
+  }));
+  return respond(200, routines);
+}
+
+function isAuthorized(headers: Headers) {
+  return headers.get('Authorization') === 'Bearer access-token';
+}
+
+/** Postgres drops the final zeros and writes the time zone as an offset. */
+function asPostgresDate(date: string) {
+  return date.replace(/\.?0*Z$/, '+00:00');
+}
+
+export function countDownloads() {
+  return jest
+    .mocked(fetch)
+    .mock.calls.filter(
+      ([address, request]) =>
+        String(address).includes('/rest/v1/routines') && request?.method === 'GET',
+    ).length;
+}
+
+export function countSignInRequests() {
+  return jest
+    .mocked(fetch)
+    .mock.calls.filter(([address]) => String(address).includes('/auth/v1/token')).length;
 }
 
 const invalidCredentials = {
@@ -39,6 +109,12 @@ export function loseConnection() {
   jest.mocked(fetch).mockRejectedValue(new TypeError('Network request failed'));
 }
 
+/** Refuses every request for a while, like Supabase does after too many. */
+export function limitRequests() {
+  const limitReached = { code: 'over_request_rate_limit', message: 'Request rate limit reached' };
+  jest.mocked(fetch).mockImplementation(async () => respond(429, limitReached));
+}
+
 export function breakServer() {
   jest.mocked(fetch).mockResolvedValue(respond(500, { msg: 'Internal server error' }));
 }
@@ -52,6 +128,18 @@ export function pauseServer() {
     return answerRequest(address, request);
   });
   return resolve;
+}
+
+/** Handles requests but loses their replies, until the returned function is called. */
+export function loseReplies() {
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
+  jest.mocked(fetch).mockImplementation(async (address, request) => {
+    await answerRequest(address, request);
+    throw new TypeError('Network request failed');
+  });
+  return () => {
+    jest.mocked(fetch).mockImplementation(answerRequest);
+  };
 }
 
 /** Never answers, so requests only end when the app cancels them. */

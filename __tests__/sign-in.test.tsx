@@ -5,6 +5,7 @@ import { colors } from '@/shared/ui';
 import {
   account,
   breakServer,
+  countSignInRequests,
   loseConnection,
   pauseServer,
   silenceServer,
@@ -129,13 +130,13 @@ it('shows that it is signing in and sends the request only once', async () => {
   await act(async () => resumeServer());
 
   expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(countSignInRequests()).toBe(1);
 });
 
 it('goes straight to routines after reopening the app offline with an expired session', async () => {
   await renderRouter('./app', { initialUrl: '/' });
   await signIn(account);
-  await screen.findByRole('header', { name: 'Tus rutinas' });
+  await screen.findByText('Aún no tienes rutinas.');
   await screen.unmount();
 
   const threeDays = 3 * 24 * 60 * 60 * 1_000;
@@ -171,7 +172,7 @@ it('signs in from the keyboard only once', async () => {
   await act(async () => resumeServer());
 
   expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(countSignInRequests()).toBe(1);
 });
 
 it('lets me sign in again when the saved session cannot be read', async () => {

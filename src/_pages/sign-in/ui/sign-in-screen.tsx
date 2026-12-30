@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
@@ -12,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { forgetRecovery } from '@/entities/routine';
 import { getSupabaseClient } from '@/shared/auth';
 import {
   Button,
@@ -29,6 +31,7 @@ import { signInErrorMessage } from '../model/sign-in-error-message';
 import { LoadedBar } from './loaded-bar';
 
 export function SignInScreen() {
+  const database = useSQLiteContext();
   const passwordInputRef = useRef<TextInputInstance>(null);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const {
@@ -43,6 +46,8 @@ export function SignInScreen() {
 
   async function signIn(credentials: Credentials) {
     try {
+      // A phone restored from an Android backup says it was recovered, but may miss routines.
+      await forgetRecovery(database);
       const { error } = await getSupabaseClient().auth.signInWithPassword(credentials);
       if (error) throw error;
     } catch (error) {

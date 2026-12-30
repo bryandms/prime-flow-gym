@@ -24,8 +24,31 @@ export function startSignedOut() {
   isUnreadable = false;
 }
 
+const EXPIRED = Date.UTC(2026, 0, 1) / 1_000;
+const NOT_EXPIRED = Date.UTC(2100, 0, 1) / 1_000;
+
 export function startSignedIn() {
-  storedValues.set('session', '{}');
+  storeSession({ access_token: 'access-token', expires_at: NOT_EXPIRED });
+}
+
+export function startWithExpiredSession() {
+  storeSession({ access_token: 'expired-access-token', expires_at: EXPIRED });
+}
+
+/** The session is expired and the server refuses to renew it. */
+export function startWithRejectedSession() {
+  storeSession({
+    access_token: 'expired-access-token',
+    refresh_token: 'rejected-refresh-token',
+    expires_at: EXPIRED,
+  });
+}
+
+type StoredSession = { access_token: string; refresh_token?: string; expires_at: number };
+
+function storeSession(session: StoredSession) {
+  const user = { id: 'f3b0c1de-0000-4000-8000-000000000001' };
+  storedValues.set('session', JSON.stringify({ refresh_token: 'refresh-token', user, ...session }));
 }
 
 /** Makes reading fail, like a damaged encryption key would, until a value is saved again. */
