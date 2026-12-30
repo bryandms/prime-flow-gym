@@ -557,6 +557,19 @@ it('backs up exercises created before this version', async () => {
   expect(listUploads()).toHaveLength(1);
 });
 
+it('keeps pending routine changes when updating from the previous version', async () => {
+  startWithExercisesOnlyOnThePhone();
+  runOnDatabase("INSERT INTO outbox (routine_id) VALUES ('1')");
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await screen.findByText('Rutina A');
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ id: '1', name: 'Rutina A' })]),
+  );
+  expect(serverRoutineExercises).toEqual([expect.objectContaining({ routine_id: '1' })]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();

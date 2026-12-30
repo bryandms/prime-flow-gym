@@ -103,8 +103,8 @@ function createExercises(database: SQLiteDatabase) {
   `);
 }
 
-// The entries saved before this version belong to routines, and exercises were not backed up. `routine_id` now has the id of a row of
-// `table_name`.
+// The entries saved before this version belong to routines, and exercises were not backed up.
+// From now on `routine_id` has the id of a row of `table_name`, whatever the table is.
 function acceptAnyTableInOutbox(database: SQLiteDatabase) {
   return database.execAsync(`
     ALTER TABLE outbox ADD COLUMN table_name TEXT NOT NULL DEFAULT 'routines';
