@@ -874,6 +874,25 @@ it('restores a removed set in its place with its values', async () => {
   ]);
 });
 
+it('discards the changes when leaving without saving', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12', weight: '20' }, { reps: '10' }]);
+
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(1), '8');
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  expect(await screen.findByText('2 series')).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '10', '', 'kg'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
