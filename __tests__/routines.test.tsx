@@ -8,6 +8,7 @@ import { colors } from '@/shared/ui';
 import {
   account,
   countDownloads,
+  limitRequests,
   loseConnection,
   loseReplies,
   pauseServer,
@@ -21,6 +22,7 @@ import {
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import {
+  damageStoredValues,
   startSignedIn,
   startSignedOut,
   startWithExpiredSession,
@@ -446,7 +448,7 @@ it('shows that routines are loading while they download', async () => {
 
   expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
   expect(screen.queryByText('Aún no tienes rutinas.')).not.toBeOnTheScreen();
-  expect(screen.queryByRole('button', { name: 'Crear rutina' })).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
 
   await act(async () => resumeServer());
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
@@ -459,7 +461,7 @@ it('shows an error and recovers the routines after retrying when the download fa
 
   expect(await screen.findByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
   expect(screen.queryByText('Aún no tienes rutinas.')).not.toBeOnTheScreen();
-  expect(screen.queryByRole('button', { name: 'Crear rutina' })).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
 
   startAuthServer();
   serverRoutines.push(backedUpRoutine);
@@ -547,6 +549,50 @@ it('asks to sign in again when the session is rejected, and keeps the routines o
   await screen.findByText('Rutina A');
   expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
   await waitFor(() => expect(serverRoutines).toHaveLength(2));
+});
+
+it('recovers routines missing from a restored device after signing in', async () => {
+  serverRoutines.push(backedUpRoutine);
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  await screen.unmount();
+
+  // Android restores the database, but the session cannot be read on another phone.
+  damageStoredValues();
+  serverRoutines.push({ ...backedUpRoutine, id: '2', name: 'Rutina B' });
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+
+  expect(await screen.findByText('Rutina B')).toBeOnTheScreen();
+  expect(screen.getByText('Rutina A')).toBeOnTheScreen();
+});
+
+it('keeps me signed in when renewing the session fails temporarily', async () => {
+  startWithPreviousVersion();
+  startWithExpiredSession();
+  limitRequests();
+  await renderRouter('./app', { initialUrl: '/' });
+  await act(async () => jest.advanceTimersByTimeAsync(120_000));
+
+  expect(screen.getByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeOnTheScreen();
+  await screen.unmount();
+
+  startAuthServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await waitFor(() => expect(serverRoutines).toHaveLength(2));
+});
+
+it.each([
+  { situation: 'is pending', interruptRecovery: pauseServer },
+  { situation: 'has failed', interruptRecovery: loseConnection },
+])('creates a routine while the recovery $situation', async ({ interruptRecovery }) => {
+  interruptRecovery();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await createRoutine('Rutina A');
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
 });
 
 /** Leaves the device as the version without backups did, with two routines. */

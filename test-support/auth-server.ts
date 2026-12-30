@@ -28,7 +28,7 @@ function renewSession(request?: RequestInit) {
   const { refresh_token: refreshToken } = JSON.parse(String(request?.body));
   return refreshToken === 'refresh-token'
     ? respond(200, newSession())
-    : respond(400, { error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' });
+    : respond(400, { code: 'refresh_token_not_found', message: 'Invalid Refresh Token' });
 }
 
 function addRoutines(request: RequestInit) {
@@ -107,6 +107,12 @@ function respond(status: number, body: object) {
 
 export function loseConnection() {
   jest.mocked(fetch).mockRejectedValue(new TypeError('Network request failed'));
+}
+
+/** Refuses every request for a while, like Supabase does after too many. */
+export function limitRequests() {
+  const limitReached = { code: 'over_request_rate_limit', message: 'Request rate limit reached' };
+  jest.mocked(fetch).mockImplementation(async () => respond(429, limitReached));
 }
 
 export function breakServer() {

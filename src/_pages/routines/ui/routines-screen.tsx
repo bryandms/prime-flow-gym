@@ -32,6 +32,7 @@ export function RoutinesScreen() {
   const listRef = useRef<FlashListRef<Routine>>(null);
   const newestRoutineId = routines?.[0]?.id;
   const isEmpty = routines?.length === 0;
+  const hasNoRoutines = isEmpty && !isRecovering && !hasRecoveryError;
 
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -43,7 +44,7 @@ export function RoutinesScreen() {
         <Text accessibilityRole="header" style={styles.title}>
           Tus rutinas
         </Text>
-        {routines && routines.length > 0 && <AddRoutineButton />}
+        {routines && !hasNoRoutines && <AddRoutineButton />}
       </View>
       {hasLoadError && (
         <LoadError message="No se pudieron cargar tus rutinas." onRetry={retryLoading} />
@@ -52,7 +53,7 @@ export function RoutinesScreen() {
       {isEmpty && hasRecoveryError && (
         <LoadError message="No se pudieron recuperar tus rutinas." onRetry={retryLoading} />
       )}
-      {isEmpty && !isRecovering && !hasRecoveryError && <EmptyState />}
+      {hasNoRoutines && <EmptyState />}
       {routines && routines.length > 0 && (
         <FlashList
           ref={listRef}
