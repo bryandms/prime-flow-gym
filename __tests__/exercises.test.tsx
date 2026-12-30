@@ -1019,6 +1019,42 @@ it('removes an exercise from the routine, also after reopening the app', async (
   expect(exerciseNames()).toEqual(['Aperturas']);
 });
 
+it('restores a removed exercise in its place with its sets', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  await addExercise('Aperturas', [
+    { reps: '15', weight: '10' },
+    { reps: '12', weight: '12,5' },
+    { reps: '8' },
+  ]);
+  await addExercise('Fondos', [{ reps: '10' }]);
+  await openExercise('Aperturas');
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+  await saveSets();
+  const restoredSets = [
+    ['1', '12', '12,5', 'lb'],
+    ['2', '8', '', 'lb'],
+  ];
+
+  await openExercise('Aperturas');
+  await fireEvent.changeText(repsInput(1), '99');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar ejercicio' }));
+  expect(await screen.findByText('Aperturas quitado')).toBeOnTheScreen();
+  await waitFor(() => expect(exerciseNames()).toEqual(['Press de banca', 'Fondos']));
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+
+  await waitFor(() => expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos']));
+  expect(screen.queryByText('Aperturas quitado')).not.toBeOnTheScreen();
+  await openExercise('Aperturas');
+  expect(savedSets()).toEqual(restoredSets);
+  await reopenRoutine('Rutina A');
+  await screen.findByText('Aperturas');
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos']);
+  await openExercise('Aperturas');
+  expect(savedSets()).toEqual(restoredSets);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();

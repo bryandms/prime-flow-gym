@@ -21,7 +21,10 @@ export function SavedSets({ exercise }: { exercise: SavedExercise }) {
 
   async function removeAndReturn() {
     await removeExercise(database, id);
-    returnToRoutine();
+    router.dismissTo({
+      pathname: '/routines/[id]',
+      params: { id: routineId, removedExerciseId: id },
+    });
   }
 
   return (

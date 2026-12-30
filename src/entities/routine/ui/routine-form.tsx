@@ -12,10 +12,12 @@ type RoutineFormProps = {
   savedValues?: RoutineValues;
   onSave: (values: RoutineValues) => Promise<void>;
   children?: ReactNode;
+  /** Stays right above the button when the form scrolls. */
+  footer?: ReactNode;
 };
 
 /** Saves the routine and returns to the previous screen. Without saved values, it is a new one. */
-export function RoutineForm({ savedValues, onSave, children }: RoutineFormProps) {
+export function RoutineForm({ savedValues, onSave, children, footer }: RoutineFormProps) {
   const router = useRouter();
   const {
     control,
@@ -88,6 +90,7 @@ export function RoutineForm({ savedValues, onSave, children }: RoutineFormProps)
         {children}
       </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
+      {footer}
       <Button
         label={isSaving ? 'Guardando…' : 'Guardar rutina'}
         isLoading={isSaving}

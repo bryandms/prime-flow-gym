@@ -1,0 +1,39 @@
+import { randomUUID } from 'expo-crypto';
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+import { addPlannedSet } from '@/entities/exercise';
+import { saveWithBackup } from '@/shared/sync';
+
+type SavedSet = { position: number; reps: number; weight: number | null };
+
+/** Adds a copy in the same position: the removal may be backed up, and a deletion always wins. */
+export async function restoreExercise(database: SQLiteDatabase, removedId: string) {
+  const routineExerciseId = randomUUID();
+  const now = new Date().toISOString();
+
+  await saveWithBackup(database, async () => {
+    await database.runAsync(
+      `INSERT INTO routine_exercises
+         (id, routine_id, exercise_id, position, weight_unit, created_at, updated_at)
+       SELECT $id, routine_id, exercise_id, position, weight_unit, $now, $now
+       FROM routine_exercises
+       WHERE id = $removedId`,
+      { $id: routineExerciseId, $removedId: removedId, $now: now },
+    );
+    const savedSets = await database.getAllAsync<SavedSet>(
+      `SELECT position, reps, weight
+       FROM planned_sets
+       WHERE routine_exercise_id = ? AND deleted_at IS NULL
+       ORDER BY position`,
+      [removedId],
+    );
+    const plannedSets = savedSets.map((set) => ({ ...set, id: randomUUID() }));
+    for (const plannedSet of plannedSets) {
+      await addPlannedSet(database, { ...plannedSet, routineExerciseId, createdAt: now });
+    }
+    return [
+      { table: 'routine_exercises', id: routineExerciseId },
+      ...plannedSets.map(({ id }) => ({ table: 'planned_sets', id })),
+    ];
+  });
+}
