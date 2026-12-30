@@ -545,6 +545,25 @@ it('allows a new workout after finishing', async () => {
   expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
 });
 
+it('does not change the routine', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '5', weight: '50' });
+  await screen.findByRole('button', { name: 'Completar serie 2' });
+  await press('Finalizar');
+  await confirmFinish();
+  await press('Listo');
+
+  expect(await screen.findByText('1 ejercicio, 2 series')).toBeOnTheScreen();
+  await openEditor('Rutina A');
+  await openExerciseEditor(benchPress);
+  expect(plannedSets()).toEqual([
+    ['12', '20'],
+    ['10', '25'],
+  ]);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -740,4 +759,14 @@ async function expectQuestion(message: string) {
 /** The panel can repeat the label of the button that opened it, and is the last one on the screen. */
 async function confirmFinish() {
   await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
+}
+
+/** The reps and weight of each set in the editor of the routine. */
+function plannedSets() {
+  return screen
+    .getAllByLabelText(/^Repeticiones, serie \d+$/)
+    .map((reps, index) => [
+      reps.props.value,
+      screen.getByLabelText(`Peso en kg, serie ${index + 1}`).props.value,
+    ]);
 }
