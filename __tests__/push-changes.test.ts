@@ -504,6 +504,38 @@ it('returns rows saved before this version', async () => {
   });
 });
 
+it('gives saved sets the unit of their exercise', async () => {
+  await stopPostgres();
+  const applyThisVersion = await startPostgresBefore('20261230400000_weight_unit_per_set.sql');
+  const exerciseInKilograms = {
+    ...routineExercise,
+    id: '00000000-0000-4000-8000-000000000011',
+    weight_unit: 'kg',
+  };
+  const setInKilograms = {
+    ...firstSet,
+    id: '00000000-0000-4000-8000-000000000012',
+    routine_exercise_id: exerciseInKilograms.id,
+  };
+  await pushChangesWithUnitPerExercise(users.owner, {
+    ...changesWithUnitPerExercise,
+    routine_exercises: [{ ...routineExercise, weight_unit: 'lb' }, exerciseInKilograms],
+    planned_sets: [firstSet, secondSet, setInKilograms],
+  });
+
+  await applyThisVersion();
+
+  const { planned_sets: savedSets } = await pullChanges(users.owner, 0);
+  expect(savedSets).toHaveLength(3);
+  expect(savedSets).toEqual(
+    expect.arrayContaining([
+      { ...firstSet, ...serverDates, weight_unit: 'lb' },
+      { ...secondSet, ...serverDates, weight_unit: 'lb' },
+      { ...setInKilograms, ...serverDates, weight_unit: 'kg' },
+    ]),
+  );
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 

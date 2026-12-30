@@ -1,5 +1,10 @@
 alter table gym.planned_sets add column weight_unit text;
 
+update gym.planned_sets
+set weight_unit = routine_exercises.weight_unit
+from gym.routine_exercises
+where routine_exercises.id = planned_sets.routine_exercise_id;
+
 -- The app no longer uses it. It stays so no data is deleted.
 alter table gym.routine_exercises alter column weight_unit drop not null;
 
