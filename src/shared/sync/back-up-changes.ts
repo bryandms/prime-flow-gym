@@ -62,7 +62,7 @@ async function listPendingRows(
   const rows = await database.getAllAsync<Row>(
     `SELECT ${selectedColumns}
      FROM outbox
-     JOIN ${name} ON ${name}.id = outbox.routine_id
+     JOIN ${name} ON ${name}.id = outbox.row_id
      WHERE outbox.table_name = ?
      GROUP BY ${name}.id
      ORDER BY max(outbox.id)`,

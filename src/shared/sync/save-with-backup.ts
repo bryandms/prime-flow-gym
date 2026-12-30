@@ -14,10 +14,7 @@ export async function saveWithBackup(database: SQLiteDatabase, write: () => Prom
   await runInTransaction(database, async () => {
     const changedRows = await write();
     for (const { table, id } of changedRows) {
-      await database.runAsync('INSERT INTO outbox (table_name, routine_id) VALUES (?, ?)', [
-        table,
-        id,
-      ]);
+      await database.runAsync('INSERT INTO outbox (table_name, row_id) VALUES (?, ?)', [table, id]);
     }
   });
   backUpChanges(database);

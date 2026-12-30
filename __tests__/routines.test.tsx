@@ -693,7 +693,7 @@ it('backs up when the connection returns right after a failed session renewal', 
     INSERT INTO routines (id, name, created_at, updated_at) VALUES
       ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
       ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
-    INSERT INTO outbox (routine_id) VALUES ('1'), ('2');
+    INSERT INTO outbox (row_id) VALUES ('1'), ('2');
   `);
   startWithExpiredSession();
   const recoverConnection = await goOffline();
@@ -1266,7 +1266,7 @@ async function openAppWithRoutines(count: number, creationDate = oneDayPerRoutin
     runOnDatabase(`
       INSERT INTO routines (id, name, created_at, updated_at)
       VALUES ('${position}', '${routineName(position)}', '${createdAt}', '${createdAt}');
-      INSERT INTO outbox (routine_id) VALUES ('${position}');
+      INSERT INTO outbox (row_id) VALUES ('${position}');
     `);
   }
 
