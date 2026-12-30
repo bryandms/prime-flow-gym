@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { useWatch } from 'react-hook-form';
 
 import { useSetsForm } from '@/entities/exercise';
 
 import type { SavedExercise } from '../api/find-exercise';
-import { mergeSets } from './merge-sets';
+import { hidesSavedWeights, listWeights, mergeSets } from './merge-sets';
 import { toSetsInput } from './to-sets-input';
 
 /**
@@ -14,25 +15,41 @@ import { toSetsInput } from './to-sets-input';
 export function useSavedSetsForm(exercise: SavedExercise) {
   const form = useSetsForm(toSetsInput(exercise));
   const loadedExercise = useRef(exercise);
+  const unwrittenWeights = useRef(listWeights(toSetsInput(exercise)));
   const [version, setVersion] = useState(0);
-  const { getValues, reset, trigger } = form;
+  const { control, getValues, reset, trigger } = form;
   const { isSubmitted, isSubmitting, isSubmitSuccessful } = form.formState;
   const isSaving = isSubmitting || isSubmitSuccessful;
+  const weightUnit = useWatch({ control, name: 'weightUnit' });
 
+  // Also after choosing another unit: the weights of the other device may be hidden until then.
   useEffect(() => {
     // What is being saved was already read, so the changes wait.
     if (isSaving) return;
 
     const previous = toSetsInput(loadedExercise.current);
     const incoming = toSetsInput(exercise);
+    const shown = { weightUnit, sets: getValues('sets') };
     loadedExercise.current = exercise;
+    const hasChanged = JSON.stringify(previous) !== JSON.stringify(incoming);
+    const hidesWeights = hidesSavedWeights(shown, {
+      saved: incoming,
+      unwrittenWeights: unwrittenWeights.current,
+    });
     // Showing the same values again would close the keyboard.
-    if (JSON.stringify(previous) === JSON.stringify(incoming)) return;
+    if (!hasChanged && !hidesWeights) return;
 
-    reset(mergeSets({ previous, written: getValues(), incoming }), { keepIsSubmitted: true });
+    const merged = mergeSets({
+      previous,
+      shown,
+      unwrittenWeights: unwrittenWeights.current,
+      incoming,
+    });
+    unwrittenWeights.current = merged.unwrittenWeights;
+    reset(merged.values, { keepIsSubmitted: true });
     setVersion((current) => current + 1);
     if (isSubmitted) trigger();
-  }, [exercise, isSaving, isSubmitted, getValues, reset, trigger]);
+  }, [exercise, weightUnit, isSaving, isSubmitted, getValues, reset, trigger]);
 
   return { form, loadedExercise, version };
 }
