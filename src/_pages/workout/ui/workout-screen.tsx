@@ -1,0 +1,62 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+
+import { useWorkout } from '../model/use-workout';
+import { ExerciseRow } from './exercise-row';
+
+export function WorkoutScreen() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { workout } = useWorkout(id);
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <ScreenHeader title={workout?.routineName ?? ''} onBack={() => router.back()} />
+      {workout && (
+        <ScrollView contentContainerStyle={styles.content}>
+          <View>
+            <Text accessibilityRole="header" style={styles.title}>
+              Elige un ejercicio
+            </Text>
+            <Text style={styles.hint}>
+              Hazlos en cualquier orden. Puedes dejar uno a medias y volver.
+            </Text>
+          </View>
+          <View>
+            {workout.exercises.map((exercise) => (
+              <ExerciseRow key={exercise.id} exercise={exercise} />
+            ))}
+          </View>
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    paddingHorizontal: spacing.extraLarge,
+    paddingTop: spacing.small,
+    paddingBottom: spacing.extraLarge,
+    backgroundColor: colors.background,
+  },
+  content: {
+    gap: spacing.medium,
+    paddingBottom: spacing.medium,
+  },
+  title: {
+    color: colors.text,
+    fontFamily: fonts.heading,
+    fontSize: fontSizes.title,
+    fontWeight: '700',
+  },
+  hint: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+  },
+});

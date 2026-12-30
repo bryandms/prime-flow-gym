@@ -1,0 +1,92 @@
+import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+
+import { startInForeground } from '../test-support/app-state';
+import { startWithNetwork } from '../test-support/network';
+import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { startSignedIn } from '../test-support/secure-store';
+import { startSupabaseServer } from '../test-support/supabase-server';
+
+type SetValues = { reps: string; weight?: string };
+type ExerciseValues = { name: string; weightUnit?: 'kg' | 'lb'; sets: SetValues[] };
+
+const benchPress: ExerciseValues = {
+  name: 'Press de banca',
+  sets: [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+  ],
+};
+const flyes: ExerciseValues = { name: 'Aperturas', sets: [{ reps: '15' }] };
+
+beforeEach(() => {
+  startWithEmptyDatabase();
+  startSignedIn();
+  startSupabaseServer();
+  startWithNetwork();
+  startInForeground();
+});
+
+it('starts a workout with the exercises and sets of the routine', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress, flyes]);
+
+  await startWorkout('Rutina A');
+
+  expect(await screen.findByRole('header', { name: 'Rutina A' })).toBeOnTheScreen();
+  expect(exerciseLabels()).toEqual([
+    'Press de banca, 2 series, Pendiente',
+    'Aperturas, 1 serie, Pendiente',
+  ]);
+});
+
+async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
+  await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine(name, exercises);
+}
+
+async function createRoutine(name: string, exercises: ExerciseValues[]) {
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  await openEditor(name);
+  for (const exercise of exercises) await addExercise(exercise);
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+}
+
+async function openEditor(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: `Editar ${name}` }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await screen.findByDisplayValue(name);
+}
+
+async function addExercise({ name, weightUnit = 'kg', sets }: ExerciseValues) {
+  await fireEvent.press(await screen.findByRole('button', { name: 'Agregar ejercicio' }));
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
+  await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
+  await screen.findByRole('header', { name });
+  await fireEvent.press(screen.getByRole('radio', { name: weightUnit }));
+  for (const [index, { reps, weight = '' }] of sets.entries()) {
+    if (index > 0) await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+    const position = index + 1;
+    await fireEvent.changeText(screen.getByLabelText(`Repeticiones, serie ${position}`), reps);
+    await fireEvent.changeText(
+      screen.getByLabelText(`Peso en ${weightUnit}, serie ${position}`),
+      weight,
+    );
+  }
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+}
+
+async function startWorkout(routineName: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: `Iniciar ${routineName}` }));
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+/** The name, sets and status of each exercise, from top to bottom. */
+function exerciseLabels() {
+  return screen
+    .getAllByRole('button', { name: /, (Pendiente|En curso|Hecho)$/ })
+    .map((exercise) => exercise.props.accessibilityLabel);
+}

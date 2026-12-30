@@ -18,6 +18,7 @@ import {
 
 import { useRoutines } from '../model/use-routines';
 import { RoutineList } from './routine-list';
+import { StartWorkout } from './start-workout';
 
 export function RoutinesScreen() {
   const loadedRoutines = useRoutines({ isAvailable: true });
@@ -49,6 +50,7 @@ export function RoutinesScreen() {
         emptyState={
           hasNoRoutines ? <NoRoutines /> : <EmptyMessage message="No tienes rutinas disponibles." />
         }
+        renderAction={(routine) => <StartWorkout routine={routine} />}
         footer={unavailableCount > 0 && <UnavailableRoutinesLink count={unavailableCount} />}
       />
     </SafeAreaView>

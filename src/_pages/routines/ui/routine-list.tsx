@@ -23,10 +23,16 @@ const RECOVERY_ERROR = 'No se pudieron recuperar tus rutinas.';
 type RoutineListProps = {
   loadedRoutines: LoadedRoutines;
   emptyState: ReactNode;
+  renderAction?: (routine: Routine) => ReactNode;
   footer?: ReactNode;
 };
 
-export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListProps) {
+export function RoutineList({
+  loadedRoutines,
+  emptyState,
+  renderAction,
+  footer,
+}: RoutineListProps) {
   const {
     routines,
     isRecovering,
@@ -77,7 +83,7 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
           {footer}
         </>
       }
-      renderItem={({ item }) => <RoutineCard routine={item} />}
+      renderItem={({ item }) => <RoutineCard routine={item}>{renderAction?.(item)}</RoutineCard>}
     />
   );
 }

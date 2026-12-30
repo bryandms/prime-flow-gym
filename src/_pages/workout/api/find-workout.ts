@@ -1,0 +1,47 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+import type { WeightUnit } from '@/entities/exercise';
+
+export type WorkoutSet = {
+  id: string;
+  plannedReps: number;
+  plannedWeight: number | null;
+  weightUnit: WeightUnit;
+};
+
+export type WorkoutExercise = { id: string; name: string; sets: WorkoutSet[] };
+
+export type Workout = { id: string; routineName: string; exercises: WorkoutExercise[] };
+
+type WorkoutRow = Omit<Workout, 'exercises'>;
+type ExerciseRow = Omit<WorkoutExercise, 'sets'>;
+type SetRow = WorkoutSet & { workoutExerciseId: string };
+
+export async function findWorkout(database: SQLiteDatabase, id: string): Promise<Workout> {
+  const workout = await database.getFirstAsync<WorkoutRow>(
+    'SELECT id, routine_name AS routineName FROM workouts WHERE id = ?',
+    [id],
+  );
+  if (!workout) throw new Error('The workout does not exist.');
+
+  const exercises = await database.getAllAsync<ExerciseRow>(
+    'SELECT id, name FROM workout_exercises WHERE workout_id = ? ORDER BY position',
+    [id],
+  );
+  const sets = await database.getAllAsync<SetRow>(
+    `SELECT workout_sets.id, workout_exercise_id AS workoutExerciseId,
+       planned_reps AS plannedReps, planned_weight AS plannedWeight, weight_unit AS weightUnit
+     FROM workout_sets
+     JOIN workout_exercises ON workout_exercises.id = workout_sets.workout_exercise_id
+     WHERE workout_exercises.workout_id = ?
+     ORDER BY workout_sets.position`,
+    [id],
+  );
+  return {
+    ...workout,
+    exercises: exercises.map((exercise) => ({
+      ...exercise,
+      sets: sets.filter(({ workoutExerciseId }) => workoutExerciseId === exercise.id),
+    })),
+  };
+}
