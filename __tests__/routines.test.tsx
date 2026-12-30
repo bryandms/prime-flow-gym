@@ -698,6 +698,21 @@ it('shows pending changes after a failed backup until they are backed up', async
   await waitFor(() => expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen());
 });
 
+it('shows no notice while a normal backup is running', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  const resumeServer = pauseServer();
+
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await waitFor(() => expect(listUploads()).toEqual([['Rutina A']]));
+
+  expect(serverRoutines).toEqual([]);
+  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+  await act(async () => resumeServer());
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
