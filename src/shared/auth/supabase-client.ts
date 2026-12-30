@@ -22,27 +22,46 @@ let supabaseClient: SupabaseClient | undefined;
 
 // Created on first use: a new client reads the saved session and, once expired, may delete it.
 export function getSupabaseClient() {
-  supabaseClient ??= createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  supabaseClient ??= createSupabaseClient();
+  return supabaseClient;
+}
+
+function createSupabaseClient() {
+  const client: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: {
       storage: sessionStorage,
       storageKey: SESSION_KEY,
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
-    global: { fetch: fetchKeepingSession },
+    global: { fetch: fetchAndReplaceClient },
   });
-  return supabaseClient;
+  return client;
+
+  // After a failed renewal, a client repeats the failure for 60 seconds without contacting the
+  // server. The next request uses a new client, which reads the same saved session.
+  async function fetchAndReplaceClient(address: RequestInfo | URL, request?: RequestInit) {
+    try {
+      return await fetchKeepingSession(address, request);
+    } catch (error) {
+      if (isRenewal(address) && supabaseClient === client) supabaseClient = undefined;
+      throw error;
+    }
+  }
 }
 
 // The library deletes the session after any refused renewal, even a temporary one. Failing like
 // a lost connection makes it keep the session, unless Supabase says it is no longer valid.
 async function fetchKeepingSession(address: RequestInfo | URL, request?: RequestInit) {
   const response = await fetchWithTimeLimit(address, request);
-  const isRenewal = String(address).includes('grant_type=refresh_token');
-  if (isRenewal && !response.ok && !(await isSessionInvalid(response))) {
+  if (isRenewal(address) && !response.ok && !(await isSessionInvalid(response))) {
     throw new Error('The session could not be renewed for now.');
   }
   return response;
+}
+
+function isRenewal(address: RequestInfo | URL) {
+  return String(address).includes('grant_type=refresh_token');
 }
 
 async function isSessionInvalid(response: Response) {

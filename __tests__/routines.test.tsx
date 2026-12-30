@@ -649,6 +649,21 @@ it('backs up a routine created while another backup is running', async () => {
   expect(listUploads()).toEqual([['Rutina A'], ['Rutina B']]);
 });
 
+it('backs up when the connection returns right after a failed session renewal', async () => {
+  startWithPreviousVersion();
+  startWithExpiredSession();
+  const recoverConnection = await goOffline();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  // The library retries the renewal for less than 30 seconds, then repeats its failure for 60.
+  await act(async () => jest.advanceTimersByTimeAsync(30_000));
+
+  await recoverConnection();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(serverRoutines.map((routine) => routine.name).sort()).toEqual(['Rutina A', 'Rutina B']);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
