@@ -582,6 +582,55 @@ it('does not upload when the session was rejected', async () => {
   expect(listUploads()).toEqual([]);
 });
 
+it('shows a new set without weight when it arrives with another unit', async () => {
+  backUpExercise();
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '22,5');
+
+  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  const newSet = { ...serverPlannedSets[0], id: '5', position: 2, reps: 6, weight: 100 };
+  serverPlannedSets.push(newSet);
+  await returnToApp();
+
+  const setsOnScreen = [
+    ['1', '12', '22,5', 'kg'],
+    ['2', '6', '', 'kg'],
+  ];
+  expect(savedSets()).toEqual(setsOnScreen);
+  // Leaving without saving changes nothing.
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'lb'],
+    ['2', '6', '100', 'lb'],
+  ]);
+});
+
+it('saves without weight a new set that arrived with another unit', async () => {
+  backUpExercise();
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '22,5');
+  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  const newSet = { ...serverPlannedSets[0], id: '5', position: 2, reps: 6, weight: 100 };
+  serverPlannedSets.push(newSet);
+  await returnToApp();
+
+  await saveSets();
+
+  await waitFor(() => expect(newSet).toMatchObject({ reps: 6, weight: null }));
+  expect(serverPlannedSets[0]).toMatchObject({ weight: 22.5 });
+  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' });
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5', 'kg'],
+    ['2', '6', '', 'kg'],
+  ]);
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
