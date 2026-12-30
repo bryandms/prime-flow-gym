@@ -17,6 +17,7 @@ import {
 } from '@/shared/ui';
 
 import { useRoutines } from '../model/use-routines';
+import { useWorkoutStart } from '../model/use-workout-start';
 import { RoutineList } from './routine-list';
 import { StartWorkout } from './start-workout';
 import { WorkoutInProgressCard } from './workout-in-progress-card';
@@ -32,6 +33,7 @@ export function RoutinesScreen() {
     hasLoadError,
     hasNextPageError,
   } = loadedRoutines;
+  const { startingRoutineId, startAndOpen } = useWorkoutStart();
   const hasNoSavedRoutines = routines?.length === 0 && unavailableCount === 0;
   const showsError = hasLoadError || (hasNoSavedRoutines && hasRecoveryError) || hasNextPageError;
   const hasNoRoutines = hasNoSavedRoutines && !isRecovering && !hasRecoveryError;
@@ -53,7 +55,15 @@ export function RoutinesScreen() {
           hasNoRoutines ? <NoRoutines /> : <EmptyMessage message="No tienes rutinas disponibles." />
         }
         header={workoutInProgress && <WorkoutInProgressCard workout={workoutInProgress} />}
-        renderAction={(routine) => !workoutInProgress && <StartWorkout routine={routine} />}
+        renderAction={(routine) =>
+          !workoutInProgress && (
+            <StartWorkout
+              routine={routine}
+              isStarting={startingRoutineId === routine.id}
+              onStart={() => startAndOpen(routine.id)}
+            />
+          )
+        }
         footer={unavailableCount > 0 && <UnavailableRoutinesLink count={unavailableCount} />}
       />
     </SafeAreaView>

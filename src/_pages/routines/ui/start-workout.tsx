@@ -1,28 +1,20 @@
-import { useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/shared/ui';
 
 import type { Routine } from '../api/list-routines';
-import { startWorkout } from '../api/start-workout';
 
-export function StartWorkout({ routine: { id, name } }: { routine: Routine }) {
-  const router = useRouter();
-  const database = useSQLiteContext();
+type StartWorkoutProps = { routine: Routine; isStarting: boolean; onStart: () => void };
 
-  async function startAndOpen() {
-    const workoutId = await startWorkout(database, id);
-    router.push({ pathname: '/workouts/[id]', params: { id: workoutId } });
-  }
-
+export function StartWorkout({ routine: { name }, isStarting, onStart }: StartWorkoutProps) {
   return (
     <View style={styles.row}>
       <Button
         label="Iniciar"
         accessibilityLabel={`Iniciar ${name}`}
+        isLoading={isStarting}
         variant="compactPrimary"
-        onPress={startAndOpen}
+        onPress={onStart}
       />
     </View>
   );

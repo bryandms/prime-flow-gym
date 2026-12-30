@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { pauseQueries, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
 
@@ -75,6 +75,22 @@ it('does not offer to start another workout while one is in progress', async () 
   ).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /^Iniciar/ })).not.toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
+});
+
+it('starts only one workout when the button is pressed twice', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  const startButton = await screen.findByRole('button', { name: 'Iniciar Rutina A' });
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(startButton);
+  await fireEvent.press(startButton);
+  await act(async () => resumeQueries());
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(await screen.findAllByRole('button', { name: 'Continuar entrenamiento' })).toHaveLength(1);
 });
 
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
