@@ -2,9 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { usePreventRemove, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Button, ErrorMessage, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, TextField, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { routineSchema, type RoutineValues } from '../model/routine-schema';
 
@@ -45,28 +45,22 @@ export function RoutineForm({ savedValues, onSave, children }: RoutineFormProps)
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.content}>
       <View style={styles.form}>
-        <Text style={styles.label}>Nombre</Text>
         <Controller
           control={control}
           name="name"
           render={({ field, fieldState }) => (
-            <>
-              <TextInput
-                accessibilityLabel="Nombre"
-                autoFocus={!savedValues}
-                onBlur={field.onBlur}
-                onChangeText={field.onChange}
-                onSubmitEditing={() => {
-                  if (!isSaving) submit();
-                }}
-                returnKeyType="done"
-                style={[styles.input, fieldState.error && styles.inputWithError]}
-                value={field.value}
-              />
-              {fieldState.error && (
-                <ErrorMessage message={fieldState.error.message} style={styles.fieldError} />
-              )}
-            </>
+            <TextField
+              label="Nombre"
+              autoFocus={!savedValues}
+              errorMessage={fieldState.error?.message}
+              onBlur={field.onBlur}
+              onChangeText={field.onChange}
+              onSubmitEditing={() => {
+                if (!isSaving) submit();
+              }}
+              returnKeyType="done"
+              value={field.value}
+            />
           )}
         />
         {savedValues && (
@@ -105,31 +99,6 @@ const styles = StyleSheet.create({
   },
   form: {
     flex: 1,
-  },
-  label: {
-    marginBottom: spacing.extraSmall,
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-    fontWeight: '700',
-  },
-  input: {
-    minHeight: 56,
-    paddingHorizontal: spacing.large,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.small,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.input,
-    fontWeight: '700',
-  },
-  inputWithError: {
-    borderColor: colors.error,
-  },
-  fieldError: {
-    marginTop: spacing.extraSmall,
   },
   availability: {
     flexDirection: 'row',
