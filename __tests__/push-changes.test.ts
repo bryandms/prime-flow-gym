@@ -728,6 +728,48 @@ it('returns only the workouts saved after the cursor', async () => {
   });
 });
 
+it('does not let a user read the workouts of another or add to them', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  const strangerParents = {
+    routines: [{ ...routine, id: '10000000-0000-4000-8000-00000000000a' }],
+    exercises: [{ ...exercise, id: '10000000-0000-4000-8000-00000000000b' }],
+  };
+  const intrusions = {
+    workouts: { ...workout, id: '10000000-0000-4000-8000-000000000021' },
+    workout_exercises: {
+      ...workoutExercise,
+      id: '10000000-0000-4000-8000-000000000022',
+      exercise_id: strangerParents.exercises[0].id,
+    },
+    workout_sets: { ...completedSet, id: '10000000-0000-4000-8000-000000000023' },
+  };
+
+  expect(await pullChanges(users.stranger, 0)).toEqual({ ...noChanges, cursor: 0 });
+  for (const [table, row] of Object.entries(intrusions)) {
+    expect(await runAsUser(users.stranger, `SELECT id FROM gym.${table}`)).toEqual([]);
+    await expect(
+      pushChanges(users.stranger, { ...strangerParents, [table]: [row] }),
+    ).rejects.toThrow('foreign key');
+    await expect(
+      runAsUser(
+        users.stranger,
+        `INSERT INTO gym.${table}
+         SELECT (jsonb_populate_record(null::gym.${table}, $1)).*`,
+        [JSON.stringify({ ...row, exercise_id: exercise.id, user_id: users.owner })],
+      ),
+    ).rejects.toThrow('row-level security');
+  }
+
+  expect(await runSql('SELECT id FROM gym.workouts')).toEqual([{ id: workout.id }]);
+  expect(await runSql('SELECT id FROM gym.workout_exercises')).toEqual([
+    { id: workoutExercise.id },
+  ]);
+  expect(await runSql('SELECT id FROM gym.workout_sets ORDER BY position')).toEqual([
+    { id: completedSet.id },
+    { id: pendingSet.id },
+  ]);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
