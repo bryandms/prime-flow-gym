@@ -1111,6 +1111,26 @@ it('keeps the workout in progress when others are downloaded', async () => {
   await expectSummaryOfWorkoutFromElsewhere();
 });
 
+it('downloads workouts uploaded before this device was updated', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(2));
+  backUpWorkoutElsewhere();
+  serverRoutines.push({ ...serverRoutines[0], id: '20', name: 'Rutina B' });
+  await returnToApp();
+  await screen.findByText('Rutina B');
+  await screen.unmount();
+  // Its cursor is after the workout, which the previous version did not ask for.
+  runOnDatabase('DELETE FROM workout_sets; DELETE FROM workout_exercises; DELETE FROM workouts;');
+  returnToVersionWithoutBackup();
+
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina B');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  await openLink('/workouts/10/summary');
+
+  await expectSummaryOfWorkoutFromElsewhere();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';

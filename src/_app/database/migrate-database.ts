@@ -32,7 +32,10 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await queueSetsOfPendingExercises(database);
     }
     if (currentVersion < 10) await createWorkouts(database);
-    if (currentVersion < 11) await queueFinishedWorkouts(database);
+    if (currentVersion < 11) {
+      await queueFinishedWorkouts(database);
+      await restartDownloads(database);
+    }
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -239,4 +242,9 @@ function queueFinishedWorkouts(database: SQLiteDatabase) {
       WHERE workouts.finished_at IS NOT NULL
       ORDER BY workouts.finished_at, workout_exercises.position, workout_sets.position;
   `);
+}
+
+// The previous version did not ask for workouts, so its cursor can be after some it never received.
+function restartDownloads(database: SQLiteDatabase) {
+  return database.execAsync('UPDATE recoveries SET last_server_seq = 0');
 }
