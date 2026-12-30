@@ -1,16 +1,23 @@
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
 type DeletePanelProps = {
   routineName: string;
   isDeleting: boolean;
+  hasFailed: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
-export function DeletePanel({ routineName, isDeleting, onConfirm, onCancel }: DeletePanelProps) {
+export function DeletePanel({
+  routineName,
+  isDeleting,
+  hasFailed,
+  onConfirm,
+  onCancel,
+}: DeletePanelProps) {
   const insets = useSafeAreaInsets();
 
   function cancelUnlessDeleting() {
@@ -34,6 +41,9 @@ export function DeletePanel({ routineName, isDeleting, onConfirm, onCancel }: De
             {`¿Eliminar ${routineName}?`}
           </Text>
           <Text style={styles.message}>No podrás recuperarla.</Text>
+          {hasFailed && (
+            <ErrorMessage message="No se pudo eliminar la rutina. Inténtalo de nuevo." />
+          )}
           <Button label="Eliminar rutina" isLoading={isDeleting} onPress={onConfirm} />
           <Button label="Cancelar" variant="plain" onPress={cancelUnlessDeleting} />
         </View>

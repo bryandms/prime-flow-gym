@@ -983,6 +983,25 @@ it('keeps the routine when the deletion is cancelled', async () => {
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
 });
 
+it('keeps the routine and shows an error when deleting fails', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await askToDelete('Rutina A');
+  runOnDatabase(`
+    CREATE TRIGGER reject_changes BEFORE UPDATE ON routines
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await confirmDeletion();
+
+  expect(
+    await screen.findByText('No se pudo eliminar la rutina. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
