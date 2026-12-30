@@ -1006,6 +1006,19 @@ it('does not record a change when no set was edited', async () => {
   expect(listUploads()).toHaveLength(uploads);
 });
 
+it('removes an exercise from the routine, also after reopening the app', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  await addExercise('Aperturas', [{ reps: '15' }]);
+
+  await removeExercise('Press de banca');
+
+  await waitFor(() => expect(exerciseNames()).toEqual(['Aperturas']));
+  await reopenRoutine('Rutina A');
+  await screen.findByText('Aperturas');
+  expect(exerciseNames()).toEqual(['Aperturas']);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -1198,6 +1211,12 @@ function weightInput(position: number) {
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
+}
+
+async function removeExercise(name: string) {
+  await openExercise(name);
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar ejercicio' }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
 }
 
 /** The position, reps, weight and unit in the fields of each set. */
