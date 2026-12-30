@@ -72,11 +72,7 @@ async function downloadWithTimeLimit() {
 }
 
 async function downloadRows(): Promise<Record<string, unknown[]>> {
-  const { data, error } = await getSupabaseClient()
-    .schema('gym')
-    .rpc('pull_changes')
-    // The library would retry for seconds before failing, and the screen already offers a retry.
-    .retry(false);
+  const { data, error } = await getSupabaseClient().schema('gym').rpc('pull_changes');
   if (error) throw error;
   return data;
 }

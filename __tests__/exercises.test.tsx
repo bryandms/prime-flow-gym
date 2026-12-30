@@ -18,6 +18,17 @@ import {
   startSupabaseServer,
 } from '../test-support/supabase-server';
 
+const firstDate = '2026-01-01T00:00:00.000Z';
+
+const backedUpRoutine = {
+  id: '1',
+  name: 'Rutina A',
+  is_available: true,
+  created_at: firstDate,
+  updated_at: firstDate,
+  deleted_at: null,
+};
+
 type SetValues = { reps: string; weight?: string };
 
 beforeEach(() => {
@@ -528,14 +539,7 @@ it('backs up an offline exercise once when the connection returns', async () => 
 
 it('backs up exercises created before this version', async () => {
   startWithExercisesOnlyOnThePhone();
-  serverRoutines.push({
-    id: '1',
-    name: 'Rutina A',
-    is_available: true,
-    created_at: '2026-01-01T00:00:00.000Z',
-    updated_at: '2026-01-01T00:00:00.000Z',
-    deleted_at: null,
-  });
+  serverRoutines.push(backedUpRoutine);
 
   await renderRouter('./app', { initialUrl: '/' });
   await screen.findByText('Rutina A');
@@ -638,6 +642,20 @@ it('recovers the exercises of each routine with their order and sets on another 
   ]);
 });
 
+it('recovers a backup that includes a deleted routine with exercises', async () => {
+  serverRoutines.push(
+    { ...backedUpRoutine, deleted_at: '2026-01-02T00:00:00.000Z' },
+    { ...backedUpRoutine, id: '5', name: 'Rutina B' },
+  );
+  backUpExercise('1');
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Rutina B')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -723,6 +741,28 @@ function startWithExercisesOnlyOnThePhone() {
       ('5', '3', 2, 10, NULL, '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
     PRAGMA user_version = 5;
   `);
+}
+
+/** Leaves one exercise with one set in the backup of that routine. */
+function backUpExercise(routineId: string) {
+  const dates = { created_at: firstDate, updated_at: firstDate };
+  serverExercises.push({ id: '2', name: 'Press de banca', ...dates });
+  serverRoutineExercises.push({
+    id: '3',
+    routine_id: routineId,
+    exercise_id: '2',
+    position: 1,
+    weight_unit: 'kg',
+    ...dates,
+  });
+  serverPlannedSets.push({
+    id: '4',
+    routine_exercise_id: '3',
+    position: 1,
+    reps: 12,
+    weight: 20,
+    ...dates,
+  });
 }
 
 async function signInOnAnotherDevice() {
