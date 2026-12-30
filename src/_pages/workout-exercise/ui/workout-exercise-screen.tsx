@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useWorkout } from '@/entities/workout';
+import { ElapsedTime, useWorkout } from '@/entities/workout';
 import { FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, spacing } from '@/shared/ui';
 
@@ -24,12 +24,15 @@ export function WorkoutExerciseScreen() {
         title="Ejercicios"
         action={
           workout && (
-            <Button
-              label="Finalizar"
-              isLoading={workoutFinish.isFinishing}
-              variant="compactSecondary"
-              onPress={() => workoutFinish.finishOrAsk(workout)}
-            />
+            <View style={styles.actions}>
+              <ElapsedTime workout={workout} />
+              <Button
+                label="Finalizar"
+                isLoading={workoutFinish.isFinishing}
+                variant="compactSecondary"
+                onPress={() => workoutFinish.finishOrAsk(workout)}
+              />
+            </View>
           )
         }
         onBack={() => router.back()}
@@ -43,6 +46,11 @@ export function WorkoutExerciseScreen() {
 }
 
 const styles = StyleSheet.create({
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.medium,
+  },
   screen: {
     flex: 1,
     paddingHorizontal: spacing.extraLarge,

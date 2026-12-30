@@ -488,6 +488,29 @@ it('keeps training when the finish is not confirmed', async () => {
   expect(exerciseLabels()).toEqual(['Press de banca, 1 de 2 series, En curso']);
 });
 
+it('counts the time while the app was closed', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await startWorkout('Rutina A');
+  await screen.unmount();
+
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 12, 40));
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('En curso, 12:40')).toBeOnTheScreen();
+  await continueWorkout();
+  expect(screen.getByText('12:40')).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  expect(screen.getByText('12:40')).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(20_000));
+  expect(screen.getByText('13:00')).toBeOnTheScreen();
+
+  await press('Finalizar');
+  await confirmFinish();
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  expect(screen.getByText('13:00')).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
