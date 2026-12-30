@@ -1,11 +1,29 @@
+import { useEffect, useEffectEvent } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, fontSizes, opacities, radii, spacing } from './theme';
 
-type SnackbarProps = { message: string; actionLabel: string; onAction: () => void };
+const VISIBLE_TIME = 6_000;
 
-/** Goes right above the main button of the screen, outside the content that scrolls. */
-export function Snackbar({ message, actionLabel, onAction }: SnackbarProps) {
+type SnackbarProps = {
+  message: string;
+  actionLabel: string;
+  onAction: () => void;
+  onTimeout: () => void;
+};
+
+/**
+ * Goes right above the main button of the screen, outside the content that scrolls. A new message
+ * needs its own `key`, so it gets its full time.
+ */
+export function Snackbar({ message, actionLabel, onAction, onTimeout }: SnackbarProps) {
+  const hide = useEffectEvent(onTimeout);
+
+  useEffect(() => {
+    const timer = setTimeout(() => hide(), VISIBLE_TIME);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <View style={styles.bar}>
       <Text accessibilityLiveRegion="polite" style={styles.message}>

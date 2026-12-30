@@ -40,6 +40,7 @@ export function EditRoutineScreen() {
                 key={removedExercise.id}
                 exercise={removedExercise}
                 onRestored={showRestoredExercise}
+                onTimeout={forgetRemovedExercise}
               />
             )
           }

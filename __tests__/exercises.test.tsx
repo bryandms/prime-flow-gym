@@ -1055,6 +1055,38 @@ it('restores a removed exercise in its place with its sets', async () => {
   expect(savedSets()).toEqual(restoredSets);
 });
 
+it('hides the undo message after a few seconds', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }, { reps: '10' }]);
+  await addExercise('Aperturas', [{ reps: '15' }]);
+  await addExercise('Fondos', [{ reps: '10' }]);
+
+  await removeExercise('Press de banca');
+  await screen.findByText('Press de banca quitado');
+  await act(async () => jest.advanceTimersByTimeAsync(4_000));
+  await removeExercise('Aperturas');
+  await screen.findByText('Aperturas quitado');
+  expect(screen.queryByText('Press de banca quitado')).not.toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(5_000));
+  expect(screen.getByText('Aperturas quitado')).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(screen.queryByText('Aperturas quitado')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeOnTheScreen();
+
+  await removeExercise('Fondos');
+  await screen.findByText('Fondos quitado');
+  await openSets('Remo');
+  await fillSets([{ reps: '12' }, { reps: '10' }]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+  expect(screen.getByText('Serie 2 quitada')).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(6_000));
+  expect(screen.queryByText('Serie 2 quitada')).not.toBeOnTheScreen();
+
+  await saveSets();
+  await screen.findByText('Remo');
+  expect(screen.queryByText('Fondos quitado')).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();

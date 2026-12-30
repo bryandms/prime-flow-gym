@@ -18,7 +18,7 @@ type SetsFormProps = {
   onSaved: () => void;
 };
 
-type RemovedSet = { index: number; values: SetsInput['sets'][number] };
+type RemovedSet = { fieldId: string; index: number; values: SetsInput['sets'][number] };
 
 export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps) {
   const {
@@ -52,7 +52,7 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
   }
 
   function removeSet(index: number) {
-    setRemovedSet({ index, values: getValues(`sets.${index}`) });
+    setRemovedSet({ fieldId: fields[index].id, index, values: getValues(`sets.${index}`) });
     remove(index);
   }
 
@@ -111,9 +111,11 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
       {removedSet && (
         <Snackbar
+          key={removedSet.fieldId}
           message={`Serie ${removedSet.index + 1} quitada`}
           actionLabel="Deshacer"
           onAction={() => restoreSet(removedSet)}
+          onTimeout={() => setRemovedSet(undefined)}
         />
       )}
       <Button
