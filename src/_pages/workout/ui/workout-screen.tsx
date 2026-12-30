@@ -2,9 +2,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useWorkout } from '@/entities/workout';
 import { ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-import { useWorkout } from '../model/use-workout';
 import { ExerciseRow } from './exercise-row';
 
 export function WorkoutScreen() {
@@ -27,7 +27,16 @@ export function WorkoutScreen() {
           </View>
           <View>
             {workout.exercises.map((exercise) => (
-              <ExerciseRow key={exercise.id} exercise={exercise} />
+              <ExerciseRow
+                key={exercise.id}
+                exercise={exercise}
+                onPress={() =>
+                  router.push({
+                    pathname: '/workouts/[id]/exercises/[workoutExerciseId]',
+                    params: { id, workoutExerciseId: exercise.id },
+                  })
+                }
+              />
             ))}
           </View>
         </ScrollView>

@@ -1,0 +1,35 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useWorkout } from '@/entities/workout';
+import { ScreenHeader, colors, spacing } from '@/shared/ui';
+
+import { SetLog } from './set-log';
+
+export function WorkoutExerciseScreen() {
+  const router = useRouter();
+  const { id, workoutExerciseId } = useLocalSearchParams<{
+    id: string;
+    workoutExerciseId: string;
+  }>();
+  const { workout } = useWorkout(id);
+  const exercise = workout?.exercises.find((candidate) => candidate.id === workoutExerciseId);
+
+  return (
+    <SafeAreaView style={styles.screen}>
+      <ScreenHeader title="Ejercicios" onBack={() => router.back()} />
+      {exercise && <SetLog exercise={exercise} />}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    paddingHorizontal: spacing.extraLarge,
+    paddingTop: spacing.small,
+    paddingBottom: spacing.extraLarge,
+    backgroundColor: colors.background,
+  },
+});

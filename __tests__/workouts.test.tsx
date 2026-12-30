@@ -145,6 +145,11 @@ it('keeps the workout unchanged when its routine changes or is deleted', async (
   await continueWorkout();
   expect(screen.getByRole('header', { name: 'Rutina A' })).toBeOnTheScreen();
   expect(exerciseLabels()).toEqual(labels);
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps × 20 kg, Ahora',
+    'Serie 2, 10 reps × 25 kg, Pendiente',
+  ]);
 });
 
 it('shows an error when the workout cannot be started', async () => {
@@ -181,6 +186,28 @@ it('keeps the routines when updating from the previous version', async () => {
   expect(screen.getByText('1 ejercicio, 2 series')).toBeOnTheScreen();
   await startWorkout('Rutina A');
   expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+});
+
+it('starts each set with its planned values and unit', async () => {
+  const benchPressInPounds: ExerciseValues = {
+    name: 'Press de banca',
+    weightUnit: 'lb',
+    sets: [{ reps: '12', weight: '22,5' }, { reps: '1' }],
+  };
+  await openAppWithRoutine('Rutina A', [benchPressInPounds, flyes]);
+  await startWorkout('Rutina A');
+
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual(['Serie 1, 12 reps × 22,5 lb, Ahora', 'Serie 2, 1 rep, Pendiente']);
+  expect(setValues()).toEqual({ reps: '12', weight: '22,5', weightUnit: 'lb' });
+  await chooseSet(2);
+  expect(setLabels()).toEqual(['Serie 1, 12 reps × 22,5 lb, Pendiente', 'Serie 2, 1 rep, Ahora']);
+  expect(setValues()).toEqual({ reps: '1', weight: '', weightUnit: 'lb' });
+
+  await returnToExercises();
+  await openExercise('Aperturas');
+  expect(setLabels()).toEqual(['Serie 1, 15 reps, Ahora']);
+  expect(setValues()).toEqual({ reps: '15', weight: '', weightUnit: 'kg' });
 });
 
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
@@ -318,4 +345,37 @@ async function continueWorkout() {
 async function openExerciseEditor({ name }: ExerciseValues) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('button', { name: 'Quitar ejercicio' });
+}
+
+async function openExercise(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('header', { name });
+}
+
+async function returnToExercises() {
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+async function chooseSet(position: number) {
+  await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^Serie ${position}, `) }));
+}
+
+/** The position, values and status of each set, from top to bottom. */
+function setLabels() {
+  return screen.getAllByLabelText(/^Serie \d+, /).map((set) => set.props.accessibilityLabel);
+}
+
+/** What the fields of the current set show. */
+function setValues() {
+  const [, weightUnit] = /^Peso en (kg|lb), /.exec(weightInput().props.accessibilityLabel)!;
+  return { reps: repsInput().props.value, weight: weightInput().props.value, weightUnit };
+}
+
+function repsInput() {
+  return screen.getByLabelText('Repeticiones, toca para escribir');
+}
+
+function weightInput() {
+  return screen.getByLabelText(/^Peso en (kg|lb), toca para escribir$/);
 }

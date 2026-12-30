@@ -1,4 +1,4 @@
 export { addPlannedSet } from './api/add-planned-set';
 export { EMPTY_SET, type SetsInput, type SetsValues } from './model/sets-schema';
-export { useSetsForm } from './model/use-sets-form';
+export { useSetsForm, type SetsFormState } from './model/use-sets-form';
 export { SetsForm } from './ui/sets-form';

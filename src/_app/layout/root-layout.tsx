@@ -50,6 +50,7 @@ export function RootLayout() {
           <Stack.Screen name="routines/[id]/exercises/new" />
           <Stack.Screen name="routines/[id]/exercises/[routineExerciseId]" />
           <Stack.Screen name="workouts/[id]" />
+          <Stack.Screen name="workouts/[id]/exercises/[workoutExerciseId]" />
         </Stack.Protected>
         <Stack.Protected guard={!isSignedIn}>
           <Stack.Screen name="sign-in" />

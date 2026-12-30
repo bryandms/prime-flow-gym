@@ -3,13 +3,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { WorkoutExercise } from '@/entities/workout';
 import { colors, fonts, fontSizes, opacities, spacing } from '@/shared/ui';
 
-export function ExerciseRow({ exercise: { name, sets } }: { exercise: WorkoutExercise }) {
+type ExerciseRowProps = { exercise: WorkoutExercise; onPress: () => void };
+
+export function ExerciseRow({ exercise: { name, sets }, onPress }: ExerciseRowProps) {
   const setsLabel = sets.length === 1 ? '1 serie' : `${sets.length} series`;
 
   return (
     <Pressable
       accessibilityLabel={`${name}, ${setsLabel}, Pendiente`}
       accessibilityRole="button"
+      onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.description}>
