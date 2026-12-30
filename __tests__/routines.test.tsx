@@ -796,6 +796,23 @@ it('does not save a blank name when editing', async () => {
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
 });
 
+it('keeps the changes and shows an error when saving an edit fails', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await openEditor('Rutina A');
+  runOnDatabase(`
+    CREATE TRIGGER reject_changes BEFORE UPDATE ON routines
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Rutina de pierna');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  expect(
+    await screen.findByText('No se pudo guardar la rutina. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('Rutina de pierna')).toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
