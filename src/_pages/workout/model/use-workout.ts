@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 
-import { findWorkout, type Workout } from '../api/find-workout';
+import { findWorkout, type Workout } from '@/entities/workout';
 
 export function useWorkout(id: string) {
   const database = useSQLiteContext();

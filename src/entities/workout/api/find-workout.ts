@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { WeightUnit } from '@/entities/exercise';
+import type { WeightUnit } from '@/shared/weight';
 
 export type WorkoutSet = {
   id: string;
@@ -23,10 +23,13 @@ export async function findWorkout(database: SQLiteDatabase, id: string): Promise
     [id],
   );
   if (!workout) throw new Error('The workout does not exist.');
+  return { ...workout, exercises: await listExercises(database, id) };
+}
 
+async function listExercises(database: SQLiteDatabase, workoutId: string) {
   const exercises = await database.getAllAsync<ExerciseRow>(
     'SELECT id, name FROM workout_exercises WHERE workout_id = ? ORDER BY position',
-    [id],
+    [workoutId],
   );
   const sets = await database.getAllAsync<SetRow>(
     `SELECT workout_sets.id, workout_exercise_id AS workoutExerciseId,
@@ -35,13 +38,10 @@ export async function findWorkout(database: SQLiteDatabase, id: string): Promise
      JOIN workout_exercises ON workout_exercises.id = workout_sets.workout_exercise_id
      WHERE workout_exercises.workout_id = ?
      ORDER BY workout_sets.position`,
-    [id],
+    [workoutId],
   );
-  return {
-    ...workout,
-    exercises: exercises.map((exercise) => ({
-      ...exercise,
-      sets: sets.filter(({ workoutExerciseId }) => workoutExerciseId === exercise.id),
-    })),
-  };
+  return exercises.map((exercise) => ({
+    ...exercise,
+    sets: sets.filter(({ workoutExerciseId }) => workoutExerciseId === exercise.id),
+  }));
 }

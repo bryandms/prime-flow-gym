@@ -1,11 +1,10 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { Workout } from '@/entities/workout';
 import { Button, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
-import type { WorkoutInProgress } from '../api/find-workout-in-progress';
-
-export function WorkoutInProgressCard({ workout }: { workout: WorkoutInProgress }) {
+export function WorkoutInProgressCard({ workout }: { workout: Workout }) {
   const router = useRouter();
 
   return (

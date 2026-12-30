@@ -1,8 +1,8 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { WeightUnit } from '@/entities/exercise';
 import { runInTransaction } from '@/shared/database';
+import type { WeightUnit } from '@/shared/weight';
 
 type PlannedExercise = { id: string; exerciseId: string; name: string };
 type PlannedSet = { reps: number; weight: number | null; weightUnit: WeightUnit };

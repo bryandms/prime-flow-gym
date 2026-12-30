@@ -1,8 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { WorkoutExercise } from '@/entities/workout';
 import { colors, fonts, fontSizes, opacities, spacing } from '@/shared/ui';
-
-import type { WorkoutExercise } from '../api/find-workout';
 
 export function ExerciseRow({ exercise: { name, sets } }: { exercise: WorkoutExercise }) {
   const setsLabel = sets.length === 1 ? '1 serie' : `${sets.length} series`;

@@ -4,10 +4,10 @@ import { useFieldArray, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, ErrorMessage, Snackbar, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import type { WeightUnit } from '@/shared/weight';
 
 import { EMPTY_SET, type SetsInput, type SetsValues } from '../model/sets-schema';
 import type { SetsFormState } from '../model/use-sets-form';
-import type { WeightUnit } from '../model/weight-unit';
 import { SetFields } from './set-fields';
 import { SetTableHeader } from './set-table';
 import { WeightUnitSelector } from './weight-unit-selector';

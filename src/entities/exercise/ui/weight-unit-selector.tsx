@@ -1,8 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, fontSizes, opacities, radii, spacing } from '@/shared/ui';
-
-import { WEIGHT_UNITS, type WeightUnit } from '../model/weight-unit';
+import { WEIGHT_UNITS, type WeightUnit } from '@/shared/weight';
 
 type WeightUnitSelectorProps = {
   /** Undefined when the sets have different units. */

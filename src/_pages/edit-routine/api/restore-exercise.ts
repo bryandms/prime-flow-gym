@@ -1,8 +1,9 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { addPlannedSet, type WeightUnit } from '@/entities/exercise';
+import { addPlannedSet } from '@/entities/exercise';
 import { saveWithBackup } from '@/shared/sync';
+import type { WeightUnit } from '@/shared/weight';
 
 type SavedSet = { reps: number; weight: number | null; weightUnit: WeightUnit };
 
