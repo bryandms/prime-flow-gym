@@ -41,6 +41,11 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
     onSaved();
   }
 
+  function addSet() {
+    const { reps, weight } = getValues('sets').at(-1) ?? EMPTY_SET;
+    append({ reps, weight });
+  }
+
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
       <ScrollView
@@ -69,12 +74,7 @@ export function SetsForm({ exerciseName, form, onSave, onSaved }: SetsFormProps)
           />
         ))}
         {errors.sets?.root && <ErrorMessage message={errors.sets.root.message} />}
-        <Button
-          label="Agregar serie"
-          icon="plus"
-          variant="secondary"
-          onPress={() => append(getValues('sets').at(-1) ?? EMPTY_SET)}
-        />
+        <Button label="Agregar serie" icon="plus" variant="secondary" onPress={addSet} />
       </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
       <Button

@@ -22,12 +22,14 @@ export function ExerciseScreen() {
       {hasLoadError && (
         <LoadError message="No se pudo cargar el ejercicio." onRetry={loadExercise} />
       )}
-      {exercise && <SavedSets exercise={exercise} />}
+      {exercise && <SavedSets exercise={exercise} routineExerciseId={routineExerciseId} />}
     </SafeAreaView>
   );
 }
 
-function SavedSets({ exercise }: { exercise: SavedExercise }) {
+type SavedSetsProps = { exercise: SavedExercise; routineExerciseId: string };
+
+function SavedSets({ exercise, routineExerciseId }: SavedSetsProps) {
   const router = useRouter();
   const database = useSQLiteContext();
   const form = useSetsForm(toSetsInput(exercise));
@@ -36,7 +38,7 @@ function SavedSets({ exercise }: { exercise: SavedExercise }) {
     <SetsForm
       exerciseName={exercise.name}
       form={form}
-      onSave={(values) => saveSets(database, values)}
+      onSave={({ sets }) => saveSets(database, { routineExerciseId, sets })}
       onSaved={() =>
         router.dismissTo({ pathname: '/routines/[id]', params: { id: exercise.routineId } })
       }

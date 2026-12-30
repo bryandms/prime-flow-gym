@@ -8,6 +8,7 @@ export function listExercises(database: SQLiteDatabase, routineId: string) {
      FROM routine_exercises
      JOIN exercises ON exercises.id = routine_exercises.exercise_id
      JOIN planned_sets ON planned_sets.routine_exercise_id = routine_exercises.id
+       AND planned_sets.deleted_at IS NULL
      WHERE routine_exercises.routine_id = ?
      GROUP BY routine_exercises.id
      ORDER BY routine_exercises.position`,

@@ -30,7 +30,7 @@ export async function findExercise(
   const sets = await database.getAllAsync<SavedSet>(
     `SELECT id, reps, weight
      FROM planned_sets
-     WHERE routine_exercise_id = ?
+     WHERE routine_exercise_id = ? AND deleted_at IS NULL
      ORDER BY position`,
     [routineExerciseId],
   );

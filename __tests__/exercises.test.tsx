@@ -755,6 +755,34 @@ it('shows the changed sets of an exercise, also after reopening the app', async 
   expect(savedSets()).toEqual(changedSets);
 });
 
+it('adds and removes sets of a saved exercise', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8', weight: '30' },
+  ]);
+
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await fireEvent.changeText(repsInput(3), '6');
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await fireEvent.changeText(weightInput(4), '35');
+  await saveSets();
+
+  expect(await screen.findByText('4 series')).toBeOnTheScreen();
+  await reopenRoutine('Rutina A');
+  expect(await screen.findByText('4 series')).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '8', '30', 'kg'],
+    ['3', '6', '30', 'kg'],
+    ['4', '6', '35', 'kg'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
