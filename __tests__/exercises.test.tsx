@@ -706,6 +706,31 @@ it('shows no routines until their exercises are recovered too', async () => {
   expect(countDownloads()).toBe(1);
 });
 
+it('saves nothing when the recovery fails halfway, and recovers everything after retrying', async () => {
+  serverRoutines.push(backedUpRoutine);
+  backUpExercise('1');
+  const resumeServer = pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Recuperando tus rutinas…');
+  runOnDatabase(`
+    CREATE TRIGGER interrupt_recovery BEFORE INSERT ON planned_sets
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+  await act(async () => resumeServer());
+
+  expect(await screen.findByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+
+  runOnDatabase('DROP TRIGGER interrupt_recovery');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '12', '20 kg']]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
