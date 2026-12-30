@@ -14,7 +14,7 @@
       "bundleIdentifier": "com.primeflow.gym"
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       [
         "expo-splash-screen",
         {

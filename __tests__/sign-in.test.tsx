@@ -184,6 +184,20 @@ it('lets me sign in again when the saved session cannot be read', async () => {
   expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
 });
 
+it('leads to sign-in when an unknown link is opened without signing in', async () => {
+  await renderRouter('./app', { initialUrl: '/unknown' });
+
+  expect(await screen.findByRole('button', { name: 'Entrar' })).toBeOnTheScreen();
+});
+
+it('shows my routines when an unknown link is opened after signing in', async () => {
+  startSignedIn();
+
+  await renderRouter('./app', { initialUrl: '/unknown' });
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+});
+
 it('shows that there is no connection when the server takes too long', async () => {
   await renderRouter('./app', { initialUrl: '/' });
   silenceServer();

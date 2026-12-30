@@ -36,7 +36,7 @@ export function RootLayout() {
       onInit={migrateDatabase}
     >
       <Stack screenOptions={{ headerShown: false, contentStyle: styles.screen }}>
-        <Stack.Protected guard={isSignedIn}>
+        <Stack.Protected guard={isSignedIn} redirectTo="sign-in">
           <Stack.Screen name="index" />
           <Stack.Screen name="routines/new" />
         </Stack.Protected>
