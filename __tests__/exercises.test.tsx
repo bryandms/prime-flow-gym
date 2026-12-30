@@ -1352,7 +1352,7 @@ it('keeps a set from another device that arrives while the exercise is open', as
     weight: 40,
   });
   await finishRecovery();
-  expect(savedSets()).toHaveLength(2);
+  expect(savedSets()).toHaveLength(3);
 
   await saveSets();
 

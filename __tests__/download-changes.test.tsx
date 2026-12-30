@@ -238,6 +238,89 @@ it('updates an open routine and keeps the name being written', async () => {
   );
 });
 
+it('updates an open exercise without unsaved changes', async () => {
+  backUpExercise();
+  const secondSet = { ...serverPlannedSets[0], id: '5', position: 2, reps: 10 };
+  serverPlannedSets.push(secondSet);
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '10', '20', 'kg'],
+  ]);
+
+  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: laterDate });
+  Object.assign(serverPlannedSets[0], { reps: 8, weight: 45, updated_at: laterDate });
+  Object.assign(secondSet, { updated_at: laterDate, deleted_at: laterDate });
+  serverPlannedSets.push({ ...serverPlannedSets[0], id: '6', position: 3, reps: 6 });
+  await returnToApp();
+
+  expect(savedSets()).toEqual([
+    ['1', '8', '45', 'lb'],
+    ['2', '6', '45', 'lb'],
+  ]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Igualar todas' }));
+  await saveSets();
+  await waitFor(() => expect(serverPlannedSets[2]).toMatchObject({ reps: 8, weight: 45 }));
+  expect(serverPlannedSets[0]).toMatchObject({ reps: 8, updated_at: laterDate });
+});
+
+it('saves the weight with the unit that was on screen', async () => {
+  backUpExercise();
+  const [firstSet] = serverPlannedSets;
+  const secondSet = { ...firstSet, id: '5', position: 2, reps: 10, weight: 25 };
+  const thirdSet = { ...firstSet, id: '6', position: 3 };
+  serverPlannedSets.push(secondSet, thirdSet);
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '22,5');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 3' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '0');
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await screen.findByText('Escribe repeticiones entre 1 y 999.');
+
+  // With the same unit, the screen shows what changed elsewhere next to what was written.
+  Object.assign(secondSet, { reps: 5, weight: 30, updated_at: laterDate });
+  await returnToApp();
+  expect(screen.getByText('Escribe repeticiones entre 1 y 999.')).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '12');
+  await waitFor(() =>
+    expect(screen.queryByText('Escribe repeticiones entre 1 y 999.')).not.toBeOnTheScreen(),
+  );
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5', 'kg'],
+    ['2', '5', '30', 'kg'],
+    ['3', '10', '25', 'kg'],
+  ]);
+
+  const newestDate = '2026-01-03T00:00:00.000Z';
+  Object.assign(serverRoutineExercises[0], { weight_unit: 'lb', updated_at: newestDate });
+  Object.assign(secondSet, { reps: 6, weight: 65, updated_at: newestDate });
+  await returnToApp();
+  const setsOnScreen = [
+    ['1', '12', '22,5', 'kg'],
+    ['2', '6', '30', 'kg'],
+    ['3', '10', '25', 'kg'],
+  ];
+  expect(savedSets()).toEqual(setsOnScreen);
+  await saveSets();
+
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual(setsOnScreen);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(4));
+  expect(serverRoutineExercises[0]).toMatchObject({ weight_unit: 'kg' });
+  expect(serverPlannedSets).toEqual([
+    expect.objectContaining({ reps: 12, weight: 22.5, deleted_at: null }),
+    expect.objectContaining({ reps: 6, weight: 30, deleted_at: null }),
+    expect.objectContaining({ id: '6', deleted_at: expect.any(String) }),
+    expect.objectContaining({ reps: 10, weight: 25, deleted_at: null }),
+  ]);
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });
@@ -325,4 +408,26 @@ async function renameRoutine(name: string, newName: string) {
 
 function availability() {
   return screen.getByRole('switch', { name: 'Disponible para entrenar' });
+}
+
+async function openExercise(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('header', { name });
+}
+
+async function saveSets() {
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+}
+
+/** The position, reps, weight and unit in the fields of each set. */
+function savedSets() {
+  const weights = screen.getAllByLabelText(/^Peso en (kg|lb), serie \d+$/);
+  return screen.getAllByLabelText(/^Repeticiones, serie \d+$/).map((reps, index) => {
+    const weight = weights[index];
+    const [, unit, position] = /^Peso en (kg|lb), serie (\d+)$/.exec(
+      weight.props.accessibilityLabel,
+    )!;
+    return [position, reps.props.value, weight.props.value, unit];
+  });
 }

@@ -19,7 +19,7 @@ export function ExerciseScreen() {
       ) : (
         <ScreenHeader title="" onBack={() => router.back()} />
       )}
-      {hasLoadError && (
+      {!exercise && hasLoadError && (
         <LoadError message="No se pudo cargar el ejercicio." onRetry={loadExercise} />
       )}
     </SafeAreaView>
