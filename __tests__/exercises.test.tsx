@@ -439,6 +439,13 @@ it('keeps the name exactly as written', async () => {
   expect(screen.getByRole('header', { name: 'Rutina 50%20' })).toBeOnTheScreen();
 });
 
+it('asks for the name first when the sets are opened from a link', async () => {
+  await renderRouter('./app', { initialUrl: '/routines/1/exercises/new/sets' });
+
+  expect(await screen.findByRole('header', { name: 'Nuevo ejercicio' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();

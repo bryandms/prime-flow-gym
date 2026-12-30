@@ -1,4 +1,4 @@
-import { usePreventRemove, useRouter } from 'expo-router';
+import { Redirect, usePreventRemove, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Controller, useFieldArray, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native';
@@ -38,6 +38,13 @@ export function NewSetsScreen() {
     }
     disablePrevention();
     router.dismissTo({ pathname: '/routines/[id]', params: { id: routineId } });
+  }
+
+  // Only a link opens this screen without a name.
+  if (name === '') {
+    return (
+      <Redirect href={{ pathname: '/routines/[id]/exercises/new', params: { id: routineId } }} />
+    );
   }
 
   return (
