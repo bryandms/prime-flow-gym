@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import {
+  listWorkoutUploads,
   loseConnection,
   serverExercises,
+  serverPlannedSets,
   serverRoutines,
   serverWorkoutExercises,
   serverWorkoutSets,
@@ -26,6 +28,8 @@ const benchPress: ExerciseValues = {
   ],
 };
 const flyes: ExerciseValues = { name: 'Aperturas', sets: [{ reps: '15' }] };
+
+const PENDING_NOTICE = 'Hay cambios sin sincronizar.';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -872,6 +876,23 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
   );
 });
 
+it('does not upload a workout in progress', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await returnToExercises();
+  await press('Volver');
+
+  await createRoutine('Rutina B', [flyes]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(3));
+  await returnToApp();
+
+  expect(listWorkoutUploads()).toEqual([]);
+  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -1069,6 +1090,12 @@ async function expectQuestion(message: string) {
 /** The panel can repeat the label of the button that opened it, and is the last one on the screen. */
 async function confirmFinish() {
   await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
+}
+
+/** Lets the sync that starts when returning end. */
+async function returnToApp() {
+  await act(async () => leaveAndReturnToApp());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
 }
 
 /** The reps and weight of each set in the editor of the routine. */

@@ -295,6 +295,13 @@ export function listUploads(): string[][] {
   return readUploads().map(({ routines }) => routines.map(({ name }) => name));
 }
 
+/** The ids of the workouts in each upload that had any, even in those that failed. */
+export function listWorkoutUploads(): string[][] {
+  return readUploads()
+    .filter(({ workouts }) => workouts.length > 0)
+    .map(({ workouts }) => workouts.map(({ id }) => id));
+}
+
 export function lastUpload() {
   return readUploads().at(-1)!;
 }
