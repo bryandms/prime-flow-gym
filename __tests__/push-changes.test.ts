@@ -668,6 +668,16 @@ it('saves nothing when part of a workout is invalid', async () => {
   ).toEqual([{ routines: 0, workouts: 0, workout_exercises: 0, workout_sets: 0 }]);
 });
 
+it('rejects a workout in progress', async () => {
+  const workoutInProgress = { ...workout, finished_at: null };
+
+  await expect(
+    pushChanges(users.owner, { ...changesWithWorkout, workouts: [workoutInProgress] }),
+  ).rejects.toThrow('not-null');
+
+  expect(await runSql('SELECT id FROM gym.workouts')).toEqual([]);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
