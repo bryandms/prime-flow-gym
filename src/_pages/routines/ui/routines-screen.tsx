@@ -19,11 +19,13 @@ import {
 import { useRoutines } from '../model/use-routines';
 import { RoutineList } from './routine-list';
 import { StartWorkout } from './start-workout';
+import { WorkoutInProgressCard } from './workout-in-progress-card';
 
 export function RoutinesScreen() {
   const loadedRoutines = useRoutines({ isAvailable: true });
   const {
     routines,
+    workoutInProgress,
     unavailableCount,
     isRecovering,
     hasRecoveryError,
@@ -50,6 +52,7 @@ export function RoutinesScreen() {
         emptyState={
           hasNoRoutines ? <NoRoutines /> : <EmptyMessage message="No tienes rutinas disponibles." />
         }
+        header={workoutInProgress && <WorkoutInProgressCard workout={workoutInProgress} />}
         renderAction={(routine) => <StartWorkout routine={routine} />}
         footer={unavailableCount > 0 && <UnavailableRoutinesLink count={unavailableCount} />}
       />

@@ -48,6 +48,19 @@ it('starts a workout offline', async () => {
   expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
 });
 
+it('keeps the workout in progress after reopening the app', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress, flyes]);
+  await startWorkout('Rutina A');
+
+  await reopenWorkout();
+
+  expect(screen.getByRole('header', { name: 'Rutina A' })).toBeOnTheScreen();
+  expect(exerciseLabels()).toEqual([
+    'Press de banca, 2 series, Pendiente',
+    'Aperturas, 1 serie, Pendiente',
+  ]);
+});
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await createRoutine(name, exercises);
@@ -99,4 +112,19 @@ function exerciseLabels() {
   return screen
     .getAllByRole('button', { name: /, (Pendiente|En curso|Hecho)$/ })
     .map((exercise) => exercise.props.accessibilityLabel);
+}
+
+async function reopenApp() {
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+}
+
+async function reopenWorkout() {
+  await reopenApp();
+  await continueWorkout();
+}
+
+async function continueWorkout() {
+  await fireEvent.press(await screen.findByRole('button', { name: 'Continuar entrenamiento' }));
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
 }
