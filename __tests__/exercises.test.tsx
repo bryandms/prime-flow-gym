@@ -5,12 +5,18 @@ import { colors } from '@/shared/ui';
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
-import { startSignedIn, startSignedOut } from '../test-support/secure-store';
+import {
+  startSignedIn,
+  startSignedOut,
+  startWithRejectedSession,
+} from '../test-support/secure-store';
 import {
   account,
+  countDownloads,
   listUploads,
   loseConnection,
   loseReplies,
+  pauseUploads,
   serverExercises,
   serverPlannedSets,
   serverRoutineExercises,
@@ -654,6 +660,34 @@ it('recovers a backup that includes a deleted routine with exercises', async () 
   expect(await screen.findByText('Rutina B')).toBeOnTheScreen();
   expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
   expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+});
+
+it('keeps exercises added on the phone when signing in again', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(1));
+  const recoverConnection = await goOffline();
+  await addExercise('Aperturas', [{ reps: '15' }, { reps: '10' }]);
+  await screen.findByText('Aperturas');
+  await screen.unmount();
+
+  await recoverConnection();
+  // The download ends first, so it still misses the new exercise.
+  const resumeUploads = pauseUploads();
+  startWithRejectedSession();
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+  await waitFor(() => expect(countDownloads()).toBe(2));
+  await openEditor('Rutina A');
+  await screen.findByText('Aperturas');
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas']);
+  expect(screen.getByText('2 series')).toBeOnTheScreen();
+
+  await act(async () => resumeUploads());
+  await waitFor(() =>
+    expect(serverExercises.map(({ name }) => name)).toEqual(['Press de banca', 'Aperturas']),
+  );
+  expect(serverPlannedSets.map(({ reps }) => reps)).toEqual([12, 15, 10]);
 });
 
 /** Turns on airplane mode, until the returned function is called. */
