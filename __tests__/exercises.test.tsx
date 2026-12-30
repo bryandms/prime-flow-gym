@@ -1295,6 +1295,33 @@ it('applies changes made elsewhere when signing in again', async () => {
   ]);
 });
 
+it('keeps the exercises when updating from the previous version', async () => {
+  startWithExercisesThatCannotChange();
+  serverRoutines.push(backedUpRoutine);
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await openEditor('Rutina A');
+  expect(await screen.findByText('2 series')).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5', 'lb'],
+    ['2', '10', '', 'lb'],
+  ]);
+  // What was waiting to be backed up when the app was updated.
+  await waitFor(() =>
+    expect(serverPlannedSets).toEqual([
+      expect.objectContaining({ id: '4', reps: 12, weight: 22.5, deleted_at: null }),
+      expect.objectContaining({ id: '5', reps: 10, weight: null, deleted_at: null }),
+    ]),
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+  await saveSets();
+  expect(await screen.findByText('1 serie')).toBeOnTheScreen();
+  await removeExercise('Press de banca');
+  await waitFor(() => expect(screen.queryByText('Press de banca')).not.toBeOnTheScreen());
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
@@ -1379,6 +1406,18 @@ function startWithExercisesOnlyOnThePhone() {
       ('4', '3', 1, 12, 22.5, '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z'),
       ('5', '3', 2, 10, NULL, '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
     PRAGMA user_version = 5;
+  `);
+}
+
+/** Leaves the device as the version that only added exercises did, with one not backed up yet. */
+function startWithExercisesThatCannotChange() {
+  startWithExercisesOnlyOnThePhone();
+  runOnDatabase(`
+    ALTER TABLE outbox RENAME COLUMN routine_id TO row_id;
+    ALTER TABLE outbox ADD COLUMN table_name TEXT NOT NULL DEFAULT 'routines';
+    INSERT INTO outbox (table_name, row_id) VALUES
+      ('exercises', '2'), ('routine_exercises', '3'), ('planned_sets', '4'), ('planned_sets', '5');
+    PRAGMA user_version = 6;
   `);
 }
 
