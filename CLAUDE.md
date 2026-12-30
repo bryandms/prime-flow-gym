@@ -54,19 +54,19 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Starting a workout copies names, types, instructions, rest and planned values. Later routine changes never alter history, and editing history never alters routines.
 - Planned and actual values live in separate columns.
 - Each set is configured on its own: reps (optional weight) or time (optional weight). "To failure" is a flag per set, for reps or time. Cardio is a single timed set.
-- Weight is stored as entered (value + kg/lb). Saving a written weight also saves the unit on screen, because another device may have changed it. Duration is stored in seconds plus its display unit.
+- Weight is stored as entered (value + kg/lb), and each set has its own unit. The whole set wins a conflict, so a weight never takes the unit of another device. Choosing a unit changes every set without converting. Duration is stored in seconds plus its display unit.
 - During a workout, exercises can be started, left unfinished and resumed in any order. The routine order is only a suggestion.
 - A skipped exercise stays in the workout with its reason.
 - Exercise videos are links, not uploads.
 
 ## Offline and sync
 
-- Changes to routines and exercises are saved with `saveWithBackup` (`shared/sync`), which adds their rows to the `outbox` table and uploads them in one batch with the RPC `gym.push_changes_v2`, all or nothing.
+- Changes to routines and exercises are saved with `saveWithBackup` (`shared/sync`), which adds their rows to the `outbox` table and uploads them in one batch with the RPC `gym.push_changes_v3`, all or nothing.
 - `syncChanges` runs when opening the app, when returning to it and when the connection returns: first it downloads, then it uploads. A failed download does not prevent the upload. A download and an upload never run at the same time (`runTransfer`), because a download read before an upload and saved after it would undo the edit.
-- The RPC `gym.pull_changes_v2` returns, in one reply, the rows changed after a cursor (deleted ones included) and the next cursor. The phone saves both in one transaction; the cursor lives in `recoveries`. The first download after signing in brings everything, and it is the only one whose progress and errors are shown.
+- The RPC `gym.pull_changes_v3` returns, in one reply, the rows changed after a cursor (deleted ones included) and the next cursor. The phone saves both in one transaction; the cursor lives in `recoveries`. The first download after signing in brings everything, and it is the only one whose progress and errors are shown.
 - Screens load their data again when `useDownloadCount` changes. Open forms keep what the user wrote.
 - A new synced table is added to `SYNCED_TABLES` (`src/_app/database`), after its parents, and to both RPCs. The server only adds the names of exercises; their place in a routine and their sets can also change and be deleted.
-- `gym.push_routines`, `gym.push_changes` and `gym.pull_changes` stay for older APKs, and `push_changes_v2` uses the first one. `push_changes` ignores changed or deleted exercises without an error, so a change in what an RPC accepts needs a new name.
+- A change in what an RPC accepts or returns needs a new name. The RPCs of older APKs were deleted, because those do not know the unit of each set: their changes stay pending until the app is updated. `push_changes_v3` uses `gym.push_routines`. `routine_exercises.weight_unit` stays in Supabase, unused.
 - Undoing a saved deletion creates a copy with new ids, because deletions always win.
 - Deleted routines, exercises of a routine and sets keep their row with `deleted_at`, on the phone and in Supabase. Every query that shows them leaves the deleted ones out. Removing an exercise from a routine deletes only its `routine_exercises` row.
 - Login is required once, with email and password; after that the app works offline. The app has a single user, so it keeps one SQLite file.
