@@ -986,6 +986,32 @@ it('backs up workouts finished before this version', async () => {
   expect(listWorkoutUploads()).toEqual(uploads);
 });
 
+it('keeps a workout in progress when updating and backs it up when it finishes', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  const recoverRequests = loseConnection();
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  await press('Listo');
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await screen.unmount();
+  returnToVersionWithoutBackup();
+  recoverRequests();
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  expect(serverWorkoutSets).toHaveLength(2);
+  await continueWorkout();
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 de 2 series, En curso']);
+
+  await finishWithPendingExercises();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(2));
+  expect(serverWorkoutExercises).toHaveLength(2);
+  expect(serverWorkoutSets).toHaveLength(4);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
