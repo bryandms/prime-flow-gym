@@ -9,6 +9,8 @@ import type { LoadedRoutines } from '../model/use-routines';
 import { EmptyMessage } from './empty-message';
 import { RoutineCard } from './routine-card';
 
+const RECOVERY_ERROR = 'No se pudieron recuperar tus rutinas.';
+
 type RoutineListProps = {
   loadedRoutines: LoadedRoutines;
   emptyState: ReactNode;
@@ -41,9 +43,7 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
     return (
       <>
         {isRecovering && <EmptyMessage message="Recuperando tus rutinas…" />}
-        {hasRecoveryError && (
-          <LoadError message="No se pudieron recuperar tus rutinas." onRetry={retryLoading} />
-        )}
+        {hasRecoveryError && <LoadError message={RECOVERY_ERROR} onRetry={retryLoading} />}
         {!isRecovering && !hasRecoveryError && emptyState}
         {footer}
       </>
@@ -60,7 +60,10 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
       onEndReached={loadNextRoutines}
       ListFooterComponent={
         <>
-          {hasNextPageError && <NextPageError onRetry={loadNextRoutines} />}
+          {hasRecoveryError && <FooterError message={RECOVERY_ERROR} onRetry={retryLoading} />}
+          {hasNextPageError && !hasRecoveryError && (
+            <FooterError message="No se pudieron cargar más rutinas." onRetry={loadNextRoutines} />
+          )}
           {footer}
         </>
       }
@@ -69,21 +72,23 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
   );
 }
 
-function NextPageError({ onRetry }: { onRetry: () => void }) {
+type FooterErrorProps = { message: string; onRetry: () => void };
+
+function FooterError({ message, onRetry }: FooterErrorProps) {
   return (
-    <View style={styles.nextPageError}>
-      <ErrorMessage message="No se pudieron cargar más rutinas." style={styles.loadError} />
+    <View style={styles.footerError}>
+      <ErrorMessage message={message} style={styles.errorMessage} />
       <Button label="Reintentar" onPress={onRetry} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  nextPageError: {
+  footerError: {
     gap: spacing.medium,
     paddingBottom: spacing.extraLarge,
   },
-  loadError: {
+  errorMessage: {
     fontSize: fontSizes.body,
     textAlign: 'center',
   },

@@ -22,7 +22,7 @@ export function RoutinesScreen() {
     hasNextPageError,
   } = loadedRoutines;
   const isEmpty = routines?.length === 0;
-  const showsError = hasLoadError || (isEmpty && hasRecoveryError) || hasNextPageError;
+  const showsError = hasLoadError || hasRecoveryError || hasNextPageError;
   const hasNoRoutines = isEmpty && unavailableCount === 0 && !isRecovering && !hasRecoveryError;
 
   return (

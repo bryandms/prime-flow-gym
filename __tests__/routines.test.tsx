@@ -539,8 +539,31 @@ it('keeps showing the routines on the device when the download fails', async () 
 
   expect(countDownloads()).toBe(1);
   expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
-  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+  expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Reintentar' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
+});
+
+it('keeps showing the recovery error after creating a routine', async () => {
+  const recoverRequests = loseConnection();
+  serverRoutines.push({ ...backedUpRoutine, name: 'Rutina B' });
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('No se pudieron recuperar tus rutinas.');
+
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(countDownloads()).toBe(2);
+  expect(screen.getByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
+
+  recoverRequests();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina A', 'Rutina B']);
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
 });
 
 it('renews an expired session and backs up pending routines', async () => {
