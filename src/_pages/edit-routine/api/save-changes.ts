@@ -1,9 +1,9 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { saveRoutineChange } from '@/entities/routine';
+import { NEXT_UPDATE_DATE } from '@/shared/database';
 
 import type { SavedRoutine } from './find-routine';
-import { NEXT_UPDATE_DATE } from './next-update-date';
 
 export async function saveChanges(
   database: SQLiteDatabase,
