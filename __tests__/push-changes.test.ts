@@ -176,6 +176,8 @@ it('does not let a user read the exercises of another or add to their routines',
     id: '10000000-0000-4000-8000-00000000000c',
     exercise_id: strangerExercise.id,
   };
+  const strangerRoutine = { ...routine, id: '10000000-0000-4000-8000-00000000000a' };
+  const borrowedExercise = { ...routineExercise, id: intrusion.id, routine_id: strangerRoutine.id };
   const strangerSet = { ...firstSet, id: '10000000-0000-4000-8000-00000000000d' };
   const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
 
@@ -187,6 +189,13 @@ it('does not let a user read the exercises of another or add to their routines',
       ...noChanges,
       exercises: [strangerExercise],
       routine_exercises: [intrusion],
+    }),
+  ).rejects.toThrow('foreign key');
+  await expect(
+    pushChanges(users.stranger, {
+      ...noChanges,
+      routines: [strangerRoutine],
+      routine_exercises: [borrowedExercise],
     }),
   ).rejects.toThrow('foreign key');
   await expect(
