@@ -1136,6 +1136,39 @@ it('keeps the exercise and shows an error when removing it fails', async () => {
   expect(screen.getByText('Press de banca')).toBeOnTheScreen();
 });
 
+it('keeps the undo and shows an error when restoring fails', async () => {
+  const message = 'No se pudo deshacer. Inténtalo de nuevo.';
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }, { reps: '10' }]);
+  await removeExercise('Press de banca');
+  await screen.findByText('Press de banca quitado');
+  runOnDatabase(`
+    CREATE TRIGGER reject_second_set BEFORE INSERT ON planned_sets WHEN NEW.position = 2
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+
+  expect(await screen.findByText(message)).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(10_000));
+  expect(screen.getByText(message)).toBeOnTheScreen();
+  expect(screen.getByText('Press de banca quitado')).toBeOnTheScreen();
+  expect(screen.queryByText(/ series?$/)).not.toBeOnTheScreen();
+
+  runOnDatabase('DROP TRIGGER reject_second_set');
+  const undoButton = screen.getByRole('button', { name: 'Deshacer' });
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(undoButton);
+  await fireEvent.press(undoButton);
+  await act(async () => jest.advanceTimersByTimeAsync(10_000));
+  await act(async () => resumeQueries());
+  expect(await screen.findByText('2 series')).toBeOnTheScreen();
+  expect(screen.queryByText(message)).not.toBeOnTheScreen();
+  expect(screen.queryByText('Press de banca quitado')).not.toBeOnTheScreen();
+  await reopenRoutine('Rutina A');
+  expect(await screen.findAllByText('Press de banca')).toHaveLength(1);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
