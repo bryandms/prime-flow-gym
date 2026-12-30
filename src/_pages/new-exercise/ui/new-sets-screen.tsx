@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,8 +9,9 @@ import { SetTableHeader } from '@/entities/exercise';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { saveExercise } from '../api/save-exercise';
-import { setsSchema, type SetsValues } from '../model/sets-schema';
+import { setsSchema, type SetsInput, type SetsValues } from '../model/sets-schema';
 import { SetFields } from './set-fields';
+import { WeightUnitSelector } from './weight-unit-selector';
 
 export function NewSetsScreen() {
   const router = useRouter();
@@ -24,15 +25,16 @@ export function NewSetsScreen() {
     control,
     formState: { isSubmitting, isSubmitSuccessful },
     handleSubmit,
-  } = useForm({
+  } = useForm<SetsInput, unknown, SetsValues>({
     resolver: zodResolver(setsSchema),
-    defaultValues: { sets: [{ reps: '', weight: '' }] },
+    defaultValues: { weightUnit: 'kg', sets: [{ reps: '', weight: '' }] },
   });
   const { fields, append } = useFieldArray({ control, name: 'sets' });
+  const weightUnit = useWatch({ control, name: 'weightUnit' });
   const isSaving = isSubmitting || isSubmitSuccessful;
 
-  async function saveAndReturn({ sets }: SetsValues) {
-    await saveExercise(database, { routineId: id, name: exerciseName, sets });
+  async function saveAndReturn(values: SetsValues) {
+    await saveExercise(database, { routineId: id, name: exerciseName, ...values });
     router.dismissTo({ pathname: '/routines/[id]', params: { id } });
   }
 
@@ -48,9 +50,16 @@ export function NewSetsScreen() {
           <Text accessibilityRole="header" style={styles.title}>
             {exerciseName}
           </Text>
+          <Controller
+            control={control}
+            name="weightUnit"
+            render={({ field }) => (
+              <WeightUnitSelector value={field.value} onChange={field.onChange} />
+            )}
+          />
           <SetTableHeader weightLabel="Peso (opcional)" />
           {fields.map((field, index) => (
-            <SetFields key={field.id} control={control} index={index} />
+            <SetFields key={field.id} control={control} index={index} weightUnit={weightUnit} />
           ))}
           <Button
             label="Agregar serie"

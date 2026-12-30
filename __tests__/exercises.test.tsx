@@ -131,6 +131,21 @@ it('keeps the reps and weight of each set when opening the exercise again', asyn
   ]);
 });
 
+it('keeps the weight unit in pounds', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12', weight: '45' }]);
+  expect(screen.getByRole('radio', { name: 'kg' })).toBeChecked();
+
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  expect(screen.getByRole('radio', { name: 'lb' })).toBeChecked();
+  expect(screen.getByLabelText('Peso en lb, serie 1')).toHaveDisplayValue('45');
+  await saveSets();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '12', '45 lb']]);
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
@@ -181,6 +196,10 @@ async function openEditor(name: string) {
 async function addExercise(name: string, sets: SetValues[]) {
   await openSets(name);
   await fillSets(sets);
+  await saveSets();
+}
+
+async function saveSets() {
   await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
   await screen.findByRole('header', { name: 'Editar rutina' });
 }

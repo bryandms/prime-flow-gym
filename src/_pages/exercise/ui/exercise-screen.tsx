@@ -21,7 +21,7 @@ export function ExerciseScreen() {
   );
 }
 
-function SavedSets({ exercise: { name, sets } }: { exercise: SavedExercise }) {
+function SavedSets({ exercise: { name, weightUnit, sets } }: { exercise: SavedExercise }) {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Text accessibilityRole="header" style={styles.title}>
@@ -34,15 +34,15 @@ function SavedSets({ exercise: { name, sets } }: { exercise: SavedExercise }) {
           testID="saved-set"
           position={position}
           reps={<Text style={styles.value}>{reps}</Text>}
-          weight={<Text style={styles.value}>{formatWeight(weight)}</Text>}
+          weight={
+            <Text style={styles.value}>
+              {weight === null ? 'Sin peso' : `${weight} ${weightUnit}`}
+            </Text>
+          }
         />
       ))}
     </ScrollView>
   );
-}
-
-function formatWeight(weight: number | null) {
-  return weight === null ? 'Sin peso' : `${weight} kg`;
 }
 
 const styles = StyleSheet.create({

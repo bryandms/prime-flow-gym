@@ -1,14 +1,18 @@
 import { Controller, type Control } from 'react-hook-form';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
-import { SetRow } from '@/entities/exercise';
+import { SetRow, type WeightUnit } from '@/entities/exercise';
 import { colors, fonts, fontSizes, radii } from '@/shared/ui';
 
 import type { SetsInput, SetsValues } from '../model/sets-schema';
 
-type SetFieldsProps = { control: Control<SetsInput, unknown, SetsValues>; index: number };
+type SetFieldsProps = {
+  control: Control<SetsInput, unknown, SetsValues>;
+  index: number;
+  weightUnit: WeightUnit;
+};
 
-export function SetFields({ control, index }: SetFieldsProps) {
+export function SetFields({ control, index, weightUnit }: SetFieldsProps) {
   const position = index + 1;
 
   return (
@@ -35,7 +39,7 @@ export function SetFields({ control, index }: SetFieldsProps) {
           name={`sets.${index}.weight`}
           render={({ field }) => (
             <NumberInput
-              accessibilityLabel={`Peso en kg, serie ${position}`}
+              accessibilityLabel={`Peso en ${weightUnit}, serie ${position}`}
               keyboardType="decimal-pad"
               onBlur={field.onBlur}
               onChangeText={field.onChange}

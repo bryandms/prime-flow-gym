@@ -84,6 +84,7 @@ function createExercises(database: SQLiteDatabase) {
       routine_id TEXT NOT NULL REFERENCES routines (id),
       exercise_id TEXT NOT NULL REFERENCES exercises (id),
       position INTEGER NOT NULL,
+      weight_unit TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
