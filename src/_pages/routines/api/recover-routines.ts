@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { getSupabaseClient } from '@/shared/auth';
+import { discardSupabaseClient, getSupabaseClient } from '@/shared/auth';
 
 const RECOVERY_TIME_LIMIT = 10_000;
 
@@ -31,7 +31,11 @@ export async function recoverRoutines(database: SQLiteDatabase) {
 async function downloadWithTimeLimit() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeLimit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('The recovery took too long.')), RECOVERY_TIME_LIMIT);
+    timer = setTimeout(() => {
+      // A retry would share the renewal that is still waiting.
+      discardSupabaseClient();
+      reject(new Error('The recovery took too long.'));
+    }, RECOVERY_TIME_LIMIT);
   });
   try {
     return await Promise.race([downloadRoutines(), timeLimit]);

@@ -14,6 +14,7 @@ import {
   loseReplies,
   pauseServer,
   serverRoutines,
+  silenceServer,
   startSupabaseServer,
 } from '../test-support/supabase-server';
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
@@ -726,6 +727,27 @@ it('shows the recovery error within 10 seconds offline with an expired session',
   expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen();
   expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
 });
+
+it.each([
+  { failure: 'is refused', interruptRequests: loseConnection },
+  { failure: 'gets no answer', interruptRequests: silenceServer },
+])(
+  'recovers on retry right after a failed session renewal that $failure',
+  async ({ interruptRequests }) => {
+    startWithExpiredSession();
+    serverRoutines.push(backedUpRoutine);
+    const recoverRequests = interruptRequests();
+    await renderRouter('./app', { initialUrl: '/' });
+    await screen.findByText('Recuperando tus rutinas…');
+    await act(async () => jest.advanceTimersByTimeAsync(10_000));
+
+    recoverRequests();
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+    expect(screen.getByText('Rutina A')).toBeOnTheScreen();
+  },
+);
 
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {

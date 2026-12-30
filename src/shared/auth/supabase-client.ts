@@ -26,6 +26,11 @@ export function getSupabaseClient() {
   return supabaseClient;
 }
 
+/** Makes the next request start over with the saved session, without waiting for the current ones. */
+export function discardSupabaseClient() {
+  supabaseClient = undefined;
+}
+
 function createSupabaseClient() {
   const client: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: {
@@ -44,7 +49,7 @@ function createSupabaseClient() {
     try {
       return await fetchKeepingSession(address, request);
     } catch (error) {
-      if (isRenewal(address) && supabaseClient === client) supabaseClient = undefined;
+      if (isRenewal(address) && supabaseClient === client) discardSupabaseClient();
       throw error;
     }
   }

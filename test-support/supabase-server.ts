@@ -161,12 +161,16 @@ export function loseReplies() {
   };
 }
 
-/** Never answers, so requests only end when the app cancels them. */
+/** Never answers, so requests only end when the app cancels them. Returns how to answer new ones. */
 export function silenceServer() {
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
   jest.mocked(fetch).mockImplementation(
     (_address, request) =>
       new Promise((_resolve, reject) => {
         request?.signal?.addEventListener('abort', () => reject(new Error('Request cancelled')));
       }),
   );
+  return () => {
+    jest.mocked(fetch).mockImplementation(answerRequest);
+  };
 }
