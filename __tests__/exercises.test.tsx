@@ -1,10 +1,10 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
-import { startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
 
 type SetValues = { reps: string; weight?: string };
 
@@ -32,6 +32,23 @@ it('shows a new exercise with its number of sets, also after reopening the app',
   expect(screen.getByText('3 series')).toBeOnTheScreen();
   expect(screen.getByText('1 serie')).toBeOnTheScreen();
 });
+
+it('adds an exercise offline', async () => {
+  await openNewRoutine('Rutina A');
+  await goOffline();
+
+  await addExercise('Press de banca', [{ reps: '12' }]);
+
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+  await reopenRoutine('Rutina A');
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+});
+
+/** Turns on airplane mode. */
+async function goOffline() {
+  loseConnection();
+  await act(async () => disconnectNetwork());
+}
 
 async function openNewRoutine(name: string) {
   await renderRouter('./app', { initialUrl: '/' });
