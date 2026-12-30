@@ -1226,6 +1226,33 @@ it('restores an exercise whose removal was already backed up', async () => {
   ]);
 });
 
+it('recovers changed sets without the removed ones on another device', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8', weight: '30' },
+  ]);
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+  await fireEvent.changeText(repsInput(2), '6');
+  await saveSets();
+  await waitFor(() =>
+    expect(serverPlannedSets.filter((set) => set.deleted_at === null)).toHaveLength(2),
+  );
+
+  await signInOnAnotherDevice();
+
+  await openEditor('Rutina A');
+  expect(await screen.findByText('2 series')).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '10', '25', 'lb'],
+    ['2', '6', '30', 'lb'],
+  ]);
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
