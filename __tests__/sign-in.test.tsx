@@ -10,7 +10,7 @@ import {
   startAuthServer,
 } from '../test-support/auth-server';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
-import { startSignedOut } from '../test-support/secure-store';
+import { damageStoredValues, startSignedIn, startSignedOut } from '../test-support/secure-store';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -171,6 +171,16 @@ it('signs in from the keyboard only once', async () => {
 
   expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it('lets me sign in again when the saved session cannot be read', async () => {
+  startSignedIn();
+  damageStoredValues();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await signIn(account);
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
 });
 
 async function signIn({ email, password }: typeof account) {

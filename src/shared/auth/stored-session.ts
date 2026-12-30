@@ -5,7 +5,7 @@ export const SESSION_KEY = 'session';
 const sessionListeners = new Set<() => void>();
 
 export const sessionStorage = {
-  getItem,
+  getItem: readItem,
   setItem(key: string, value: string) {
     setItem(key, value);
     sessionListeners.forEach((notify) => notify());
@@ -14,7 +14,7 @@ export const sessionStorage = {
 };
 
 export function hasStoredSession() {
-  return getItem(SESSION_KEY) !== null;
+  return readItem(SESSION_KEY) !== null;
 }
 
 export function subscribeToSession(listener: () => void) {
@@ -22,4 +22,13 @@ export function subscribeToSession(listener: () => void) {
   return () => {
     sessionListeners.delete(listener);
   };
+}
+
+// A damaged encryption key makes reading fail. Signing in again replaces the session.
+function readItem(key: string) {
+  try {
+    return getItem(key);
+  } catch {
+    return null;
+  }
 }
