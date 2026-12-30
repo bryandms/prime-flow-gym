@@ -11,6 +11,7 @@ import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 export function WorkoutResults({ workout }: { workout: Workout }) {
   const { exercises } = workout;
   const doneCount = countDoneExercises(exercises);
+  const notDoneCount = exercises.length - doneCount;
   const setCount = exercises.reduce((total, exercise) => total + countCompletedSets(exercise), 0);
 
   return (
@@ -21,6 +22,12 @@ export function WorkoutResults({ workout }: { workout: Workout }) {
           count={doneCount}
           label={doneCount === 1 ? 'ejercicio completado' : 'ejercicios completados'}
         />
+        {notDoneCount > 0 && (
+          <Result
+            count={notDoneCount}
+            label={notDoneCount === 1 ? 'ejercicio sin completar' : 'ejercicios sin completar'}
+          />
+        )}
         <Result count={setCount} label={setCount === 1 ? 'serie realizada' : 'series realizadas'} />
       </View>
       <Text style={styles.savedNotice}>Guardado en este teléfono.</Text>

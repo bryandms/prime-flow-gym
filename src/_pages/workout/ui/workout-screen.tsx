@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlatesBar, useWorkout } from '@/entities/workout';
-import { useWorkoutFinish } from '@/features/finish-workout';
+import { FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { ExerciseRow } from './exercise-row';
@@ -12,7 +12,7 @@ export function WorkoutScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { workout } = useWorkout(id);
-  const { finish } = useWorkoutFinish(id);
+  const workoutFinish = useWorkoutFinish();
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -44,7 +44,13 @@ export function WorkoutScreen() {
               ))}
             </View>
           </ScrollView>
-          <Button label="Finalizar entrenamiento" variant="secondary" onPress={finish} />
+          <Button
+            label="Finalizar entrenamiento"
+            isLoading={workoutFinish.isFinishing}
+            variant="secondary"
+            onPress={() => workoutFinish.finishOrAsk(workout)}
+          />
+          <FinishPanel workout={workout} workoutFinish={workoutFinish} />
         </>
       )}
     </SafeAreaView>

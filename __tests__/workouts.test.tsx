@@ -442,6 +442,33 @@ it('shows the summary of a workout with every exercise done', async () => {
   expect(router.canGoBack()).toBe(false);
 });
 
+it('asks before finishing with pending exercises', async () => {
+  const dips: ExerciseValues = { name: 'Fondos', sets: [{ reps: '8' }] };
+  await openAppWithRoutine('Rutina A', [benchPress, flyes, dips]);
+  await startWorkout('Rutina A');
+
+  await press('Finalizar entrenamiento');
+  await expectQuestion('Hay 3 ejercicios sin empezar. Se guardará lo que ya hiciste.');
+  await press('Seguir entrenando');
+
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await screen.findByRole('button', { name: 'Completar serie 2' });
+  await press('Finalizar');
+  await expectQuestion(
+    'Press de banca quedó a medias y hay 2 ejercicios sin empezar. Se guardará lo que ya hiciste.',
+  );
+  await confirmFinish();
+
+  expect(await screen.findByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+  expect(screen.getByLabelText('0 ejercicios completados')).toBeOnTheScreen();
+  expect(screen.getByLabelText('3 ejercicios sin completar')).toBeOnTheScreen();
+  expect(screen.getByLabelText('1 serie realizada')).toBeOnTheScreen();
+  await press('Listo');
+  expect(await screen.findByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
+  expect(router.canGoBack()).toBe(false);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -626,4 +653,15 @@ function progressLabel() {
 
 async function press(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name }));
+}
+
+async function expectQuestion(message: string) {
+  const title = '¿Finalizar con ejercicios pendientes?';
+  expect(await screen.findByRole('header', { name: title })).toBeOnTheScreen();
+  expect(screen.getByText(message)).toBeOnTheScreen();
+}
+
+/** The panel can repeat the label of the button that opened it, and is the last one on the screen. */
+async function confirmFinish() {
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
 }
