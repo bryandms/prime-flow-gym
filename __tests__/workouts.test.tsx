@@ -469,6 +469,25 @@ it('asks before finishing with pending exercises', async () => {
   expect(router.canGoBack()).toBe(false);
 });
 
+it('keeps training when the finish is not confirmed', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await screen.findByRole('button', { name: 'Completar serie 2' });
+  await fireEvent.changeText(repsInput(), '9');
+
+  await press('Finalizar');
+  await expectQuestion('Press de banca quedó a medias. Se guardará lo que ya hiciste.');
+  await press('Seguir entrenando');
+
+  expect(screen.queryByText('¿Finalizar con ejercicios pendientes?')).not.toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  expect(setValues()).toMatchObject({ reps: '9' });
+  await reopenWorkout();
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 de 2 series, En curso']);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
