@@ -900,6 +900,29 @@ it('restores a removed set in its place with its values', async () => {
   ]);
 });
 
+it('restores a removed set in the unit chosen meanwhile', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+  ]);
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+
+  const setsInPounds = [
+    ['1', '12', '20', 'lb'],
+    ['2', '10', '25', 'lb'],
+  ];
+  expect(savedSets()).toEqual(setsInPounds);
+  expect(screen.getByRole('radio', { name: 'lb' })).toBeChecked();
+  await saveSets();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual(setsInPounds);
+});
+
 it('discards the changes when leaving without saving', async () => {
   await openNewRoutine('Rutina A');
   await addExercise('Press de banca', [{ reps: '12', weight: '20' }, { reps: '10' }]);

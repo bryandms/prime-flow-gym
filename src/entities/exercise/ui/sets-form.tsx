@@ -83,6 +83,10 @@ export function SetsForm({
   function chooseUnit(unit: WeightUnit) {
     setUnitWithoutSets(unit);
     getValues('sets').forEach((_set, index) => setValue(`sets.${index}.weightUnit`, unit));
+    // The set that can still be restored returns in the same unit as the others.
+    setRemovedSet(
+      (removed) => removed && { ...removed, values: { ...removed.values, weightUnit: unit } },
+    );
   }
 
   function addSet() {
