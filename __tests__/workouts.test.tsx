@@ -318,6 +318,39 @@ it('shows an exercise as done when all its sets are completed', async () => {
   expect(exerciseLabels()).toEqual(labels);
 });
 
+it('changes the weight in steps of 2.5 and the reps one by one', async () => {
+  await openAppWithRoutine('Rutina A', [
+    { name: 'Press de banca', sets: [{ reps: '2', weight: '20,1' }, { reps: '10' }] },
+  ]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  await press('Más kg');
+  await press('Más reps');
+  expect(setValues()).toMatchObject({ reps: '3', weight: '22,6' });
+  await press('Menos kg');
+  await press('Menos kg');
+  await press('Menos reps');
+  await press('Menos reps');
+  expect(setValues()).toMatchObject({ reps: '1', weight: '17,6' });
+  await press('Menos reps');
+  expect(setValues()).toMatchObject({ reps: '1' });
+
+  await fireEvent.changeText(weightInput(), '2,5');
+  await press('Menos kg');
+  expect(setValues()).toMatchObject({ weight: '' });
+  await press('Menos kg');
+  expect(setValues()).toMatchObject({ weight: '' });
+  await press('Más kg');
+  expect(setValues()).toMatchObject({ weight: '2,5' });
+
+  await fireEvent.changeText(weightInput(), '999');
+  await fireEvent.changeText(repsInput(), '999');
+  await press('Más kg');
+  await press('Más reps');
+  expect(setValues()).toMatchObject({ reps: '999', weight: '999,99' });
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -498,4 +531,8 @@ async function completeSet(position: number, { reps, weight }: Partial<SetValues
 /** What the bar with one plate per exercise says. */
 function progressLabel() {
   return screen.getByRole('img', { name: /^Progreso: / }).props.accessibilityLabel;
+}
+
+async function press(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name }));
 }
