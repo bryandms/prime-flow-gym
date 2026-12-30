@@ -1,0 +1,576 @@
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
+
+import { colors } from '@/shared/ui';
+
+import { startInForeground } from '../test-support/app-state';
+import { disconnectNetwork, startWithNetwork } from '../test-support/network';
+import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { startSignedIn } from '../test-support/secure-store';
+import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
+
+type SetValues = { reps: string; weight?: string };
+
+beforeEach(() => {
+  startWithEmptyDatabase();
+  startSignedIn();
+  startSupabaseServer();
+  startWithNetwork();
+  startInForeground();
+});
+
+it('shows a new exercise with its number of sets, also after reopening the app', async () => {
+  await openNewRoutine('Rutina A');
+
+  await addExercise('Press de banca', [{ reps: '12' }, { reps: '10' }, { reps: '8' }]);
+  await addExercise('Aperturas', [{ reps: '15' }]);
+
+  expect(await screen.findByText('Aperturas')).toBeOnTheScreen();
+  expect(screen.getByText('1 serie')).toBeOnTheScreen();
+  expect(screen.getByText('Press de banca')).toBeOnTheScreen();
+  expect(screen.getByText('3 series')).toBeOnTheScreen();
+
+  await reopenRoutine('Rutina A');
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+  expect(screen.getByText('3 series')).toBeOnTheScreen();
+  expect(screen.getByText('1 serie')).toBeOnTheScreen();
+});
+
+it('adds an exercise offline', async () => {
+  await openNewRoutine('Rutina A');
+  await goOffline();
+
+  await addExercise('Press de banca', [{ reps: '12' }]);
+
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+  await reopenRoutine('Rutina A');
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+});
+
+it('lists exercises in the order they were added', async () => {
+  await openNewRoutine('Rutina A');
+
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  await addExercise('Aperturas', [{ reps: '12' }]);
+  await addExercise('Fondos', [{ reps: '12' }]);
+  await reopenRoutine('Rutina A');
+
+  await screen.findByText('Press de banca');
+  const names = screen.getAllByText(/^(Aperturas|Fondos|Press de banca)$/);
+  expect(names.map((name) => name.props.children)).toEqual([
+    'Press de banca',
+    'Aperturas',
+    'Fondos',
+  ]);
+});
+
+it('keeps unsaved routine changes when adding an exercise', async () => {
+  await openNewRoutine('Rutina A');
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Rutina de pecho');
+  await fireEvent(
+    screen.getByRole('switch', { name: 'Disponible para entrenar' }),
+    'valueChange',
+    false,
+  );
+
+  await addExercise('Press de banca', [{ reps: '12' }]);
+
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+  expect(screen.getByDisplayValue('Rutina de pecho')).toBeOnTheScreen();
+  expect(screen.getByRole('switch', { name: 'Disponible para entrenar' })).toHaveProp(
+    'value',
+    false,
+  );
+});
+
+it('saves the exercise only once when the button is pressed twice', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12' }]);
+
+  const saveButton = screen.getByRole('button', { name: 'Listo' });
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(saveButton);
+  await fireEvent.press(saveButton);
+  await act(async () => resumeQueries());
+
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  expect(await screen.findAllByText('Press de banca')).toHaveLength(1);
+});
+
+it('keeps the routines when updating from the previous version', async () => {
+  startWithPreviousVersion();
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'No disponibles (1)' })).toBeOnTheScreen();
+  await openEditor('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+});
+
+it('keeps the reps and weight of each set when opening the exercise again', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8' },
+  ]);
+
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20 kg'],
+    ['2', '10', '25 kg'],
+    ['3', '8', 'Sin peso'],
+  ]);
+
+  await reopenRoutine('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20 kg'],
+    ['2', '10', '25 kg'],
+    ['3', '8', 'Sin peso'],
+  ]);
+});
+
+it('keeps the weight unit in pounds', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12', weight: '45' }]);
+  expect(screen.getByRole('radio', { name: 'kg' })).toBeChecked();
+
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  expect(screen.getByRole('radio', { name: 'lb' })).toBeChecked();
+  expect(screen.getByLabelText('Peso en lb, serie 1')).toHaveDisplayValue('45');
+  await saveSets();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '12', '45 lb']]);
+});
+
+it('starts a new set with the values of the previous one', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  expect(repsInput(1)).toHaveDisplayValue('');
+  expect(weightInput(1)).toHaveDisplayValue('');
+
+  await fillSets([{ reps: '12', weight: '20' }]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+
+  expect(repsInput(2)).toHaveDisplayValue('12');
+  expect(weightInput(2)).toHaveDisplayValue('20');
+});
+
+it('removes only the chosen set', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+    { reps: '8', weight: '30' },
+  ]);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+
+  expect(repsInput(1)).toHaveDisplayValue('12');
+  expect(weightInput(1)).toHaveDisplayValue('20');
+  expect(repsInput(2)).toHaveDisplayValue('8');
+  expect(weightInput(2)).toHaveDisplayValue('30');
+  await saveSets();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20 kg'],
+    ['2', '8', '30 kg'],
+  ]);
+});
+
+it('accepts a decimal weight with a comma', async () => {
+  await openNewRoutine('Rutina A');
+
+  await addExercise('Press de banca', [
+    { reps: '12', weight: '22,5' },
+    { reps: '10', weight: '27.25' },
+  ]);
+
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5 kg'],
+    ['2', '10', '27,25 kg'],
+  ]);
+});
+
+it('does not continue with a blank name', async () => {
+  await openNewRoutine('Rutina A');
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar ejercicio' }));
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), '   ');
+  await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
+
+  expect(await screen.findByText('Escribe un nombre para el ejercicio.')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Nuevo ejercicio' })).toBeOnTheScreen();
+  await expectNoExercises('Rutina A');
+});
+
+it('does not save an exercise without sets', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(await screen.findByText('Agrega al menos una serie.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await waitFor(() =>
+    expect(screen.queryByText('Agrega al menos una serie.')).not.toBeOnTheScreen(),
+  );
+  expect(repsInput(1)).toHaveDisplayValue('');
+  await expectNoExercises('Rutina A');
+});
+
+it('does not save a set without valid reps', async () => {
+  const message = 'Escribe repeticiones entre 1 y 999.';
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12' }, { reps: '' }]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(await screen.findAllByText(message)).toHaveLength(1);
+  expect(repsInput(2)).toHaveStyle({ borderColor: colors.error });
+  for (const invalidReps of ['0', '1000', '2,5', '-3', 'diez']) {
+    await fireEvent.changeText(repsInput(2), '1');
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeOnTheScreen());
+    await fireEvent.changeText(repsInput(2), invalidReps);
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+  }
+  await fireEvent.changeText(repsInput(2), '999');
+  await waitFor(() => expect(screen.queryByText(message)).not.toBeOnTheScreen());
+  await expectNoExercises('Rutina A');
+});
+
+it('does not save a set with an invalid weight', async () => {
+  const message = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '0' },
+  ]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(await screen.findAllByText(message)).toHaveLength(1);
+  expect(weightInput(2)).toHaveStyle({ borderColor: colors.error });
+  for (const invalidWeight of ['1000', '-5', '1,2,3', ',', '.', '1,125', ',125', 'veinte']) {
+    await fireEvent.changeText(weightInput(2), '');
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeOnTheScreen());
+    await fireEvent.changeText(weightInput(2), invalidWeight);
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+  }
+  for (const validWeight of ['0,01', '999,99']) {
+    await fireEvent.changeText(weightInput(2), validWeight);
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeOnTheScreen());
+    await fireEvent.changeText(weightInput(2), '0');
+    await screen.findByText(message);
+  }
+  await expectNoExercises('Rutina A');
+});
+
+it('keeps the values and saves nothing when saving fails halfway', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+  ]);
+  runOnDatabase(`
+    CREATE TRIGGER reject_second_set BEFORE INSERT ON planned_sets WHEN NEW.position = 2
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(
+    await screen.findByText('No se pudo guardar el ejercicio. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  expect(repsInput(1)).toHaveDisplayValue('12');
+  expect(weightInput(1)).toHaveDisplayValue('20');
+  expect(repsInput(2)).toHaveDisplayValue('10');
+  expect(weightInput(2)).toHaveDisplayValue('25');
+  expect(screen.getByRole('button', { name: 'Listo' })).toBeEnabled();
+  await expectNoExercises('Rutina A');
+});
+
+it('shows an error and a retry when the exercise cannot be loaded', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12', weight: '20' }]);
+  const exercise = await screen.findByRole('button', { name: 'Press de banca, 1 serie' });
+
+  runOnDatabase('ALTER TABLE planned_sets RENAME TO unreachable_sets');
+  await fireEvent.press(exercise);
+  expect(await screen.findByText('No se pudo cargar el ejercicio.')).toBeOnTheScreen();
+
+  runOnDatabase('ALTER TABLE unreachable_sets RENAME TO planned_sets');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  expect(savedSets()).toEqual([['1', '12', '20 kg']]);
+  expect(screen.queryByText('No se pudo cargar el ejercicio.')).not.toBeOnTheScreen();
+});
+
+it('shows an error and a retry when the exercises of a routine cannot be loaded', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+
+  runOnDatabase('ALTER TABLE planned_sets RENAME TO unreachable_sets');
+  await openEditor('Rutina A');
+  expect(await screen.findByText('No se pudieron cargar los ejercicios.')).toBeOnTheScreen();
+
+  runOnDatabase('ALTER TABLE unreachable_sets RENAME TO planned_sets');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron cargar los ejercicios.')).not.toBeOnTheScreen();
+});
+
+it('stays on the sets until saving ends', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12' }]);
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+
+  await act(async () => resumeQueries());
+  expect(await screen.findByRole('header', { name: 'Editar rutina' })).toBeOnTheScreen();
+  expect(await screen.findAllByText('Press de banca')).toHaveLength(1);
+});
+
+it('accepts a weight without its leading zero', async () => {
+  await openNewRoutine('Rutina A');
+
+  await addExercise('Elevaciones', [
+    { reps: '12', weight: ',5' },
+    { reps: '10', weight: '.25' },
+  ]);
+
+  await openExercise('Elevaciones');
+  expect(savedSets()).toEqual([
+    ['1', '12', '0,5 kg'],
+    ['2', '10', '0,25 kg'],
+  ]);
+});
+
+it('does not save an exercise into a routine that does not exist', async () => {
+  await renderRouter('./app', { initialUrl: '/routines/missing/exercises/new' });
+  await fillName('Press de banca');
+  await fillSets([{ reps: '12' }]);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(
+    await screen.findByText('No se pudo guardar el ejercicio. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  runOnDatabase(`
+    INSERT INTO routines (id, name, created_at, updated_at)
+    VALUES ('missing', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+  `);
+  await expectNoExercises('Rutina A');
+});
+
+it('keeps the sets when going back to correct the name', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Pres de banca');
+  await fillSets([
+    { reps: '12', weight: '45' },
+    { reps: '10', weight: '50' },
+  ]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(await screen.findByDisplayValue('Pres de banca')).toBeOnTheScreen();
+  await fillName('Press de banca');
+
+  expect(repsInput(1)).toHaveDisplayValue('12');
+  expect(screen.getByLabelText('Peso en lb, serie 1')).toHaveDisplayValue('45');
+  expect(repsInput(2)).toHaveDisplayValue('10');
+  expect(screen.getByLabelText('Peso en lb, serie 2')).toHaveDisplayValue('50');
+  await saveSets();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '45 lb'],
+    ['2', '10', '50 lb'],
+  ]);
+});
+
+it('discards the exercise when leaving the name', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12', weight: '45' }, { reps: '10' }]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Agregar ejercicio' }));
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  expect(screen.getByLabelText('Nombre')).toHaveDisplayValue('');
+  await fillName('Aperturas');
+
+  expect(repsInput(1)).toHaveDisplayValue('');
+  expect(screen.getByLabelText('Peso en kg, serie 1')).toHaveDisplayValue('');
+  expect(screen.queryByLabelText('Repeticiones, serie 2')).not.toBeOnTheScreen();
+  await expectNoExercises('Rutina A');
+});
+
+it('keeps the name exactly as written', async () => {
+  await openNewRoutine('Rutina 50%20');
+  await openSets('Curl 50%20 reps');
+  expect(screen.getByRole('header', { name: 'Rutina 50%20' })).toBeOnTheScreen();
+  await fillSets([{ reps: '12' }]);
+  await saveSets();
+
+  expect(await screen.findByText('Curl 50%20 reps')).toBeOnTheScreen();
+  await openExercise('Curl 50%20 reps');
+  expect(screen.getByRole('header', { name: 'Rutina 50%20' })).toBeOnTheScreen();
+});
+
+it('asks for the name first when the sets are opened from a link', async () => {
+  await renderRouter('./app', { initialUrl: '/routines/1/exercises/new/sets' });
+
+  expect(await screen.findByRole('header', { name: 'Nuevo ejercicio' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeOnTheScreen();
+});
+
+it('does not show an old save error after going back to the name', async () => {
+  const message = 'No se pudo guardar el ejercicio. Inténtalo de nuevo.';
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12', weight: '45' }]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  runOnDatabase(`
+    CREATE TRIGGER reject_sets BEFORE INSERT ON planned_sets
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  expect(await screen.findByText(message)).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await fillName('Press de banca');
+
+  expect(screen.queryByText(message)).not.toBeOnTheScreen();
+  expect(repsInput(1)).toHaveDisplayValue('12');
+  expect(screen.getByLabelText('Peso en lb, serie 1')).toHaveDisplayValue('45');
+});
+
+/** Turns on airplane mode. */
+async function goOffline() {
+  loseConnection();
+  await act(async () => disconnectNetwork());
+}
+
+/** Leaves the device as the version without exercises did, with two routines already backed up. */
+function startWithPreviousVersion() {
+  runOnDatabase(`
+    CREATE TABLE routines (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      is_available INTEGER NOT NULL DEFAULT 1,
+      deleted_at TEXT
+    );
+    CREATE TABLE recoveries (completed_at TEXT NOT NULL);
+    CREATE TABLE outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, routine_id TEXT NOT NULL);
+    INSERT INTO recoveries (completed_at) VALUES ('2026-01-01T00:00:00.000Z');
+    INSERT INTO routines (id, name, created_at, updated_at, is_available) VALUES
+      ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 1),
+      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z', 0);
+    PRAGMA user_version = 4;
+  `);
+}
+
+async function openNewRoutine(name: string) {
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+  await openEditor(name);
+}
+
+async function reopenRoutine(name: string) {
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  await openEditor(name);
+}
+
+async function openEditor(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: `Editar ${name}` }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await screen.findByDisplayValue(name);
+}
+
+async function addExercise(name: string, sets: SetValues[]) {
+  await openSets(name);
+  await fillSets(sets);
+  await saveSets();
+}
+
+async function saveSets() {
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await screen.findByRole('header', { name: 'Editar rutina' });
+}
+
+async function openSets(exerciseName: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: 'Agregar ejercicio' }));
+  await fillName(exerciseName);
+}
+
+async function fillName(exerciseName: string) {
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), exerciseName);
+  await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
+  await screen.findByRole('header', { name: exerciseName });
+}
+
+/** The screen opens with its first set. */
+async function fillSets(sets: SetValues[]) {
+  for (const [index, { reps, weight = '' }] of sets.entries()) {
+    if (index > 0) await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+    await fireEvent.changeText(repsInput(index + 1), reps);
+    await fireEvent.changeText(weightInput(index + 1), weight);
+  }
+}
+
+function repsInput(position: number) {
+  return screen.getByLabelText(`Repeticiones, serie ${position}`);
+}
+
+function weightInput(position: number) {
+  return screen.getByLabelText(new RegExp(`^Peso en (kg|lb), serie ${position}$`));
+}
+
+async function openExercise(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('header', { name });
+}
+
+/** The position, reps and weight of each row, as the user reads them. */
+function savedSets() {
+  return screen.getAllByTestId('saved-set').map((row) =>
+    within(row)
+      .getAllByText(/./)
+      .map((cell) => String(cell.props.children)),
+  );
+}
+
+async function expectNoExercises(routineName: string) {
+  await reopenRoutine(routineName);
+  await screen.findByRole('button', { name: 'Agregar ejercicio' });
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+  expect(screen.queryByText(/ series?$/)).not.toBeOnTheScreen();
+}

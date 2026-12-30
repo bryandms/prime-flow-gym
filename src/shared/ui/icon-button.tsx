@@ -12,7 +12,7 @@ type IconButtonProps = {
 };
 
 export function IconButton({ icon, label, onPress, variant = 'plain' }: IconButtonProps) {
-  const { backgroundColor, iconSize } = variants[variant];
+  const { backgroundColor, iconColor, iconSize } = variants[variant];
 
   return (
     <Pressable
@@ -21,14 +21,15 @@ export function IconButton({ icon, label, onPress, variant = 'plain' }: IconButt
       onPress={onPress}
       style={({ pressed }) => [styles.button, { backgroundColor }, pressed && styles.pressed]}
     >
-      <Lucide color={colors.text} name={icon} size={iconSize} />
+      <Lucide color={iconColor} name={icon} size={iconSize} />
     </Pressable>
   );
 }
 
 const variants = {
-  plain: { backgroundColor: 'transparent', iconSize: 24 },
-  filled: { backgroundColor: colors.raisedSurface, iconSize: 20 },
+  plain: { backgroundColor: 'transparent', iconColor: colors.text, iconSize: 24 },
+  filled: { backgroundColor: colors.raisedSurface, iconColor: colors.text, iconSize: 20 },
+  muted: { backgroundColor: 'transparent', iconColor: colors.mutedText, iconSize: 20 },
 };
 
 const styles = StyleSheet.create({

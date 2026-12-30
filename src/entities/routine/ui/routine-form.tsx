@@ -2,9 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { usePreventRemove, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Button, ErrorMessage, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, TextField, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { routineSchema, type RoutineValues } from '../model/routine-schema';
 
@@ -44,29 +44,27 @@ export function RoutineForm({ savedValues, onSave, children }: RoutineFormProps)
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.content}>
-      <View style={styles.form}>
-        <Text style={styles.label}>Nombre</Text>
+      <ScrollView
+        contentContainerStyle={styles.form}
+        keyboardShouldPersistTaps="handled"
+        style={styles.scroll}
+      >
         <Controller
           control={control}
           name="name"
           render={({ field, fieldState }) => (
-            <>
-              <TextInput
-                accessibilityLabel="Nombre"
-                autoFocus={!savedValues}
-                onBlur={field.onBlur}
-                onChangeText={field.onChange}
-                onSubmitEditing={() => {
-                  if (!isSaving) submit();
-                }}
-                returnKeyType="done"
-                style={[styles.input, fieldState.error && styles.inputWithError]}
-                value={field.value}
-              />
-              {fieldState.error && (
-                <ErrorMessage message={fieldState.error.message} style={styles.fieldError} />
-              )}
-            </>
+            <TextField
+              label="Nombre"
+              autoFocus={!savedValues}
+              errorMessage={fieldState.error?.message}
+              onBlur={field.onBlur}
+              onChangeText={field.onChange}
+              onSubmitEditing={() => {
+                if (!isSaving) submit();
+              }}
+              returnKeyType="done"
+              value={field.value}
+            />
           )}
         />
         {savedValues && (
@@ -88,7 +86,7 @@ export function RoutineForm({ savedValues, onSave, children }: RoutineFormProps)
           </View>
         )}
         {children}
-      </View>
+      </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
       <Button
         label={isSaving ? 'Guardando…' : 'Guardar rutina'}
@@ -103,39 +101,17 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
-  form: {
+  scroll: {
     flex: 1,
   },
-  label: {
-    marginBottom: spacing.extraSmall,
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.small,
-    fontWeight: '700',
-  },
-  input: {
-    minHeight: 56,
-    paddingHorizontal: spacing.large,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.small,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.input,
-    fontWeight: '700',
-  },
-  inputWithError: {
-    borderColor: colors.error,
-  },
-  fieldError: {
-    marginTop: spacing.extraSmall,
+  form: {
+    gap: spacing.medium,
+    paddingBottom: spacing.medium,
   },
   availability: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 44,
-    marginVertical: spacing.medium,
   },
   availabilityLabel: {
     flex: 1,

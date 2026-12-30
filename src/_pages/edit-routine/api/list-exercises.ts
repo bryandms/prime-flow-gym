@@ -1,0 +1,16 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+export type RoutineExercise = { id: string; name: string; setCount: number };
+
+export function listExercises(database: SQLiteDatabase, routineId: string) {
+  return database.getAllAsync<RoutineExercise>(
+    `SELECT routine_exercises.id, exercises.name, count(planned_sets.id) AS setCount
+     FROM routine_exercises
+     JOIN exercises ON exercises.id = routine_exercises.exercise_id
+     JOIN planned_sets ON planned_sets.routine_exercise_id = routine_exercises.id
+     WHERE routine_exercises.routine_id = ?
+     GROUP BY routine_exercises.id
+     ORDER BY routine_exercises.position`,
+    [routineId],
+  );
+}

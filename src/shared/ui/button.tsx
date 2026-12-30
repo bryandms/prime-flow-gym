@@ -1,3 +1,5 @@
+import { Lucide } from '@react-native-vector-icons/lucide';
+import type { ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors, fonts, fontSizes, opacities, radii, spacing } from './theme';
@@ -6,6 +8,7 @@ type ButtonProps = {
   label: string;
   onPress: () => void;
   accessibilityLabel?: string;
+  icon?: ComponentProps<typeof Lucide>['name'];
   isLoading?: boolean;
   variant?: keyof typeof variants;
 };
@@ -14,6 +17,7 @@ export function Button({
   label,
   onPress,
   accessibilityLabel,
+  icon,
   isLoading = false,
   variant = 'primary',
 }: ButtonProps) {
@@ -21,7 +25,7 @@ export function Button({
 
   return (
     <Pressable
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="button"
       accessibilityState={{ busy: isLoading }}
       disabled={isLoading}
@@ -36,6 +40,7 @@ export function Button({
       ]}
     >
       {isLoading && <ActivityIndicator color={labelStyle.color} />}
+      {icon && <Lucide color={labelStyle.color} name={icon} size={20} />}
       <Text style={[styles.label, labelStyle]}>{label}</Text>
     </Pressable>
   );
