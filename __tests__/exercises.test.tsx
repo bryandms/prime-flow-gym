@@ -782,6 +782,17 @@ it('adds and removes sets of a saved exercise', async () => {
     ['3', '6', '30', 'kg'],
     ['4', '6', '35', 'kg'],
   ]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(5));
+  const activeSets = serverPlannedSets
+    .filter((set) => set.deleted_at === null)
+    .sort((first, second) => first.position - second.position);
+  expect(new Set(activeSets.map(({ position }) => position)).size).toBe(4);
+  expect(activeSets.map(({ reps, weight }) => [reps, weight])).toEqual([
+    [12, 20],
+    [8, 30],
+    [6, 30],
+    [6, 35],
+  ]);
 });
 
 it('changes the weight unit without converting the weights', async () => {
