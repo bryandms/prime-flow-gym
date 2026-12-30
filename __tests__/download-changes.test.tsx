@@ -6,9 +6,11 @@ import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqli
 import { startSignedIn, startWithRejectedSession } from '../test-support/secure-store';
 import {
   account,
+  countDownloads,
   delayDownloads,
   holdNextDownload,
   lastDownload,
+  listUploads,
   loseConnection,
   refuseDownloads,
   serverExercises,
@@ -417,13 +419,13 @@ it('lists exercises with the same position in the same order on every device', a
 it('does not join a recovery started with the rejected session', async () => {
   serverRoutines.push({ ...backedUpRoutine });
   startWithRejectedSession();
-  const answerRefusedDownload = holdNextDownload();
+  const refusedDownload = holdNextDownload();
   await renderRouter('./app', { initialUrl: '/' });
 
   await signIn();
 
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
-  await act(async () => answerRefusedDownload());
+  await act(async () => refusedDownload.answer());
   await act(async () => jest.advanceTimersByTimeAsync(20_000));
   expect(screen.getByText('Rutina A')).toBeOnTheScreen();
   expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
@@ -546,6 +548,38 @@ it('restores sets with the same position in the order they were shown', async ()
   await openExercise('Press de banca');
 
   expect(savedSets().map(([, reps]) => reps)).toEqual(shownReps);
+});
+
+it('downloads again when the connection returns while a download is failing', async () => {
+  await openAppWithTwoRoutines();
+  changeRoutinesElsewhere();
+  const lostDownload = holdNextDownload();
+  await returnToApp();
+  const recoverConnection = await goOffline();
+
+  await recoverConnection();
+  await act(async () => lostDownload.fail());
+
+  await expectRoutinesChangedElsewhere();
+});
+
+it('does not upload when the session was rejected', async () => {
+  await openAppWithRoutine();
+  await goOffline();
+  await renameRoutine('Rutina A', 'Rutina de pierna');
+  await screen.findByText('Rutina de pierna');
+  await screen.unmount();
+  startSupabaseServer();
+  startWithNetwork();
+  startWithRejectedSession();
+  const downloads = countDownloads();
+
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByRole('button', { name: 'Entrar' });
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(countDownloads()).toBe(downloads + 1);
+  expect(listUploads()).toEqual([]);
 });
 
 /** The app already recovered its data, so what it shows later comes from the next downloads. */

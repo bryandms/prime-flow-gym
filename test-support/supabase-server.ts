@@ -336,9 +336,9 @@ export function delayDownloads() {
   return resolve;
 }
 
-/** Leaves only the next download waiting, until the returned function is called. */
+/** Leaves only the next download waiting, until it is told to answer or to fail. */
 export function holdNextDownload() {
-  const { promise, resolve } = Promise.withResolvers<void>();
+  const { promise, resolve, reject } = Promise.withResolvers<void>();
   const answerRequest = jest.mocked(fetch).getMockImplementation()!;
   let isHeld = false;
   jest.mocked(fetch).mockImplementation(async (address, request) => {
@@ -348,7 +348,7 @@ export function holdNextDownload() {
     }
     return answerRequest(address, request);
   });
-  return resolve;
+  return { answer: resolve, fail: () => reject(new TypeError('Network request failed')) };
 }
 
 /** Handles requests but loses their replies, until the returned function is called. */
