@@ -19,9 +19,10 @@ export function useExerciseRemoval({ id, routineId }: SavedExercise) {
     try {
       await removeExercise(database, id);
     } catch {
-      setIsRemoving(false);
       setHasRemovalFailed(true);
       return;
+    } finally {
+      setIsRemoving(false);
     }
     disablePrevention();
     router.dismissTo({

@@ -1113,6 +1113,7 @@ it('keeps the exercise and shows an error when removing it fails', async () => {
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([['1', '12', '', 'kg']]);
 
+  await fireEvent.changeText(repsInput(1), '8');
   const resumeQueries = pauseQueries();
   await fireEvent.press(screen.getByRole('button', { name: 'Quitar ejercicio' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
@@ -1121,6 +1122,9 @@ it('keeps the exercise and shows an error when removing it fails', async () => {
   await act(async () => resumeQueries());
   expect(await screen.findByText('Press de banca quitado')).toBeOnTheScreen();
   expect(screen.getByRole('header', { name: 'Editar rutina' })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '12', '', 'kg']]);
 });
 
 /** Turns on airplane mode, until the returned function is called. */
