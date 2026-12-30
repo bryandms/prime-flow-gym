@@ -1080,6 +1080,18 @@ it('recovers a finished workout on another device', async () => {
   ]);
 });
 
+it('downloads a workout finished on another device', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(2));
+  await returnToApp();
+
+  backUpWorkoutElsewhere();
+  await returnToApp();
+  await openLink('/workouts/10/summary');
+
+  await expectSummaryOfWorkoutFromElsewhere();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -1312,6 +1324,60 @@ async function signInOnAnotherDevice() {
 
 async function openLink(address: Href) {
   await act(async () => router.push(address));
+}
+
+/** Another device backs up a workout of the first routine and exercise, with one of its two sets. */
+function backUpWorkoutElsewhere() {
+  const dates = {
+    created_at: '2026-12-27T18:00:00.000Z',
+    updated_at: '2026-12-27T18:30:00.000Z',
+  };
+  const plannedSet = { ...dates, planned_reps: 8, planned_weight: 40, weight_unit: 'kg' };
+  serverWorkouts.push({
+    ...dates,
+    id: '10',
+    routine_id: serverRoutines[0].id,
+    routine_name: 'Rutina de pierna',
+    started_at: '2026-12-27T18:00:00.000Z',
+    finished_at: '2026-12-27T18:30:15.000Z',
+  });
+  serverWorkoutExercises.push({
+    ...dates,
+    id: '11',
+    workout_id: '10',
+    exercise_id: serverExercises[0].id,
+    name: 'Sentadilla',
+    position: 1,
+  });
+  serverWorkoutSets.push(
+    {
+      ...plannedSet,
+      id: '12',
+      workout_exercise_id: '11',
+      position: 1,
+      reps: 8,
+      weight: 40,
+      completed_at: '2026-12-27T18:10:00.000Z',
+    },
+    {
+      ...plannedSet,
+      id: '13',
+      workout_exercise_id: '11',
+      position: 2,
+      reps: null,
+      weight: null,
+      completed_at: null,
+    },
+  );
+}
+
+async function expectSummaryOfWorkoutFromElsewhere() {
+  expect(
+    await screen.findByRole('header', { name: 'Rutina de pierna terminada' }),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('30:15')).toBeOnTheScreen();
+  expect(screen.getByLabelText('1 ejercicio sin completar')).toBeOnTheScreen();
+  expect(screen.getByLabelText('1 serie realizada')).toBeOnTheScreen();
 }
 
 /** The reps and weight of each set in the editor of the routine. */
