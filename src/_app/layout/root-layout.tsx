@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { backUpRoutines } from '@/entities/routine';
@@ -58,6 +58,13 @@ function RoutineBackup() {
   useEffect(() => {
     if (!isOffline) backUpRoutines(database);
   }, [database, isOffline]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') backUpRoutines(database);
+    });
+    return () => subscription.remove();
+  }, [database]);
 
   return null;
 }

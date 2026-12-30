@@ -16,6 +16,7 @@ import {
   serverRoutines,
   startSupabaseServer,
 } from '../test-support/supabase-server';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
   interruptMigrations,
@@ -43,6 +44,7 @@ beforeEach(() => {
   startSignedIn();
   startSupabaseServer();
   startWithNetwork();
+  startInForeground();
 });
 
 it('opens normally after the first launch was interrupted', async () => {
@@ -613,6 +615,21 @@ it('backs up offline routines once when the connection returns', async () => {
 
   expect(serverRoutines.map((routine) => routine.name).sort()).toEqual(['Rutina A', 'Rutina B']);
   expect(countUploads() - uploadsWhileOffline).toBe(1);
+});
+
+it('backs up pending routines when returning to the app', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  const recoverRequests = loseConnection();
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  recoverRequests();
+
+  await act(async () => leaveAndReturnToApp());
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina A' })]),
+  );
 });
 
 /** Turns on airplane mode, until the returned function is called. */
