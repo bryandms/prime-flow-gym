@@ -502,6 +502,32 @@ it.each([
   expect(screen.getByRole('button', { name: 'Deshacer' })).toBeOnTheScreen();
 });
 
+it('lists sets with the same position in the same order on every device', async () => {
+  backUpExercise();
+  const [firstSet] = serverPlannedSets;
+  // Added on two devices without connection. This one has its own first.
+  Object.assign(firstSet, { id: '9', reps: 9 });
+  await openAppWithRoutine();
+  serverPlannedSets.push({ ...firstSet, id: '1', reps: 1 });
+  await returnToApp();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  const setsOnThisDevice = savedSets();
+
+  await screen.unmount();
+  startWithEmptyDatabase();
+  await renderRouter('./app', { initialUrl: '/' });
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+
+  const sameOrder = [
+    ['1', '1', '20', 'kg'],
+    ['2', '9', '20', 'kg'],
+  ];
+  expect(savedSets()).toEqual(sameOrder);
+  expect(setsOnThisDevice).toEqual(sameOrder);
+});
+
 /** The app already recovered its data, so what it shows later comes from the next downloads. */
 async function openAppWithRoutine() {
   serverRoutines.push({ ...backedUpRoutine });

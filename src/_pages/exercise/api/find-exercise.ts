@@ -36,11 +36,12 @@ export async function findExercise(
   );
   if (!exercise) throw new Error('The exercise does not exist.');
 
+  // Two devices can give the same position to different sets, so the id decides.
   const sets = await database.getAllAsync<SavedSet>(
     `SELECT id, reps, weight
      FROM planned_sets
      WHERE routine_exercise_id = ? AND deleted_at IS NULL
-     ORDER BY position`,
+     ORDER BY position, id`,
     [routineExerciseId],
   );
   return {
