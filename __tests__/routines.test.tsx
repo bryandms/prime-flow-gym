@@ -783,6 +783,19 @@ it('shows the new name after editing a routine, also after reopening the app', a
   expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
 });
 
+it('does not save a blank name when editing', async () => {
+  await openAppWithNewRoutine('Rutina A');
+  await openEditor('Rutina A');
+
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), '   ');
+  await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
+
+  expect(await screen.findByText('Escribe un nombre para la rutina.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();
