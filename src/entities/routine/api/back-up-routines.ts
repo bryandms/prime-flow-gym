@@ -2,17 +2,36 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { getSupabaseClient } from '@/shared/auth';
 
+import { getBackup, recordBackupResult } from '../model/backup';
+
 type RoutineRow = { id: string; name: string; created_at: string; updated_at: string };
 
+/** Only one backup runs at a time. A request made meanwhile repeats it when it ends. */
 export async function backUpRoutines(database: SQLiteDatabase) {
+  const backup = getBackup(database);
+  backup.isRequested = true;
+  if (backup.isRunning) return;
+
+  backup.isRunning = true;
+  while (backup.isRequested) {
+    backup.isRequested = false;
+    const hasSucceeded = await backUpPendingRoutines(database);
+    recordBackupResult(backup, !hasSucceeded);
+  }
+  backup.isRunning = false;
+}
+
+async function backUpPendingRoutines(database: SQLiteDatabase) {
   try {
     const routines = await listPendingRoutines(database);
-    if (routines.length === 0) return;
+    if (routines.length === 0) return true;
 
     await uploadRoutines(routines);
     await markAsBackedUp(database, routines);
+    return true;
   } catch {
     // The routines stay pending, so the next backup includes them.
+    return false;
   }
 }
 

@@ -61,7 +61,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 
 ## Offline and sync
 
-- Built so far: routines use an `is_backed_up` mark and a one-time download after signing in, recorded in `recoveries`. The outbox, batch RPC and `server_seq` below arrive with #20 and #13.
+- Built so far: routines use an `is_backed_up` mark and a one-time download after signing in, recorded in `recoveries`. Pending routines are backed up when opening the app, after saving, when returning to the app and when the connection returns. The outbox, batch RPC and `server_seq` below arrive with #13.
 - Login is required once, with email and password; after that the app works offline. The app has a single user, so it keeps one SQLite file.
 - Data and its outbox entry are written in the same SQLite transaction, through a single write queue using `withTransactionAsync` (the exclusive variant opens a new connection and loses `foreign_keys=ON`).
 - Synced rows have: UUID `id`, `user_id`, `created_at`, `updated_at`, `deleted_at`, `server_seq`.

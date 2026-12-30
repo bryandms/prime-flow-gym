@@ -9,12 +9,21 @@ import {
   account,
   countDownloads,
   limitRequests,
+  listUploads,
   loseConnection,
   loseReplies,
   pauseServer,
   serverRoutines,
+  silenceServer,
   startSupabaseServer,
 } from '../test-support/supabase-server';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
+import {
+  connectWithoutInternet,
+  disconnectNetwork,
+  reconnectNetwork,
+  startWithNetwork,
+} from '../test-support/network';
 import {
   interruptMigrations,
   pauseQueries,
@@ -29,6 +38,9 @@ import {
   startWithRejectedSession,
 } from '../test-support/secure-store';
 
+const OFFLINE_NOTICE = 'Sin conexión. Tus cambios están guardados en el teléfono.';
+const PENDING_NOTICE = 'Hay cambios sin sincronizar.';
+
 const backedUpRoutine = {
   id: '1',
   name: 'Rutina A',
@@ -40,6 +52,8 @@ beforeEach(() => {
   startWithEmptyDatabase();
   startSignedIn();
   startSupabaseServer();
+  startWithNetwork();
+  startInForeground();
 });
 
 it('opens normally after the first launch was interrupted', async () => {
@@ -594,6 +608,173 @@ it.each([
 
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
 });
+
+it('backs up offline routines once when the connection returns', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  const recoverConnection = await goOffline();
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+  const uploadsWhileOffline = listUploads().length;
+
+  await recoverConnection();
+  await act(async () => jest.advanceTimersByTimeAsync(60_000));
+
+  expect(serverRoutines.map((routine) => routine.name).sort()).toEqual(['Rutina A', 'Rutina B']);
+  expect(listUploads().length - uploadsWhileOffline).toBe(1);
+});
+
+it('backs up pending routines when returning to the app', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  const recoverRequests = loseConnection();
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  recoverRequests();
+
+  await act(async () => leaveAndReturnToApp());
+
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ name: 'Rutina A' })]),
+  );
+});
+
+it('backs up a routine created while another backup is running', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  const resumeServer = pauseServer();
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await createRoutine('Rutina B');
+  await screen.findByText('Rutina B');
+
+  await act(async () => resumeServer());
+
+  await waitFor(() =>
+    expect(serverRoutines.map((routine) => routine.name)).toEqual(['Rutina A', 'Rutina B']),
+  );
+  expect(listUploads()).toEqual([['Rutina A'], ['Rutina B']]);
+});
+
+it('backs up when the connection returns right after a failed session renewal', async () => {
+  // The recovery is already completed, so its time limit cannot be what replaces the client.
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  await screen.unmount();
+  runOnDatabase(`
+    INSERT INTO routines (id, name, created_at, updated_at) VALUES
+      ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
+      ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z')
+  `);
+  startWithExpiredSession();
+  const recoverConnection = await goOffline();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  // The library retries the renewal for less than 30 seconds, then repeats its failure for 60.
+  await act(async () => jest.advanceTimersByTimeAsync(30_000));
+
+  await recoverConnection();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(serverRoutines.map((routine) => routine.name).sort()).toEqual(['Rutina A', 'Rutina B']);
+});
+
+it('shows that there is no connection until it returns', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+
+  const recoverConnection = await goOffline();
+  expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+
+  await act(async () => connectWithoutInternet());
+  expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+
+  await recoverConnection();
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+});
+
+it('shows pending changes after a failed backup until they are backed up', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  const recoverRequests = loseConnection();
+
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  expect(await screen.findByText(PENDING_NOTICE)).toBeOnTheScreen();
+
+  recoverRequests();
+  const resumeServer = pauseServer();
+  await act(async () => leaveAndReturnToApp());
+  expect(screen.getByText(PENDING_NOTICE)).toBeOnTheScreen();
+
+  await act(async () => resumeServer());
+  await waitFor(() => expect(serverRoutines).toHaveLength(1));
+  await waitFor(() => expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen());
+});
+
+it('shows no notice while a normal backup is running', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+  const resumeServer = pauseServer();
+
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await waitFor(() => expect(listUploads()).toEqual([['Rutina A']]));
+
+  expect(serverRoutines).toEqual([]);
+  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+  await act(async () => resumeServer());
+});
+
+it('shows the recovery error within 10 seconds offline with an expired session', async () => {
+  startWithExpiredSession();
+  await goOffline();
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+
+  await act(async () => jest.advanceTimersByTimeAsync(10_000));
+
+  expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen();
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+});
+
+it.each([
+  { failure: 'is refused', interruptRequests: loseConnection },
+  { failure: 'gets no answer', interruptRequests: silenceServer },
+])(
+  'recovers on retry right after a failed session renewal that $failure',
+  async ({ interruptRequests }) => {
+    startWithExpiredSession();
+    serverRoutines.push(backedUpRoutine);
+    const recoverRequests = interruptRequests();
+    await renderRouter('./app', { initialUrl: '/' });
+    await screen.findByText('Recuperando tus rutinas…');
+    await act(async () => jest.advanceTimersByTimeAsync(10_000));
+
+    recoverRequests();
+    await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+    expect(screen.getByText('Rutina A')).toBeOnTheScreen();
+  },
+);
+
+/** Turns on airplane mode, until the returned function is called. */
+async function goOffline() {
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+  };
+}
 
 /** Leaves the device as the version without backups did, with two routines. */
 function startWithPreviousVersion() {

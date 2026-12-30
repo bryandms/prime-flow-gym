@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useHasBackupFailed } from '@/entities/routine';
+import { useIsOffline } from '@/shared/network';
 import {
   Button,
   ErrorMessage,
@@ -32,6 +34,8 @@ export function RoutinesScreen() {
   const listRef = useRef<FlashListRef<Routine>>(null);
   const newestRoutineId = routines?.[0]?.id;
   const isEmpty = routines?.length === 0;
+  const showsRecoveryError = isEmpty && hasRecoveryError;
+  const showsError = hasLoadError || showsRecoveryError || hasNextPageError;
   const hasNoRoutines = isEmpty && !isRecovering && !hasRecoveryError;
 
   useEffect(() => {
@@ -41,16 +45,19 @@ export function RoutinesScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.title}>
-          Tus rutinas
-        </Text>
-        {routines && !hasNoRoutines && <AddRoutineButton />}
+        <View style={styles.titleRow}>
+          <Text accessibilityRole="header" style={styles.title}>
+            Tus rutinas
+          </Text>
+          {routines && !hasNoRoutines && <AddRoutineButton />}
+        </View>
+        {!showsError && <SyncNotice />}
       </View>
       {hasLoadError && (
         <LoadError message="No se pudieron cargar tus rutinas." onRetry={retryLoading} />
       )}
       {isEmpty && isRecovering && <RecoveringState />}
-      {isEmpty && hasRecoveryError && (
+      {showsRecoveryError && (
         <LoadError message="No se pudieron recuperar tus rutinas." onRetry={retryLoading} />
       )}
       {hasNoRoutines && <EmptyState />}
@@ -69,6 +76,20 @@ export function RoutinesScreen() {
         />
       )}
     </SafeAreaView>
+  );
+}
+
+function SyncNotice() {
+  const isOffline = useIsOffline();
+  const hasBackupFailed = useHasBackupFailed();
+  if (!isOffline && !hasBackupFailed) return null;
+
+  return (
+    <Text style={styles.syncNotice}>
+      {isOffline
+        ? 'Sin conexión. Tus cambios están guardados en el teléfono.'
+        : 'Hay cambios sin sincronizar.'}
+    </Text>
   );
 }
 
@@ -129,10 +150,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   header: {
+    marginBottom: spacing.medium,
+  },
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 48,
-    marginBottom: spacing.medium,
   },
   title: {
     flex: 1,
@@ -140,6 +163,11 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: fontSizes.title,
     fontWeight: '700',
+  },
+  syncNotice: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.small,
   },
   centeredContent: {
     flex: 1,

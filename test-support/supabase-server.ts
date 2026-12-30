@@ -1,12 +1,18 @@
 /** Simulates the Supabase endpoints the app uses, so requests never leave the computer. */
+import { randomUUID } from 'node:crypto';
+
 export const account = { email: 'persona@example.com', password: 'correct-password' };
 
 type ServerRoutine = { id: string; name: string; created_at: string; updated_at: string };
 
 export let serverRoutines: ServerRoutine[] = [];
 
+/** The refresh tokens of the session, from oldest to newest. Only the last one is active. */
+let refreshTokens: string[] = [];
+
 export function startSupabaseServer() {
   serverRoutines = [];
+  refreshTokens = ['refresh-token'];
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
@@ -20,15 +26,35 @@ export function startSupabaseServer() {
 
     const { email, password } = JSON.parse(String(request?.body));
     const isAccount = email === account.email && password === account.password;
-    return isAccount ? respond(200, newSession()) : respond(400, invalidCredentials);
+    return isAccount ? respond(200, startSession()) : respond(400, invalidCredentials);
   });
 }
 
+function startSession() {
+  refreshTokens = [randomUUID()];
+  return newSession();
+}
+
+/**
+ * Like Supabase, each renewal replaces the refresh token. Reusing the one before the active token
+ * returns the active one, and reusing an older one ends the session. Supabase also accepts any
+ * reuse within 10 seconds, which is not simulated: being stricter hides no problem.
+ */
 function renewSession(request?: RequestInit) {
   const { refresh_token: refreshToken } = JSON.parse(String(request?.body));
-  return refreshToken === 'refresh-token'
-    ? respond(200, newSession())
-    : respond(400, { code: 'refresh_token_not_found', message: 'Invalid Refresh Token' });
+  const position = refreshTokens.indexOf(refreshToken);
+  if (position === -1) {
+    return respond(400, { code: 'refresh_token_not_found', message: 'Invalid Refresh Token' });
+  }
+
+  const renewalsSince = refreshTokens.length - 1 - position;
+  if (renewalsSince > 1) {
+    refreshTokens = [];
+    return respond(400, { code: 'refresh_token_already_used', message: 'Invalid Refresh Token' });
+  }
+
+  if (renewalsSince === 0) refreshTokens.push(randomUUID());
+  return respond(200, newSession());
 }
 
 function addRoutines(request: RequestInit) {
@@ -79,6 +105,20 @@ export function countDownloads() {
     ).length;
 }
 
+/** The names sent in each upload, even in those that failed. */
+export function listUploads(): string[][] {
+  return jest
+    .mocked(fetch)
+    .mock.calls.filter(
+      ([address, request]) =>
+        String(address).includes('/rest/v1/routines') && request?.method === 'POST',
+    )
+    .map(([, request]) => {
+      const routines: ServerRoutine[] = JSON.parse(String(request?.body));
+      return routines.map((routine) => routine.name);
+    });
+}
+
 export function countSignInRequests() {
   return jest
     .mocked(fetch)
@@ -94,7 +134,7 @@ const invalidCredentials = {
 function newSession() {
   return {
     access_token: 'access-token',
-    refresh_token: 'refresh-token',
+    refresh_token: refreshTokens.at(-1),
     token_type: 'bearer',
     expires_in: 3_600,
     user: { id: 'f3b0c1de-0000-4000-8000-000000000001', email: account.email },
@@ -105,8 +145,13 @@ function respond(status: number, body: object) {
   return new Response(JSON.stringify(body), { status });
 }
 
+/** Makes every request fail, until the returned function is called. */
 export function loseConnection() {
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
   jest.mocked(fetch).mockRejectedValue(new TypeError('Network request failed'));
+  return () => {
+    jest.mocked(fetch).mockImplementation(answerRequest);
+  };
 }
 
 /** Refuses every request for a while, like Supabase does after too many. */
@@ -142,12 +187,16 @@ export function loseReplies() {
   };
 }
 
-/** Never answers, so requests only end when the app cancels them. */
+/** Never answers, so requests only end when the app cancels them. Returns how to answer new ones. */
 export function silenceServer() {
+  const answerRequest = jest.mocked(fetch).getMockImplementation()!;
   jest.mocked(fetch).mockImplementation(
     (_address, request) =>
       new Promise((_resolve, reject) => {
         request?.signal?.addEventListener('abort', () => reject(new Error('Request cancelled')));
       }),
   );
+  return () => {
+    jest.mocked(fetch).mockImplementation(answerRequest);
+  };
 }
