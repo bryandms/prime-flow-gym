@@ -537,6 +537,106 @@ it('lists sets with the same position in the same order on every device', async 
   expect(setsOnThisDevice).toEqual(sameOrder);
 });
 
+it('shows the unit of each set when they differ', async () => {
+  await openExerciseWithMixedUnits();
+
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '12', '45', 'lb'],
+  ]);
+  expect(shownUnits()).toEqual(['kg', 'lb']);
+  expect(screen.getByRole('radio', { name: 'kg' })).not.toBeChecked();
+  expect(screen.getByRole('radio', { name: 'lb' })).not.toBeChecked();
+
+  // With a single unit, only the selector shows it.
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+  expect(shownUnits()).toEqual([]);
+  expect(screen.getByRole('radio', { name: 'kg' })).toBeChecked();
+});
+
+it('applies the chosen unit to every set without converting', async () => {
+  await openExerciseWithMixedUnits();
+  await fireEvent.press(screen.getByRole('radio', { name: 'kg' }));
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '12', '45', 'kg'],
+  ]);
+
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  const setsInPounds = [
+    ['1', '12', '20', 'lb'],
+    ['2', '12', '45', 'lb'],
+  ];
+  expect(savedSets()).toEqual(setsInPounds);
+  expect(shownUnits()).toEqual([]);
+  expect(screen.getByRole('radio', { name: 'lb' })).toBeChecked();
+  await saveSets();
+  await waitFor(() =>
+    expect(serverPlannedSets).toEqual([
+      expect.objectContaining({ weight: 20, weight_unit: 'lb' }),
+      expect.objectContaining({ weight: 45, weight_unit: 'lb' }),
+    ]),
+  );
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual(setsInPounds);
+});
+
+it('copies the unit when adding, equalizing and restoring sets', async () => {
+  await openExerciseWithMixedUnits();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 2' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Deshacer' }));
+  const mixedSets = [
+    ['1', '12', '20', 'kg'],
+    ['2', '12', '45', 'lb'],
+    ['3', '12', '45', 'lb'],
+  ];
+  expect(savedSets()).toEqual(mixedSets);
+  await saveSets();
+  await openExercise('Press de banca');
+  await fireEvent.press(screen.getByRole('button', { name: 'Quitar ejercicio' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Deshacer' }));
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual(mixedSets);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Igualar todas' }));
+  await saveSets();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '20', 'kg'],
+    ['2', '12', '20', 'kg'],
+    ['3', '12', '20', 'kg'],
+  ]);
+});
+
+it('shows a set from another device with its own unit while writing', async () => {
+  await openExerciseWithOneSet();
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '22,5');
+
+  serverPlannedSets.push({
+    ...serverPlannedSets[0],
+    id: '5',
+    position: 2,
+    weight: 100,
+    weight_unit: 'lb',
+  });
+  await returnToApp();
+
+  const setsOnScreen = [
+    ['1', '12', '22,5', 'kg'],
+    ['2', '12', '100', 'lb'],
+  ];
+  expect(savedSets()).toEqual(setsOnScreen);
+  expect(shownUnits()).toEqual(['kg', 'lb']);
+  await saveSets();
+  await waitFor(() => expect(serverPlannedSets[0]).toMatchObject({ weight: 22.5 }));
+  expect(serverPlannedSets[1]).toMatchObject({ weight: 100, weight_unit: 'lb' });
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual(setsOnScreen);
+});
+
 it('restores sets with the same position in the order they were shown', async () => {
   backUpExercise();
   const [firstSet] = serverPlannedSets;
@@ -660,6 +760,23 @@ it('saves the unit with a weight changed offline', async () => {
   expect(serverPlannedSets[0]).toMatchObject({ weight: 25 });
   await openExercise('Press de banca');
   expect(savedSets()).toEqual([['1', '12', '25', 'kg']]);
+});
+
+it('keeps the newest weight with its unit when another device changes only the unit', async () => {
+  await openExerciseWithOneSet();
+  const recoverConnection = await goOffline();
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '25');
+  await saveSets();
+  const newestDate = new Date(Date.now() + 60_000).toISOString();
+  Object.assign(serverPlannedSets[0], { weight_unit: 'lb', updated_at: newestDate });
+
+  await recoverConnection();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  // The whole set wins, so the 25 kg are lost.
+  expect(serverPlannedSets[0]).toMatchObject({ weight: 20, weight_unit: 'lb' });
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '12', '20', 'lb']]);
 });
 
 it('keeps the unit of the other sets when one weight changes offline', async () => {
@@ -981,6 +1098,14 @@ function savedSets() {
   });
 }
 
+/** The unit inside each weight field. The screen reader finds it in the label of the field. */
+function shownUnits() {
+  return screen
+    .getAllByText(/^(kg|lb)$/, { includeHiddenElements: true })
+    .filter((unit) => unit.props['aria-hidden'])
+    .map((unit) => unit.props.children);
+}
+
 function exerciseNames() {
   return screen.getAllByText(/^(Aperturas|Press de banca)$/).map((name) => name.props.children);
 }
@@ -994,6 +1119,21 @@ async function signIn() {
 /** One set of 20 kg. */
 async function openExerciseWithOneSet() {
   backUpExercise();
+  await openAppWithRoutine();
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+}
+
+/** One set of 20 kg and another of 45 lb. */
+async function openExerciseWithMixedUnits() {
+  backUpExercise();
+  serverPlannedSets.push({
+    ...serverPlannedSets[0],
+    id: '5',
+    position: 2,
+    weight: 45,
+    weight_unit: 'lb',
+  });
   await openAppWithRoutine();
   await openEditor('Rutina A');
   await openExercise('Press de banca');

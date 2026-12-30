@@ -132,7 +132,7 @@ export function SetsForm({
             key={field.id}
             control={control}
             index={index}
-            weightUnit={weightUnits[index]}
+            showsUnit={!hasSameUnit}
             onEdit={editUnlessSaving}
             onRemove={() => editUnlessSaving(() => removeSet(index))}
           />

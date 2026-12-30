@@ -1,25 +1,26 @@
-import { useController, type Control } from 'react-hook-form';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useController, useWatch, type Control } from 'react-hook-form';
+import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { ErrorMessage, IconButton, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
 import type { SetsInput, SetsValues } from '../model/sets-schema';
-import type { WeightUnit } from '../model/weight-unit';
 import { SetRow } from './set-table';
 
 type SetFieldsProps = {
   control: Control<SetsInput, unknown, SetsValues>;
   index: number;
-  weightUnit: WeightUnit;
+  /** When the sets have different units. */
+  showsUnit: boolean;
   /** Runs the change of a field, or ignores it when the sets cannot change. */
   onEdit: (edit: () => void) => void;
   onRemove: () => void;
 };
 
-export function SetFields({ control, index, weightUnit, onEdit, onRemove }: SetFieldsProps) {
+export function SetFields({ control, index, showsUnit, onEdit, onRemove }: SetFieldsProps) {
   const position = index + 1;
   const reps = useController({ control, name: `sets.${index}.reps` });
   const weight = useController({ control, name: `sets.${index}.weight` });
+  const weightUnit = useWatch({ control, name: `sets.${index}.weightUnit` });
   const repsError = reps.fieldState.error;
   const weightError = weight.fieldState.error;
 
@@ -38,14 +39,24 @@ export function SetFields({ control, index, weightUnit, onEdit, onRemove }: SetF
           />
         }
         weight={
-          <NumberInput
-            accessibilityLabel={`Peso en ${weightUnit}, serie ${position}`}
-            hasError={weightError !== undefined}
-            keyboardType="decimal-pad"
-            onBlur={weight.field.onBlur}
-            onChangeText={(text) => onEdit(() => weight.field.onChange(text))}
-            value={weight.field.value}
-          />
+          <View>
+            <NumberInput
+              accessibilityLabel={`Peso en ${weightUnit}, serie ${position}`}
+              hasError={weightError !== undefined}
+              hasUnit={showsUnit}
+              keyboardType="decimal-pad"
+              onBlur={weight.field.onBlur}
+              onChangeText={(text) => onEdit(() => weight.field.onChange(text))}
+              value={weight.field.value}
+            />
+            {showsUnit && (
+              <View pointerEvents="none" style={styles.unit}>
+                <Text aria-hidden style={styles.unitLabel}>
+                  {weightUnit}
+                </Text>
+              </View>
+            )}
+          </View>
         }
         action={
           <IconButton
@@ -62,8 +73,15 @@ export function SetFields({ control, index, weightUnit, onEdit, onRemove }: SetF
   );
 }
 
-function NumberInput({ hasError, ...inputProps }: TextInputProps & { hasError: boolean }) {
-  return <TextInput {...inputProps} style={[styles.input, hasError && styles.inputWithError]} />;
+type NumberInputProps = TextInputProps & { hasError: boolean; hasUnit?: boolean };
+
+function NumberInput({ hasError, hasUnit, ...inputProps }: NumberInputProps) {
+  return (
+    <TextInput
+      {...inputProps}
+      style={[styles.input, hasError && styles.inputWithError, hasUnit && styles.inputWithUnit]}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
@@ -84,5 +102,21 @@ const styles = StyleSheet.create({
   },
   inputWithError: {
     borderColor: colors.error,
+  },
+  // Leaves room for the unit, so a long weight does not go under it.
+  inputWithUnit: {
+    paddingRight: spacing.huge + spacing.small,
+  },
+  unit: {
+    position: 'absolute',
+    top: 0,
+    right: spacing.small,
+    bottom: 0,
+    justifyContent: 'center',
+  },
+  unitLabel: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.small,
   },
 });
