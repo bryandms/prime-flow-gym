@@ -1067,6 +1067,25 @@ it('removes a routine deleted elsewhere when a restored device signs in', async 
   expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
 });
 
+it('shows the newest version of a routine when a restored device signs in', async () => {
+  serverRoutines.push(backedUpRoutine);
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  await screen.unmount();
+
+  damageStoredValues();
+  serverRoutines[0] = {
+    ...backedUpRoutine,
+    name: 'Rutina de pierna',
+    updated_at: '2026-01-02T00:00:00.000Z',
+  };
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+
+  expect(await screen.findByText('Rutina de pierna')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+});
+
 /** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
   const recoverRequests = loseConnection();

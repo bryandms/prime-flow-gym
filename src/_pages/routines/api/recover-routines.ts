@@ -14,6 +14,8 @@ export async function recoverRoutines(database: SQLiteDatabase) {
   const routines = await downloadWithTimeLimit();
 
   // Saved together: if the app closes before, the next launch downloads everything again.
+  // Follows the rule of gym.push_routines, so changes made on the phone meanwhile are kept.
+  // The server and the phone write dates differently, so they are not compared as text.
   await runInTransaction(database, async () => {
     await database.runAsync(
       `INSERT INTO routines (id, name, is_available, created_at, updated_at, deleted_at)
@@ -26,7 +28,10 @@ export async function recoverRoutines(database: SQLiteDatabase) {
          is_available = excluded.is_available,
          updated_at = excluded.updated_at,
          deleted_at = excluded.deleted_at
-       WHERE routines.deleted_at IS NULL AND excluded.deleted_at IS NOT NULL`,
+       WHERE routines.deleted_at IS NULL AND (
+         excluded.deleted_at IS NOT NULL
+         OR julianday(excluded.updated_at) > julianday(routines.updated_at)
+       )`,
       [JSON.stringify(routines)],
     );
     await database.runAsync('INSERT INTO recoveries (completed_at) VALUES (?)', [
