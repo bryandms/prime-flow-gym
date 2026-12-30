@@ -146,6 +146,19 @@ it('keeps the weight unit in pounds', async () => {
   expect(savedSets()).toEqual([['1', '12', '45 lb']]);
 });
 
+it('starts a new set with the values of the previous one', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  expect(repsInput(1)).toHaveDisplayValue('');
+  expect(weightInput(1)).toHaveDisplayValue('');
+
+  await fillSets([{ reps: '12', weight: '20' }]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Agregar serie' }));
+
+  expect(repsInput(2)).toHaveDisplayValue('12');
+  expect(weightInput(2)).toHaveDisplayValue('20');
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();

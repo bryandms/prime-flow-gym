@@ -13,6 +13,8 @@ import { setsSchema, type SetsInput, type SetsValues } from '../model/sets-schem
 import { SetFields } from './set-fields';
 import { WeightUnitSelector } from './weight-unit-selector';
 
+const EMPTY_SET = { reps: '', weight: '' };
+
 export function NewSetsScreen() {
   const router = useRouter();
   const database = useSQLiteContext();
@@ -24,10 +26,11 @@ export function NewSetsScreen() {
   const {
     control,
     formState: { isSubmitting, isSubmitSuccessful },
+    getValues,
     handleSubmit,
   } = useForm<SetsInput, unknown, SetsValues>({
     resolver: zodResolver(setsSchema),
-    defaultValues: { weightUnit: 'kg', sets: [{ reps: '', weight: '' }] },
+    defaultValues: { weightUnit: 'kg', sets: [EMPTY_SET] },
   });
   const { fields, append } = useFieldArray({ control, name: 'sets' });
   const weightUnit = useWatch({ control, name: 'weightUnit' });
@@ -65,7 +68,7 @@ export function NewSetsScreen() {
             label="Agregar serie"
             icon="plus"
             variant="secondary"
-            onPress={() => append({ reps: '', weight: '' })}
+            onPress={() => append(getValues('sets').at(-1) ?? EMPTY_SET)}
           />
         </ScrollView>
         <Button
