@@ -2,6 +2,7 @@ import {
   runAsUser,
   runSql,
   startPostgres,
+  startPostgresBefore,
   stopPostgres,
   users,
 } from '../test-support/local-postgres';
@@ -404,6 +405,86 @@ it('returns only the rows changed after the cursor', async () => {
     ...noChanges,
     cursor: news.cursor,
   });
+});
+
+it('returns edits and deletions made after the cursor', async () => {
+  await pushChanges(users.owner, changes);
+  const { cursor } = await pullChanges(users.owner, 0);
+  const laterDate = '2026-01-02T00:00:00.000Z';
+  const laterServerDate = '2026-01-02T00:00:00+00:00';
+
+  await pushChanges(users.owner, {
+    routines: [{ ...routine, name: 'Rutina de pierna', updated_at: laterDate }],
+    exercises: [],
+    routine_exercises: [{ ...routineExercise, updated_at: laterDate, deleted_at: laterDate }],
+    planned_sets: [
+      { ...firstSet, reps: 8, updated_at: laterDate },
+      { ...secondSet, updated_at: laterDate, deleted_at: laterDate },
+    ],
+  });
+
+  const news = await pullChanges(users.owner, cursor);
+  const edit = { ...serverDates, updated_at: laterServerDate };
+  const deletion = { ...edit, deleted_at: laterServerDate };
+  expect(news.routines).toEqual([{ ...routine, ...edit, name: 'Rutina de pierna' }]);
+  expect(news.exercises).toEqual([]);
+  expect(news.routine_exercises).toEqual([{ ...routineExercise, ...deletion }]);
+  expect(news.planned_sets).toHaveLength(2);
+  expect(news.planned_sets).toEqual(
+    expect.arrayContaining([
+      { ...firstSet, ...edit, reps: 8 },
+      { ...secondSet, ...deletion },
+    ]),
+  );
+});
+
+it('does not advance the cursor for a change that lost the conflict', async () => {
+  await pushChanges(users.owner, changes);
+  const { cursor } = await pullChanges(users.owner, 0);
+
+  const olderDate = '2025-12-31T00:00:00.000Z';
+  await pushChanges(users.owner, {
+    routines: [{ ...routine, name: 'Rutina vieja', updated_at: olderDate }],
+    exercises: [{ ...exercise, name: 'Press viejo' }],
+    routine_exercises: [{ ...routineExercise, weight_unit: 'kg', updated_at: olderDate }],
+    planned_sets: [{ ...firstSet, reps: 1, updated_at: olderDate }],
+  });
+
+  expect(await pullChanges(users.owner, cursor)).toEqual({ ...noChanges, cursor });
+});
+
+it('returns rows saved before this version', async () => {
+  await stopPostgres();
+  const applyThisVersion = await startPostgresBefore('20261230300000_download_changes.sql');
+  await pushChanges(users.owner, changes);
+
+  await applyThisVersion();
+
+  const everything = await pullChanges(users.owner, 0);
+  expect(listIds(everything)).toEqual({
+    routines: [routine.id],
+    exercises: [exercise.id],
+    routine_exercises: [routineExercise.id],
+    planned_sets: [firstSet.id, secondSet.id],
+  });
+  expect(await pullChanges(users.owner, everything.cursor)).toEqual({
+    ...noChanges,
+    cursor: everything.cursor,
+  });
+});
+
+it('does not return the changes of another user', async () => {
+  await pushChanges(users.owner, changes);
+
+  expect(await pullChanges(users.stranger, 0)).toEqual({ ...noChanges, cursor: 0 });
+
+  const strangerRoutine = { ...routine, id: '10000000-0000-4000-8000-00000000000a' };
+  await pushChanges(users.stranger, { ...noChanges, routines: [strangerRoutine] });
+  const { cursor, routines } = await pullChanges(users.stranger, 0);
+  expect(routines.map(({ id }) => id)).toEqual([strangerRoutine.id]);
+  const { cursor: ownerCursor, ...ownerRows } = await pullChanges(users.owner, 0);
+  expect(ownerCursor).toBeLessThan(cursor);
+  expect(ownerRows.routines.map(({ id }) => id)).toEqual([routine.id]);
 });
 
 function pushChanges(userId: string, batch: Changes) {
