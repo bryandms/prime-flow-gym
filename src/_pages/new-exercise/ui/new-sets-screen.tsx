@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native';
@@ -36,6 +36,7 @@ export function NewSetsScreen() {
   const { fields, append, remove } = useFieldArray({ control, name: 'sets' });
   const weightUnit = useWatch({ control, name: 'weightUnit' });
   const isSaving = isSubmitting || isSubmitSuccessful;
+  const disablePrevention = usePreventRemove(isSubmitting, () => {});
 
   async function saveAndReturn(values: SetsValues) {
     try {
@@ -44,6 +45,7 @@ export function NewSetsScreen() {
       setError('root', { message: 'No se pudo guardar el ejercicio. Inténtalo de nuevo.' });
       return;
     }
+    disablePrevention();
     router.dismissTo({ pathname: '/routines/[id]', params: { id } });
   }
 

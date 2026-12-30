@@ -334,6 +334,21 @@ it('shows an error and a retry when the exercises of a routine cannot be loaded'
   expect(screen.queryByText('No se pudieron cargar los ejercicios.')).not.toBeOnTheScreen();
 });
 
+it('stays on the sets until saving ends', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12' }]);
+
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+
+  await act(async () => resumeQueries());
+  expect(await screen.findByRole('header', { name: 'Editar rutina' })).toBeOnTheScreen();
+  expect(await screen.findAllByText('Press de banca')).toHaveLength(1);
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
