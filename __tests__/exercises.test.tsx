@@ -364,6 +364,23 @@ it('accepts a weight without its leading zero', async () => {
   ]);
 });
 
+it('does not save an exercise into a routine that does not exist', async () => {
+  await renderRouter('./app', { initialUrl: '/routines/missing/exercises/new' });
+  await fillName('Press de banca');
+  await fillSets([{ reps: '12' }]);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(
+    await screen.findByText('No se pudo guardar el ejercicio. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  runOnDatabase(`
+    INSERT INTO routines (id, name, created_at, updated_at)
+    VALUES ('missing', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+  `);
+  await expectNoExercises('Rutina A');
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();
@@ -424,6 +441,10 @@ async function saveSets() {
 
 async function openSets(exerciseName: string) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Agregar ejercicio' }));
+  await fillName(exerciseName);
+}
+
+async function fillName(exerciseName: string) {
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
   await fireEvent.changeText(screen.getByLabelText('Nombre'), exerciseName);
   await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
