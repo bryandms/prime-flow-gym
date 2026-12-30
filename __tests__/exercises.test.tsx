@@ -2,11 +2,39 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 
 import { colors } from '@/shared/ui';
 
-import { startInForeground } from '../test-support/app-state';
-import { disconnectNetwork, startWithNetwork } from '../test-support/network';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
-import { startSignedIn } from '../test-support/secure-store';
-import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
+import {
+  startSignedIn,
+  startSignedOut,
+  startWithRejectedSession,
+} from '../test-support/secure-store';
+import {
+  account,
+  countDownloads,
+  listUploads,
+  loseConnection,
+  loseReplies,
+  pauseServer,
+  pauseUploads,
+  serverExercises,
+  serverPlannedSets,
+  serverRoutineExercises,
+  serverRoutines,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
+
+const firstDate = '2026-01-01T00:00:00.000Z';
+
+const backedUpRoutine = {
+  id: '1',
+  name: 'Rutina A',
+  is_available: true,
+  created_at: firstDate,
+  updated_at: firstDate,
+  deleted_at: null,
+};
 
 type SetValues = { reps: string; weight?: string };
 
@@ -55,12 +83,7 @@ it('lists exercises in the order they were added', async () => {
   await reopenRoutine('Rutina A');
 
   await screen.findByText('Press de banca');
-  const names = screen.getAllByText(/^(Aperturas|Fondos|Press de banca)$/);
-  expect(names.map((name) => name.props.children)).toEqual([
-    'Press de banca',
-    'Aperturas',
-    'Fondos',
-  ]);
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos']);
 });
 
 it('keeps unsaved routine changes when adding an exercise', async () => {
@@ -467,10 +490,256 @@ it('does not show an old save error after going back to the name', async () => {
   expect(screen.getByLabelText('Peso en lb, serie 1')).toHaveDisplayValue('45');
 });
 
-/** Turns on airplane mode. */
+it('backs up an exercise with its sets after creating it', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12', weight: '22,5' }, { reps: '10' }]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+
+  await saveSets();
+
+  await waitFor(() =>
+    expect(serverExercises).toEqual([expect.objectContaining({ name: 'Press de banca' })]),
+  );
+  expect(serverRoutineExercises).toEqual([
+    expect.objectContaining({
+      routine_id: serverRoutines[0].id,
+      exercise_id: serverExercises[0].id,
+      position: 1,
+      weight_unit: 'lb',
+    }),
+  ]);
+  const routineExerciseId = serverRoutineExercises[0].id;
+  expect(serverPlannedSets).toEqual([
+    expect.objectContaining({
+      routine_exercise_id: routineExerciseId,
+      position: 1,
+      reps: 12,
+      weight: 22.5,
+    }),
+    expect.objectContaining({
+      routine_exercise_id: routineExerciseId,
+      position: 2,
+      reps: 10,
+      weight: null,
+    }),
+  ]);
+});
+
+it('backs up an offline exercise once when the connection returns', async () => {
+  await openNewRoutine('Rutina A');
+  await waitFor(() => expect(serverRoutines).toHaveLength(1));
+  const recoverConnection = await goOffline();
+  await addExercise('Press de banca', [{ reps: '12' }, { reps: '10' }]);
+  await screen.findByText('Press de banca');
+  expect(serverExercises).toEqual([]);
+  const uploadsWhileOffline = listUploads().length;
+
+  await recoverConnection();
+  await act(async () => jest.advanceTimersByTimeAsync(60_000));
+
+  expect(serverExercises).toEqual([expect.objectContaining({ name: 'Press de banca' })]);
+  expect(serverRoutineExercises).toHaveLength(1);
+  expect(serverPlannedSets.map(({ reps }) => reps)).toEqual([12, 10]);
+  expect(listUploads().length - uploadsWhileOffline).toBe(1);
+});
+
+it('backs up exercises created before this version', async () => {
+  startWithExercisesOnlyOnThePhone();
+  serverRoutines.push(backedUpRoutine);
+
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  await waitFor(() => expect(serverExercises).not.toEqual([]));
+  await act(async () => leaveAndReturnToApp());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(serverExercises).toEqual([expect.objectContaining({ id: '2', name: 'Press de banca' })]);
+  expect(serverRoutineExercises).toEqual([
+    expect.objectContaining({ routine_id: '1', exercise_id: '2', position: 1, weight_unit: 'lb' }),
+  ]);
+  expect(serverPlannedSets).toEqual([
+    expect.objectContaining({ routine_exercise_id: '3', position: 1, reps: 12, weight: 22.5 }),
+    expect.objectContaining({ routine_exercise_id: '3', position: 2, reps: 10, weight: null }),
+  ]);
+  expect(listUploads()).toHaveLength(1);
+});
+
+it('keeps pending routine changes when updating from the previous version', async () => {
+  startWithExercisesOnlyOnThePhone();
+  runOnDatabase("INSERT INTO outbox (routine_id) VALUES ('1')");
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await screen.findByText('Rutina A');
+  await waitFor(() =>
+    expect(serverRoutines).toEqual([expect.objectContaining({ id: '1', name: 'Rutina A' })]),
+  );
+  expect(serverRoutineExercises).toEqual([expect.objectContaining({ routine_id: '1' })]);
+});
+
+it('does not duplicate an exercise when the reply to its upload was lost', async () => {
+  await openNewRoutine('Rutina A');
+  await waitFor(() => expect(serverRoutines).toHaveLength(1));
+  const recoverReplies = loseReplies();
+  await addExercise('Press de banca', [{ reps: '12' }, { reps: '10' }]);
+  await waitFor(() => expect(serverExercises).toHaveLength(1));
+  const uploadsWithoutReply = listUploads().length;
+
+  recoverReplies();
+  await act(async () => leaveAndReturnToApp());
+  await waitFor(() => expect(listUploads()).toHaveLength(uploadsWithoutReply + 1));
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(serverExercises).toEqual([expect.objectContaining({ name: 'Press de banca' })]);
+  expect(serverRoutineExercises).toHaveLength(1);
+  expect(serverPlannedSets.map(({ reps }) => reps)).toEqual([12, 10]);
+});
+
+it('does not keep an exercise that could not be added to the outbox', async () => {
+  await openNewRoutine('Rutina A');
+  await openSets('Press de banca');
+  await fillSets([{ reps: '12' }]);
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox WHEN NEW.table_name = 'planned_sets'
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+  expect(
+    await screen.findByText('No se pudo guardar el ejercicio. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  await expectNoExercises('Rutina A');
+  expect(serverExercises).toEqual([]);
+});
+
+it('recovers the exercises of each routine with their order and sets on another device', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12', weight: '22,5' }, { reps: '10' }]);
+  await addExercise('Aperturas', [{ reps: '15' }]);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+  await createRoutine('Rutina B');
+  await openSets('Fondos');
+  await fillSets([
+    { reps: '8', weight: '45' },
+    { reps: '6', weight: '50' },
+  ]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
+  await saveSets();
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(5));
+
+  await signInOnAnotherDevice();
+
+  await openEditor('Rutina A');
+  await screen.findByText('Press de banca');
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas']);
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['1', '12', '22,5 kg'],
+    ['2', '10', 'Sin peso'],
+  ]);
+  await reopenRoutine('Rutina B');
+  await screen.findByText('Fondos');
+  expect(exerciseNames()).toEqual(['Fondos']);
+  await openExercise('Fondos');
+  expect(savedSets()).toEqual([
+    ['1', '8', '45 lb'],
+    ['2', '6', '50 lb'],
+  ]);
+});
+
+it('recovers a backup that includes a deleted routine with exercises', async () => {
+  serverRoutines.push(
+    { ...backedUpRoutine, deleted_at: '2026-01-02T00:00:00.000Z' },
+    { ...backedUpRoutine, id: '5', name: 'Rutina B' },
+  );
+  backUpExercise('1');
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Rutina B')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+});
+
+it('keeps exercises added on the phone when signing in again', async () => {
+  await openNewRoutine('Rutina A');
+  await addExercise('Press de banca', [{ reps: '12' }]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(1));
+  const recoverConnection = await goOffline();
+  await addExercise('Aperturas', [{ reps: '15' }, { reps: '10' }]);
+  await screen.findByText('Aperturas');
+  await screen.unmount();
+
+  await recoverConnection();
+  // The download ends first, so it still misses the new exercise.
+  const resumeUploads = pauseUploads();
+  startWithRejectedSession();
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+  await waitFor(() => expect(countDownloads()).toBe(2));
+  await openEditor('Rutina A');
+  await screen.findByText('Aperturas');
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas']);
+  expect(screen.getByText('2 series')).toBeOnTheScreen();
+
+  await act(async () => resumeUploads());
+  await waitFor(() =>
+    expect(serverExercises.map(({ name }) => name)).toEqual(['Press de banca', 'Aperturas']),
+  );
+  expect(serverPlannedSets.map(({ reps }) => reps)).toEqual([12, 15, 10]);
+});
+
+it('shows no routines until their exercises are recovered too', async () => {
+  serverRoutines.push(backedUpRoutine);
+  backUpExercise('1');
+  const resumeServer = pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+
+  expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+
+  await act(async () => resumeServer());
+  await openEditor('Rutina A');
+  expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+  expect(countDownloads()).toBe(1);
+});
+
+it('saves nothing when the recovery fails halfway, and recovers everything after retrying', async () => {
+  serverRoutines.push(backedUpRoutine);
+  backUpExercise('1');
+  const resumeServer = pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Recuperando tus rutinas…');
+  runOnDatabase(`
+    CREATE TRIGGER interrupt_recovery BEFORE INSERT ON planned_sets
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+  await act(async () => resumeServer());
+
+  expect(await screen.findByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina A')).not.toBeOnTheScreen();
+
+  runOnDatabase('DROP TRIGGER interrupt_recovery');
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['1', '12', '20 kg']]);
+});
+
+/** Turns on airplane mode, until the returned function is called. */
 async function goOffline() {
-  loseConnection();
+  const recoverRequests = loseConnection();
   await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+  };
 }
 
 /** Leaves the device as the version without exercises did, with two routines already backed up. */
@@ -494,8 +763,103 @@ function startWithPreviousVersion() {
   `);
 }
 
+/** Leaves the device as the version that did not back up exercises did, with one of them. */
+function startWithExercisesOnlyOnThePhone() {
+  runOnDatabase(`
+    CREATE TABLE routines (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      is_available INTEGER NOT NULL DEFAULT 1,
+      deleted_at TEXT
+    );
+    CREATE TABLE recoveries (completed_at TEXT NOT NULL);
+    CREATE TABLE outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, routine_id TEXT NOT NULL);
+    CREATE TABLE exercises (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE routine_exercises (
+      id TEXT PRIMARY KEY NOT NULL,
+      routine_id TEXT NOT NULL REFERENCES routines (id),
+      exercise_id TEXT NOT NULL REFERENCES exercises (id),
+      position INTEGER NOT NULL,
+      weight_unit TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX routine_exercises_by_routine ON routine_exercises (routine_id, position);
+    CREATE TABLE planned_sets (
+      id TEXT PRIMARY KEY NOT NULL,
+      routine_exercise_id TEXT NOT NULL REFERENCES routine_exercises (id),
+      position INTEGER NOT NULL,
+      reps INTEGER NOT NULL,
+      weight REAL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX planned_sets_by_exercise ON planned_sets (routine_exercise_id, position);
+    INSERT INTO recoveries (completed_at) VALUES ('2026-01-01T00:00:00.000Z');
+    INSERT INTO routines (id, name, created_at, updated_at)
+      VALUES ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+    INSERT INTO exercises (id, name, created_at, updated_at)
+      VALUES ('2', 'Press de banca', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    INSERT INTO routine_exercises
+      (id, routine_id, exercise_id, position, weight_unit, created_at, updated_at)
+      VALUES ('3', '1', '2', 1, 'lb', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    INSERT INTO planned_sets
+      (id, routine_exercise_id, position, reps, weight, created_at, updated_at) VALUES
+      ('4', '3', 1, 12, 22.5, '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z'),
+      ('5', '3', 2, 10, NULL, '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    PRAGMA user_version = 5;
+  `);
+}
+
+/** Leaves one exercise with one set in the backup of that routine. */
+function backUpExercise(routineId: string) {
+  const dates = { created_at: firstDate, updated_at: firstDate };
+  serverExercises.push({ id: '2', name: 'Press de banca', ...dates });
+  serverRoutineExercises.push({
+    id: '3',
+    routine_id: routineId,
+    exercise_id: '2',
+    position: 1,
+    weight_unit: 'kg',
+    ...dates,
+  });
+  serverPlannedSets.push({
+    id: '4',
+    routine_exercise_id: '3',
+    position: 1,
+    reps: 12,
+    weight: 20,
+    ...dates,
+  });
+}
+
+async function signInOnAnotherDevice() {
+  await screen.unmount();
+  startWithEmptyDatabase();
+  startSignedOut();
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+}
+
+async function signIn() {
+  await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+  await fireEvent.press(screen.getByRole('button', { name: 'Entrar' }));
+}
+
 async function openNewRoutine(name: string) {
   await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine(name);
+}
+
+async function createRoutine(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Crear rutina' }));
   await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
   await fireEvent.press(screen.getByRole('button', { name: 'Guardar rutina' }));
@@ -566,6 +930,12 @@ function savedSets() {
       .getAllByText(/./)
       .map((cell) => String(cell.props.children)),
   );
+}
+
+function exerciseNames() {
+  return screen
+    .getAllByText(/^(Aperturas|Fondos|Press de banca)$/)
+    .map((name) => name.props.children);
 }
 
 async function expectNoExercises(routineName: string) {

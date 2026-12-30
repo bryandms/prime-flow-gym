@@ -3,30 +3,52 @@ import { randomUUID } from 'node:crypto';
 
 export const account = { email: 'persona@example.com', password: 'correct-password' };
 
-type ServerRoutine = {
-  id: string;
-  name: string;
-  is_available: boolean;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
+type ServerRow = { id: string; created_at: string; updated_at: string };
+
+type ServerRoutine = ServerRow & { name: string; is_available: boolean; deleted_at: string | null };
+
+type ServerExercise = ServerRow & { name: string };
+
+type ServerRoutineExercise = ServerRow & {
+  routine_id: string;
+  exercise_id: string;
+  position: number;
+  weight_unit: string;
+};
+
+type ServerPlannedSet = ServerRow & {
+  routine_exercise_id: string;
+  position: number;
+  reps: number;
+  weight: number | null;
+};
+
+type Changes = {
+  routines: ServerRoutine[];
+  exercises: ServerExercise[];
+  routine_exercises: ServerRoutineExercise[];
+  planned_sets: ServerPlannedSet[];
 };
 
 export let serverRoutines: ServerRoutine[] = [];
+export let serverExercises: ServerExercise[] = [];
+export let serverRoutineExercises: ServerRoutineExercise[] = [];
+export let serverPlannedSets: ServerPlannedSet[] = [];
 
 /** The refresh tokens of the session, from oldest to newest. Only the last one is active. */
 let refreshTokens: string[] = [];
 
 export function startSupabaseServer() {
   serverRoutines = [];
+  serverExercises = [];
+  serverRoutineExercises = [];
+  serverPlannedSets = [];
   refreshTokens = ['refresh-token'];
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/rpc/push_routines') return receiveChanges(request);
-    if (pathname === '/rest/v1/routines' && request?.method === 'GET') {
-      return sendRoutines(request, searchParams);
-    }
+    if (pathname === '/rest/v1/rpc/push_changes') return receiveChanges(request);
+    if (pathname === '/rest/v1/rpc/pull_changes') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -66,18 +88,49 @@ function renewSession(request?: RequestInit) {
   return respond(200, newSession());
 }
 
-/** Follows the rules of `gym.push_routines`: the newest version wins, and deletions always win. */
+/**
+ * Follows the rules of `gym.push_changes`: everything is saved or nothing is. The newest version of
+ * a routine wins, and its deletion always wins. The other rows are only added, never changed.
+ */
 function receiveChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
   if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
-  const { changes }: { changes: ServerRoutine[] } = JSON.parse(String(request?.body));
-  changes.forEach(applyChange);
+  const { changes }: { changes: Changes } = JSON.parse(String(request?.body));
+  if (hasMissingParent(changes)) {
+    return respond(409, { code: '23503', message: 'violates foreign key constraint' });
+  }
+
+  changes.routines.forEach(saveRoutine);
+  addMissingRows(serverExercises, changes.exercises);
+  addMissingRows(serverRoutineExercises, changes.routine_exercises);
+  addMissingRows(serverPlannedSets, changes.planned_sets);
   return new Response(null, { status: 204 });
 }
 
-function applyChange(change: ServerRoutine) {
+function hasMissingParent(changes: Changes) {
+  const routineIds = listIds(serverRoutines, changes.routines);
+  const exerciseIds = listIds(serverExercises, changes.exercises);
+  const routineExerciseIds = listIds(serverRoutineExercises, changes.routine_exercises);
+  return (
+    changes.routine_exercises.some(
+      (row) => !routineIds.has(row.routine_id) || !exerciseIds.has(row.exercise_id),
+    ) || changes.planned_sets.some((row) => !routineExerciseIds.has(row.routine_exercise_id))
+  );
+}
+
+function listIds(savedRows: ServerRow[], newRows: ServerRow[]) {
+  return new Set([...savedRows, ...newRows].map(({ id }) => id));
+}
+
+function addMissingRows<Row extends ServerRow>(savedRows: Row[], newRows: Row[]) {
+  for (const newRow of newRows) {
+    if (!savedRows.some(({ id }) => id === newRow.id)) savedRows.push(newRow);
+  }
+}
+
+function saveRoutine(change: ServerRoutine) {
   const savedRoutine = serverRoutines.find(({ id }) => id === change.id);
   if (!savedRoutine) serverRoutines.push(change);
   else if (replaces(change, savedRoutine)) Object.assign(savedRoutine, change);
@@ -89,26 +142,31 @@ function replaces(change: ServerRoutine, savedRoutine: ServerRoutine) {
   return Date.parse(change.updated_at) > Date.parse(savedRoutine.updated_at);
 }
 
-function sendRoutines(request: RequestInit, searchParams: URLSearchParams) {
-  const headers = new Headers(request.headers);
+/** Like `gym.pull_changes`, replies with every row at once. Postgres promises no order. */
+function sendChanges(request?: RequestInit) {
+  const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
-  if (headers.get('Accept-Profile') !== 'gym') throw new Error('Unexpected schema');
+  if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
-  const columns = searchParams.get('select')?.split(',') ?? [];
-  const routines = serverRoutines.map((routine) => ({
-    ...routine,
-    created_at: asPostgresDate(routine.created_at),
-    updated_at: asPostgresDate(routine.updated_at),
-    deleted_at: routine.deleted_at && asPostgresDate(routine.deleted_at),
-  }));
-  return respond(
-    200,
-    routines.map((routine) => selectColumns(routine, columns)),
-  );
+  return respond(200, {
+    routines: serverRoutines
+      .map((routine) => ({
+        ...withPostgresDates(routine),
+        deleted_at: routine.deleted_at && asPostgresDate(routine.deleted_at),
+      }))
+      .reverse(),
+    exercises: serverExercises.map(withPostgresDates).reverse(),
+    routine_exercises: serverRoutineExercises.map(withPostgresDates).reverse(),
+    planned_sets: serverPlannedSets.map(withPostgresDates).reverse(),
+  });
 }
 
-function selectColumns(routine: ServerRoutine, columns: string[]) {
-  return Object.fromEntries(Object.entries(routine).filter(([column]) => columns.includes(column)));
+function withPostgresDates<Row extends ServerRow>(row: Row): Row {
+  return {
+    ...row,
+    created_at: asPostgresDate(row.created_at),
+    updated_at: asPostgresDate(row.updated_at),
+  };
 }
 
 function isAuthorized(headers: Headers) {
@@ -123,25 +181,22 @@ function asPostgresDate(date: string) {
 export function countDownloads() {
   return jest
     .mocked(fetch)
-    .mock.calls.filter(
-      ([address, request]) =>
-        String(address).includes('/rest/v1/routines') && request?.method === 'GET',
-    ).length;
+    .mock.calls.filter(([address]) => String(address).includes('/rest/v1/rpc/pull_changes')).length;
 }
 
-/** The names sent in each upload, even in those that failed. */
+/** The names of the routines sent in each upload, even in those that failed. */
 export function listUploads(): string[][] {
   return jest
     .mocked(fetch)
     .mock.calls.filter(([address]) => isUpload(address))
     .map(([, request]) => {
-      const { changes }: { changes: ServerRoutine[] } = JSON.parse(String(request?.body));
-      return changes.map((routine) => routine.name);
+      const { changes }: { changes: Changes } = JSON.parse(String(request?.body));
+      return changes.routines.map((routine) => routine.name);
     });
 }
 
 function isUpload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/push_routines');
+  return String(address).includes('/rest/v1/rpc/push_changes');
 }
 
 export function countSignInRequests() {

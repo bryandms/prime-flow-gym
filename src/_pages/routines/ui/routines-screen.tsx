@@ -3,8 +3,8 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useHasBackupFailed } from '@/entities/routine';
 import { useIsOffline } from '@/shared/network';
+import { useHasBackupFailed } from '@/shared/sync';
 import { Button, IconButton, colors, fonts, fontSizes, opacities, spacing } from '@/shared/ui';
 
 import { useRoutines } from '../model/use-routines';
@@ -21,9 +21,9 @@ export function RoutinesScreen() {
     hasLoadError,
     hasNextPageError,
   } = loadedRoutines;
-  const isEmpty = routines?.length === 0;
-  const showsError = hasLoadError || (isEmpty && hasRecoveryError) || hasNextPageError;
-  const hasNoRoutines = isEmpty && unavailableCount === 0 && !isRecovering && !hasRecoveryError;
+  const hasNoSavedRoutines = routines?.length === 0 && unavailableCount === 0;
+  const showsError = hasLoadError || (hasNoSavedRoutines && hasRecoveryError) || hasNextPageError;
+  const hasNoRoutines = hasNoSavedRoutines && !isRecovering && !hasRecoveryError;
 
   return (
     <SafeAreaView style={styles.screen}>

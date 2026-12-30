@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 5;
+const DATABASE_VERSION = 6;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -24,6 +24,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await addDeletionDate(database);
     }
     if (currentVersion < 5) await createExercises(database);
+    if (currentVersion < 6) await acceptAnyTableInOutbox(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -99,5 +100,19 @@ function createExercises(database: SQLiteDatabase) {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX planned_sets_by_exercise ON planned_sets (routine_exercise_id, position);
+  `);
+}
+
+// The entries saved before this version belong to routines, and exercises were not backed up.
+function acceptAnyTableInOutbox(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE outbox RENAME COLUMN routine_id TO row_id;
+    ALTER TABLE outbox ADD COLUMN table_name TEXT NOT NULL DEFAULT 'routines';
+    INSERT INTO outbox (table_name, row_id)
+      SELECT 'exercises', id FROM exercises ORDER BY created_at;
+    INSERT INTO outbox (table_name, row_id)
+      SELECT 'routine_exercises', id FROM routine_exercises ORDER BY created_at, position;
+    INSERT INTO outbox (table_name, row_id)
+      SELECT 'planned_sets', id FROM planned_sets ORDER BY created_at, position;
   `);
 }

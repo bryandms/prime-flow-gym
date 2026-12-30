@@ -2,9 +2,10 @@ import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { isDataRecovered, recoverData } from '@/shared/sync';
+
 import { countUnavailableRoutines } from '../api/count-unavailable-routines';
 import { ROUTINES_PER_PAGE, listRoutines, type Routine } from '../api/list-routines';
-import { areRoutinesRecovered, recoverRoutines } from '../api/recover-routines';
 
 export type LoadedRoutines = ReturnType<typeof useRoutines>;
 
@@ -29,16 +30,18 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
       const limit = Math.max(loadedCount.current, ROUTINES_PER_PAGE);
       const savedRoutines = await listRoutines(database, { isAvailable, limit });
       const savedUnavailableCount = await countUnavailableRoutines(database);
-      const isRecovered = await areRoutinesRecovered(database);
+      const isRecovered = await isDataRecovered(database);
       setRoutines(savedRoutines);
       setUnavailableCount(savedUnavailableCount);
       setIsRecovering(!isRecovered);
       setHasRecoveryError(false);
       setHasLoadError(false);
       setHasNextPageError(false);
+      return isRecovered;
     } catch {
       setRoutines(undefined);
       setHasLoadError(true);
+      return false;
     }
   }, [database, isAvailable]);
 
@@ -63,25 +66,27 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
     }
   }
 
-  const recoverMissingRoutines = useCallback(async () => {
-    try {
-      if (await areRoutinesRecovered(database)) return;
+  const recoverMissingRoutines = useCallback(
+    async (isRecovered: boolean) => {
+      if (isRecovered) return;
 
-      await recoverRoutines(database);
-      await loadRoutines();
-    } catch {
-      setIsRecovering(false);
-      setHasRecoveryError(true);
-    }
-  }, [database, loadRoutines]);
+      try {
+        await recoverData(database);
+        await loadRoutines();
+      } catch {
+        setIsRecovering(false);
+        setHasRecoveryError(true);
+      }
+    },
+    [database, loadRoutines],
+  );
 
   useEffect(() => {
     if (isFocused) loadRoutines().then(recoverMissingRoutines);
   }, [isFocused, loadRoutines, recoverMissingRoutines]);
 
   async function retryLoading() {
-    await loadRoutines();
-    await recoverMissingRoutines();
+    await recoverMissingRoutines(await loadRoutines());
   }
 
   return {
@@ -90,7 +95,8 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
     isRecovering,
     hasRecoveryError,
     hasLoadError,
-    hasNextPageError,
+    // Only one error fits under the list, and retrying the recovery reloads the pages too.
+    hasNextPageError: hasNextPageError && !hasRecoveryError,
     retryLoading,
     loadNextRoutines,
   };

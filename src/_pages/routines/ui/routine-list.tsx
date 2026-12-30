@@ -1,13 +1,16 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Button, ErrorMessage, LoadError, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, LoadError, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import type { Routine } from '../api/list-routines';
 import type { LoadedRoutines } from '../model/use-routines';
 import { EmptyMessage } from './empty-message';
 import { RoutineCard } from './routine-card';
+
+const RECOVERY_PROGRESS = 'Recuperando tus rutinas…';
+const RECOVERY_ERROR = 'No se pudieron recuperar tus rutinas.';
 
 type RoutineListProps = {
   loadedRoutines: LoadedRoutines;
@@ -40,10 +43,8 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
   if (routines.length === 0) {
     return (
       <>
-        {isRecovering && <EmptyMessage message="Recuperando tus rutinas…" />}
-        {hasRecoveryError && (
-          <LoadError message="No se pudieron recuperar tus rutinas." onRetry={retryLoading} />
-        )}
+        {isRecovering && <EmptyMessage message={RECOVERY_PROGRESS} />}
+        {hasRecoveryError && <LoadError message={RECOVERY_ERROR} onRetry={retryLoading} />}
         {!isRecovering && !hasRecoveryError && emptyState}
         {footer}
       </>
@@ -60,7 +61,11 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
       onEndReached={loadNextRoutines}
       ListFooterComponent={
         <>
-          {hasNextPageError && <NextPageError onRetry={loadNextRoutines} />}
+          {isRecovering && <Text style={styles.recoveryProgress}>{RECOVERY_PROGRESS}</Text>}
+          {hasRecoveryError && <FooterError message={RECOVERY_ERROR} onRetry={retryLoading} />}
+          {hasNextPageError && (
+            <FooterError message="No se pudieron cargar más rutinas." onRetry={loadNextRoutines} />
+          )}
           {footer}
         </>
       }
@@ -69,21 +74,30 @@ export function RoutineList({ loadedRoutines, emptyState, footer }: RoutineListP
   );
 }
 
-function NextPageError({ onRetry }: { onRetry: () => void }) {
+type FooterErrorProps = { message: string; onRetry: () => void };
+
+function FooterError({ message, onRetry }: FooterErrorProps) {
   return (
-    <View style={styles.nextPageError}>
-      <ErrorMessage message="No se pudieron cargar más rutinas." style={styles.loadError} />
+    <View style={styles.footerError}>
+      <ErrorMessage message={message} style={styles.errorMessage} />
       <Button label="Reintentar" onPress={onRetry} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  nextPageError: {
+  recoveryProgress: {
+    paddingBottom: spacing.extraLarge,
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+    textAlign: 'center',
+  },
+  footerError: {
     gap: spacing.medium,
     paddingBottom: spacing.extraLarge,
   },
-  loadError: {
+  errorMessage: {
     fontSize: fontSizes.body,
     textAlign: 'center',
   },

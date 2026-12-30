@@ -539,8 +539,116 @@ it('keeps showing the routines on the device when the download fails', async () 
 
   expect(countDownloads()).toBe(1);
   expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
-  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+  expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Reintentar' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Crear rutina' })).toBeOnTheScreen();
+
+  await act(async () => disconnectNetwork());
+  expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+  expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+});
+
+it('keeps showing the recovery error after creating a routine', async () => {
+  const recoverRequests = loseConnection();
+  serverRoutines.push({ ...backedUpRoutine, name: 'Rutina B' });
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('No se pudieron recuperar tus rutinas.');
+
+  await createRoutine('Rutina A');
+  await screen.findByText('Rutina A');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(countDownloads()).toBe(2);
+  expect(screen.getByText('Rutina A')).toBeOnTheScreen();
+  expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.getByText(PENDING_NOTICE)).toBeOnTheScreen();
+
+  recoverRequests();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+  await screen.findByText('Rutina B');
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina A', 'Rutina B']);
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+});
+
+it('shows that routines are being recovered under the ones on the phone', async () => {
+  startWithPreviousVersion();
+  const recoverRequests = loseConnection();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('No se pudieron recuperar tus rutinas.');
+  expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen();
+
+  recoverRequests();
+  const resumeServer = pauseServer();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+
+  expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+
+  await act(async () => resumeServer());
+  await waitFor(() => expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen());
+  expect(routineNamesFromTopToBottom()).toEqual(['Rutina B', 'Rutina A']);
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+  await screen.unmount();
+
+  pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina A');
+  expect(screen.queryByText('Recuperando tus rutinas…')).not.toBeOnTheScreen();
+});
+
+it('keeps showing the progress while a recovery is running', async () => {
+  serverRoutines.push(backedUpRoutine);
+  const recoverRequests = silenceServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Recuperando tus rutinas…');
+  await act(async () => jest.advanceTimersByTimeAsync(5_000));
+
+  // Coming back asks for a recovery again, while the first one is still running.
+  await fireEvent.press(screen.getByRole('button', { name: 'Crear rutina' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Volver' }));
+  await act(async () => jest.advanceTimersByTimeAsync(5_000));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Reintentar' }));
+  await act(async () => jest.advanceTimersByTimeAsync(7_000));
+
+  expect(screen.getByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+  expect(countDownloads()).toBe(2);
+
+  await act(async () => jest.advanceTimersByTimeAsync(3_000));
+  recoverRequests();
+  await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(20_000));
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+});
+
+it('keeps the sync notice when every routine is unavailable and the recovery fails', async () => {
+  loseConnection();
+  await renderRouter('./app', { initialUrl: '/' });
+  await createRoutine('Rutina A');
+  await changeAvailability('Rutina A', false);
+
+  expect(await screen.findByText('No disponibles (1)')).toBeOnTheScreen();
+  expect(await screen.findByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.getByText(PENDING_NOTICE)).toBeOnTheScreen();
+});
+
+it('keeps the sync notice when the recovery and the next page fail', async () => {
+  await openAppWithRoutines(45);
+  await screen.unmount();
+  runOnDatabase('DELETE FROM recoveries');
+  await goOffline();
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('No se pudieron recuperar tus rutinas.');
+
+  runOnDatabase('ALTER TABLE routines RENAME TO unreachable_routines');
+  await scrollTo(1_100);
+
+  expect(screen.getByText('Rutina 26')).toBeOnTheScreen();
+  expect(screen.getByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron cargar más rutinas.')).not.toBeOnTheScreen();
+  expect(screen.getByText(OFFLINE_NOTICE)).toBeOnTheScreen();
 });
 
 it('renews an expired session and backs up pending routines', async () => {
@@ -670,7 +778,7 @@ it('backs up when the connection returns right after a failed session renewal', 
     INSERT INTO routines (id, name, created_at, updated_at) VALUES
       ('1', 'Rutina A', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
       ('2', 'Rutina B', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
-    INSERT INTO outbox (routine_id) VALUES ('1'), ('2');
+    INSERT INTO outbox (row_id) VALUES ('1'), ('2');
   `);
   startWithExpiredSession();
   const recoverConnection = await goOffline();
@@ -1243,7 +1351,7 @@ async function openAppWithRoutines(count: number, creationDate = oneDayPerRoutin
     runOnDatabase(`
       INSERT INTO routines (id, name, created_at, updated_at)
       VALUES ('${position}', '${routineName(position)}', '${createdAt}', '${createdAt}');
-      INSERT INTO outbox (routine_id) VALUES ('${position}');
+      INSERT INTO outbox (row_id) VALUES ('${position}');
     `);
   }
 
