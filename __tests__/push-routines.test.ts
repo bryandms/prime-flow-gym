@@ -64,6 +64,19 @@ it('limits future dates to the server time', async () => {
   ]);
 });
 
+it('does not let a user read or change routines of another', async () => {
+  await pushRoutines(users.owner, [routine]);
+  const change = { ...routine, name: 'Rutina ajena', updated_at: '2026-01-02T00:00:00.000Z' };
+
+  expect(await runAsUser(users.stranger, 'SELECT name FROM gym.routines')).toEqual([]);
+  await expect(pushRoutines(users.stranger, [change])).rejects.toThrow('row-level security');
+  await runAsUser(users.stranger, "UPDATE gym.routines SET name = 'Rutina ajena'");
+
+  expect(await runAsUser(users.owner, 'SELECT name FROM gym.routines')).toEqual([
+    { name: 'Rutina A' },
+  ]);
+});
+
 function pushRoutines(userId: string, changes: Routine[]) {
   return runAsUser(userId, 'SELECT gym.push_routines(changes => $1)', [JSON.stringify(changes)]);
 }
