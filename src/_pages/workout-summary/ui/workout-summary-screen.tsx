@@ -16,7 +16,11 @@ export function WorkoutSummaryScreen() {
   return (
     <SafeAreaView edges={['right', 'bottom', 'left']} style={styles.screen}>
       <View style={styles.content}>
-        {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
+        {hasLoadError && (
+          <View style={styles.error}>
+            <WorkoutLoadError onRetry={loadWorkout} />
+          </View>
+        )}
         {workout?.finishedAt && (
           <ScrollView>
             <WorkoutDuration workout={workout} finishedAt={new Date(workout.finishedAt)} />
@@ -38,6 +42,10 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  error: {
+    flex: 1,
+    paddingHorizontal: spacing.extraLarge,
   },
   footer: {
     padding: spacing.extraLarge,

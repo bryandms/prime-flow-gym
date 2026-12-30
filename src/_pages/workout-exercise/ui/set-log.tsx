@@ -9,6 +9,7 @@ import {
 } from '@/entities/workout';
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
+import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
 import { useSetLog } from '../model/use-set-log';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
@@ -17,6 +18,7 @@ type SetLogProps = { workout: Workout; exercise: WorkoutExercise; onSaved: () =>
 
 export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
   const router = useRouter();
+  const isKeyboardOpen = useIsKeyboardOpen();
   const { name, sets } = exercise;
   const doneCount = countDoneExercises(workout.exercises);
   const {
@@ -36,7 +38,7 @@ export function SetLog({ workout, exercise, onSaved }: SetLogProps) {
         keyboardShouldPersistTaps="handled"
         style={styles.scroll}
       >
-        <PlatesBar workout={workout} />
+        {!isKeyboardOpen && <PlatesBar workout={workout} />}
         <View>
           <Text style={styles.doneCount}>
             {`${doneCount} de ${workout.exercises.length} ejercicios completados`}
