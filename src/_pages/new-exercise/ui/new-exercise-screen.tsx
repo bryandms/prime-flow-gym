@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,8 +11,7 @@ import { nameSchema } from '../model/name-schema';
 
 export function NewExerciseScreen() {
   const router = useRouter();
-  const { id, routineName } = useLocalSearchParams<{ id: string; routineName: string }>();
-  const { setName } = useExerciseDraft();
+  const { routineId, setName } = useExerciseDraft();
   const { control, handleSubmit } = useForm({
     resolver: zodResolver(nameSchema),
     defaultValues: { name: '' },
@@ -22,7 +21,7 @@ export function NewExerciseScreen() {
     setName(name);
     router.push({
       pathname: '/routines/[id]/exercises/new/sets',
-      params: { id, routineName },
+      params: { id: routineId },
     });
   });
 

@@ -1,4 +1,4 @@
-import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
+import { usePreventRemove, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Controller, useFieldArray, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text } from 'react-native';
@@ -16,8 +16,7 @@ import { WeightUnitSelector } from './weight-unit-selector';
 export function NewSetsScreen() {
   const router = useRouter();
   const database = useSQLiteContext();
-  const { routineName } = useLocalSearchParams<{ routineName: string }>();
-  const { routineId, name, setsForm } = useExerciseDraft();
+  const { routineId, routineName, name, setsForm } = useExerciseDraft();
   const {
     control,
     formState: { errors, isSubmitting, isSubmitSuccessful },

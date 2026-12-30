@@ -427,6 +427,18 @@ it('discards the exercise when leaving the name', async () => {
   await expectNoExercises('Rutina A');
 });
 
+it('keeps the name exactly as written', async () => {
+  await openNewRoutine('Rutina 50%20');
+  await openSets('Curl 50%20 reps');
+  expect(screen.getByRole('header', { name: 'Rutina 50%20' })).toBeOnTheScreen();
+  await fillSets([{ reps: '12' }]);
+  await saveSets();
+
+  expect(await screen.findByText('Curl 50%20 reps')).toBeOnTheScreen();
+  await openExercise('Curl 50%20 reps');
+  expect(screen.getByRole('header', { name: 'Rutina 50%20' })).toBeOnTheScreen();
+});
+
 /** Turns on airplane mode. */
 async function goOffline() {
   loseConnection();

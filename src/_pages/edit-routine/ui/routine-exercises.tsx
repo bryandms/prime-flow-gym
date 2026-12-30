@@ -39,7 +39,7 @@ export function RoutineExercises({ routine }: { routine: SavedRoutine }) {
         onPress={() =>
           router.push({
             pathname: '/routines/[id]/exercises/new',
-            params: { id: routine.id, routineName: routine.name },
+            params: { id: routine.id },
           })
         }
       />
