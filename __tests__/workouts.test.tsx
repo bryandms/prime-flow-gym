@@ -210,6 +210,23 @@ it('starts each set with its planned values and unit', async () => {
   expect(setValues()).toEqual({ reps: '15', weight: '', weightUnit: 'kg' });
 });
 
+it('saves the weight and reps done, also after reopening the app', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  await completeSet(1, { reps: '11', weight: '22,5' });
+
+  const labels = ['Serie 1, 11 reps × 22,5 kg, Hecha', 'Serie 2, 10 reps × 25 kg, Ahora'];
+  await waitFor(() => expect(setLabels()).toEqual(labels));
+  expect(setValues()).toEqual({ reps: '10', weight: '25', weightUnit: 'kg' });
+
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual(labels);
+  expect(setValues()).toEqual({ reps: '10', weight: '25', weightUnit: 'kg' });
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -378,4 +395,11 @@ function repsInput() {
 
 function weightInput() {
   return screen.getByLabelText(/^Peso en (kg|lb), toca para escribir$/);
+}
+
+/** Completes the current set, with other values than the planned ones if they are given. */
+async function completeSet(position: number, { reps, weight }: Partial<SetValues> = {}) {
+  if (reps !== undefined) await fireEvent.changeText(repsInput(), reps);
+  if (weight !== undefined) await fireEvent.changeText(weightInput(), weight);
+  await fireEvent.press(screen.getByRole('button', { name: `Completar serie ${position}` }));
 }

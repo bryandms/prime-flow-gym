@@ -7,6 +7,10 @@ export type WorkoutSet = {
   plannedReps: number;
   plannedWeight: number | null;
   weightUnit: WeightUnit;
+  /** Null until the set is completed. The weight can also be null then. */
+  reps: number | null;
+  weight: number | null;
+  completedAt: string | null;
 };
 
 export type WorkoutExercise = { id: string; name: string; sets: WorkoutSet[] };
@@ -33,7 +37,8 @@ async function listExercises(database: SQLiteDatabase, workoutId: string) {
   );
   const sets = await database.getAllAsync<SetRow>(
     `SELECT workout_sets.id, workout_exercise_id AS workoutExerciseId,
-       planned_reps AS plannedReps, planned_weight AS plannedWeight, weight_unit AS weightUnit
+       planned_reps AS plannedReps, planned_weight AS plannedWeight, weight_unit AS weightUnit,
+       reps, weight, completed_at AS completedAt
      FROM workout_sets
      JOIN workout_exercises ON workout_exercises.id = workout_sets.workout_exercise_id
      WHERE workout_exercises.workout_id = ?

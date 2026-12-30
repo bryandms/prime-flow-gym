@@ -13,13 +13,13 @@ export function WorkoutExerciseScreen() {
     id: string;
     workoutExerciseId: string;
   }>();
-  const { workout } = useWorkout(id);
+  const { workout, loadWorkout } = useWorkout(id);
   const exercise = workout?.exercises.find((candidate) => candidate.id === workoutExerciseId);
 
   return (
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title="Ejercicios" onBack={() => router.back()} />
-      {exercise && <SetLog exercise={exercise} />}
+      {exercise && <SetLog exercise={exercise} onSaved={loadWorkout} />}
     </SafeAreaView>
   );
 }

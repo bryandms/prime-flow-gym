@@ -1,17 +1,17 @@
-import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
-import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-import { toSetsInput } from '../model/to-sets-input';
+import { useSetLog } from '../model/use-set-log';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
 
-export function SetLog({ exercise: { name, sets } }: { exercise: WorkoutExercise }) {
-  const form = useSetsForm(toSetsInput(sets));
-  const [currentIndex, setCurrentIndex] = useState(0);
+type SetLogProps = { exercise: WorkoutExercise; onSaved: () => Promise<void> };
+
+export function SetLog({ exercise, onSaved }: SetLogProps) {
+  const { name, sets } = exercise;
+  const { form, currentIndex, chooseSet, completeCurrentSet } = useSetLog(exercise, { onSaved });
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
@@ -30,12 +30,17 @@ export function SetLog({ exercise: { name, sets } }: { exercise: WorkoutExercise
               position={index + 1}
               set={set}
               isCurrent={index === currentIndex}
-              onPress={() => setCurrentIndex(index)}
+              onPress={() => chooseSet(index)}
             />
           ))}
         </View>
       </ScrollView>
-      <SetFields key={currentIndex} control={form.control} index={currentIndex} />
+      {currentIndex !== -1 && (
+        <>
+          <SetFields key={currentIndex} control={form.control} index={currentIndex} />
+          <Button label={`Completar serie ${currentIndex + 1}`} onPress={completeCurrentSet} />
+        </>
+      )}
     </KeyboardAvoidingView>
   );
 }

@@ -1,3 +1,4 @@
+import { Lucide } from '@react-native-vector-icons/lucide';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import type { WorkoutSet } from '@/entities/workout';
@@ -13,12 +14,15 @@ type SetRowProps = {
 
 export function SetRow({ position, set, isCurrent, onPress }: SetRowProps) {
   const values = describeValues(set);
-  const status = isCurrent ? 'Ahora' : 'Pendiente';
+  const isCompleted = set.completedAt !== null;
+  const status = isCompleted ? 'Hecha' : isCurrent ? 'Ahora' : 'Pendiente';
 
   return (
     <Pressable
       accessibilityLabel={`Serie ${position}, ${values}, ${status}`}
       accessibilityRole="button"
+      accessibilityState={{ disabled: isCompleted }}
+      disabled={isCompleted}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -26,17 +30,33 @@ export function SetRow({ position, set, isCurrent, onPress }: SetRowProps) {
         pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.position, isCurrent && styles.highlighted]}>{position}</Text>
-      <Text style={[styles.values, isCurrent && styles.highlighted]}>{values}</Text>
-      <Text style={[styles.status, isCurrent && styles.currentStatus]}>{status}</Text>
+      <Text style={[styles.position, (isCurrent || isCompleted) && styles.highlighted]}>
+        {position}
+      </Text>
+      <Text style={[styles.values, (isCurrent || isCompleted) && styles.highlighted]}>
+        {values}
+      </Text>
+      <Text
+        style={[
+          styles.status,
+          isCurrent && styles.currentStatus,
+          isCompleted && styles.highlighted,
+        ]}
+      >
+        {status}
+      </Text>
+      {isCompleted && <Lucide color={colors.text} name="check" size={20} />}
     </Pressable>
   );
 }
 
-function describeValues({ plannedReps, plannedWeight, weightUnit }: WorkoutSet) {
-  const repsLabel = plannedReps === 1 ? '1 rep' : `${plannedReps} reps`;
-  if (plannedWeight === null) return repsLabel;
-  return `${repsLabel} × ${formatWeight(plannedWeight)} ${weightUnit}`;
+/** What was done in a completed set, or what is planned for the others. */
+function describeValues({ plannedReps, plannedWeight, weightUnit, ...done }: WorkoutSet) {
+  const isCompleted = done.completedAt !== null;
+  const reps = isCompleted ? done.reps : plannedReps;
+  const weight = isCompleted ? done.weight : plannedWeight;
+  const repsLabel = reps === 1 ? '1 rep' : `${reps} reps`;
+  return weight === null ? repsLabel : `${repsLabel} × ${formatWeight(weight)} ${weightUnit}`;
 }
 
 const styles = StyleSheet.create({
