@@ -1062,6 +1062,23 @@ it('saves and returns the rest time', async () => {
   );
 });
 
+it('keeps the newest rest time, and a deletion always wins', async () => {
+  await pushRest({ rest_seconds: 90 });
+
+  await pushRest({ rest_seconds: 120, updated_at: '2026-01-03T00:00:00.000Z' });
+  await pushRest({ rest_seconds: 60, updated_at: '2026-01-02T00:00:00.000Z' });
+  expect(await readRest()).toEqual([{ rest_seconds: 120, is_deleted: false }]);
+
+  await pushRest({ rest_seconds: null, updated_at: '2026-01-04T00:00:00.000Z' });
+  expect(await readRest()).toEqual([{ rest_seconds: null, is_deleted: false }]);
+
+  // Its date is older than the one of the saved row: a deletion does not depend on it.
+  const deletedAt = '2026-01-02T00:00:00.000Z';
+  await pushRest({ rest_seconds: 45, updated_at: deletedAt, deleted_at: deletedAt });
+  await pushRest({ rest_seconds: 300, updated_at: '2026-01-05T00:00:00.000Z' });
+  expect(await readRest()).toEqual([{ rest_seconds: 45, is_deleted: true }]);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -1082,6 +1099,19 @@ function correct(set: object, result: object, date: string) {
 
 function pushChanges(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes_v6(changes => $1)', [JSON.stringify(batch)]);
+}
+
+function pushRest(change: object) {
+  return pushChanges(users.owner, {
+    ...changes,
+    routine_exercises: [{ ...routineExercise, ...change }],
+  });
+}
+
+function readRest() {
+  return runSql(
+    'SELECT rest_seconds, deleted_at IS NOT NULL AS is_deleted FROM gym.routine_exercises',
+  );
 }
 
 function pushChangesOfPreviousApp(batch: Changes) {

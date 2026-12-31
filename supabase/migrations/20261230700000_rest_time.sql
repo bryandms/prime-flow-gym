@@ -1,6 +1,8 @@
 -- Null means without rest.
 alter table gym.routine_exercises add column rest_seconds integer;
 
+grant update (rest_seconds) on gym.routine_exercises to authenticated;
+
 -- Like gym.push_changes_v5, with the rest time of each exercise of a routine. It has another name
 -- because the first one would ignore it without an error, and the app would take it as saved.
 create function gym.push_changes_v6(changes jsonb) returns void
@@ -35,6 +37,7 @@ begin
     deleted_at timestamptz
   )
   on conflict (id) do update set
+    rest_seconds = excluded.rest_seconds,
     updated_at = excluded.updated_at,
     deleted_at = excluded.deleted_at
   where saved.deleted_at is null
