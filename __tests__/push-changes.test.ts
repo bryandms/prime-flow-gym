@@ -78,6 +78,7 @@ const completedSet = {
   reps: 11,
   weight: 25,
   completed_at: '2026-01-01T10:05:00.000Z',
+  corrected_at: null,
   ...dates,
 };
 const pendingSet = {
@@ -207,7 +208,7 @@ it('returns every row of the user, beyond 1_000', async () => {
     planned_sets: manySets,
   });
 
-  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v4(0) AS reply');
+  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v5(0) AS reply');
 
   // One value in one row, which the row limit of Supabase cannot cut.
   expect(replies).toHaveLength(1);
@@ -803,6 +804,58 @@ it('still accepts changes from the previous app', async () => {
   });
 });
 
+it('keeps the newest correction of a set', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  const newestDate = '2026-01-03T00:00:00.000Z';
+  const olderDate = '2026-01-02T00:00:00.000Z';
+
+  await pushChanges(users.owner, {
+    ...noChanges,
+    workout_sets: [
+      correct(completedSet, { reps: null, weight: null, completed_at: null }, newestDate),
+      correct(pendingSet, { reps: 9, weight: 20, completed_at: workout.finished_at }, olderDate),
+    ],
+  });
+  await pushChanges(users.owner, {
+    ...noChanges,
+    workout_sets: [
+      correct(completedSet, { reps: 5, weight: 50 }, olderDate),
+      correct(pendingSet, { reps: 8, weight: null, completed_at: workout.finished_at }, newestDate),
+    ],
+  });
+
+  const { cursor, workout_sets: savedSets } = await pullChanges(users.owner, 0);
+  const correctionDates = {
+    created_at: serverDates.created_at,
+    updated_at: '2026-01-03T00:00:00+00:00',
+    corrected_at: '2026-01-03T00:00:00+00:00',
+  };
+  expect(savedSets).toHaveLength(2);
+  expect(savedSets).toEqual(
+    expect.arrayContaining([
+      { ...completedSet, ...correctionDates, reps: null, weight: null, completed_at: null },
+      {
+        ...pendingSet,
+        ...correctionDates,
+        reps: 8,
+        weight: null,
+        completed_at: '2026-01-01T10:48:20.12+00:00',
+      },
+    ]),
+  );
+
+  // The clock of a phone that is ahead does not win over every later correction.
+  const futureDate = '2100-01-01T00:00:00.000Z';
+  for (const reps of [6, 7]) {
+    await pushChanges(users.owner, {
+      ...noChanges,
+      workout_sets: [correct(completedSet, { reps }, futureDate)],
+    });
+  }
+  const { workout_sets: news } = await pullChanges(users.owner, cursor);
+  expect(news).toEqual([expect.objectContaining({ id: completedSet.id, reps: 7 })]);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -817,8 +870,12 @@ it('does not return the changes of another user', async () => {
   expect(ownerRows.routines.map(({ id }) => id)).toEqual([routine.id]);
 });
 
+function correct(set: object, result: object, date: string) {
+  return { ...set, ...result, updated_at: date, corrected_at: date };
+}
+
 function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v4(changes => $1)', [JSON.stringify(batch)]);
+  return runAsUser(userId, 'SELECT gym.push_changes_v5(changes => $1)', [JSON.stringify(batch)]);
 }
 
 function pushChangesWithUnitPerExercise(userId: string, batch: Changes) {
@@ -830,7 +887,7 @@ type Download = typeof changesWithWorkout & { cursor: number };
 async function pullChanges(userId: string, previousCursor: number) {
   const [{ reply }] = await runAsUser(
     userId,
-    'SELECT gym.pull_changes_v4(previous_cursor => $1) AS reply',
+    'SELECT gym.pull_changes_v5(previous_cursor => $1) AS reply',
     [previousCursor],
   );
   return reply as Download;
