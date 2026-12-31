@@ -3,13 +3,18 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-export function SetTableHeader() {
+type SetTableHeaderProps = {
+  /** When each set has a button at the end. */
+  hasActions?: boolean;
+};
+
+export function SetTableHeader({ hasActions = true }: SetTableHeaderProps) {
   return (
     <View style={[styles.row, styles.header]}>
       <View style={styles.position} />
       <Text style={[styles.value, styles.columnLabel]}>Repeticiones</Text>
       <Text style={[styles.value, styles.columnLabel]}>Peso (opcional)</Text>
-      <View style={styles.action} />
+      {hasActions && <View style={styles.action} />}
     </View>
   );
 }
@@ -18,7 +23,7 @@ type SetRowProps = {
   position: number;
   reps: ReactNode;
   weight: ReactNode;
-  action: ReactNode;
+  action?: ReactNode;
 };
 
 export function SetRow({ position, reps, weight, action }: SetRowProps) {
@@ -27,7 +32,7 @@ export function SetRow({ position, reps, weight, action }: SetRowProps) {
       <Text style={[styles.position, styles.positionLabel]}>{position}</Text>
       <View style={styles.value}>{reps}</View>
       <View style={styles.value}>{weight}</View>
-      <View style={styles.action}>{action}</View>
+      {action && <View style={styles.action}>{action}</View>}
     </View>
   );
 }

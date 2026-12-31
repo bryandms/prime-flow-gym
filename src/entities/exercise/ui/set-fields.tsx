@@ -3,20 +3,27 @@ import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-na
 
 import { ErrorMessage, IconButton, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
-import type { SetsInput, SetsValues } from '../model/sets-schema';
+import type { SetsInput } from '../model/sets-schema';
 import { SetRow } from './set-table';
 
-type SetFieldsProps = {
-  control: Control<SetsInput, unknown, SetsValues>;
+type SetFieldsProps<Values> = {
+  control: Control<SetsInput, unknown, Values>;
   index: number;
   /** When the sets have different units. */
   showsUnit: boolean;
   /** Runs the change of a field, or ignores it when the sets cannot change. */
   onEdit: (edit: () => void) => void;
-  onRemove: () => void;
+  /** Without it, the set cannot be removed. */
+  onRemove?: () => void;
 };
 
-export function SetFields({ control, index, showsUnit, onEdit, onRemove }: SetFieldsProps) {
+export function SetFields<Values>({
+  control,
+  index,
+  showsUnit,
+  onEdit,
+  onRemove,
+}: SetFieldsProps<Values>) {
   const position = index + 1;
   const reps = useController({ control, name: `sets.${index}.reps` });
   const weight = useController({ control, name: `sets.${index}.weight` });
@@ -59,12 +66,14 @@ export function SetFields({ control, index, showsUnit, onEdit, onRemove }: SetFi
           </View>
         }
         action={
-          <IconButton
-            icon="x"
-            label={`Quitar serie ${position}`}
-            variant="muted"
-            onPress={onRemove}
-          />
+          onRemove && (
+            <IconButton
+              icon="x"
+              label={`Quitar serie ${position}`}
+              variant="muted"
+              onPress={onRemove}
+            />
+          )
         }
       />
       {repsError && <ErrorMessage message={repsError.message} />}

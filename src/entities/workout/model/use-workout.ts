@@ -4,13 +4,13 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useDownloadCount } from '@/shared/sync';
 
-import { findWorkout, type Workout } from '../api/find-workout';
+import { findWorkout, type SavedWorkout } from '../api/find-workout';
 
 export function useWorkout(id: string) {
   const database = useSQLiteContext();
   const isFocused = useIsFocused();
   const downloadCount = useDownloadCount();
-  const [workout, setWorkout] = useState<Workout>();
+  const [workout, setWorkout] = useState<SavedWorkout>();
   const [hasLoadError, setHasLoadError] = useState(false);
 
   const loadWorkout = useCallback(

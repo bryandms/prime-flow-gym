@@ -5,7 +5,7 @@ import { WEIGHT_UNITS } from '@/shared/weight';
 export const MAX_REPS = 999;
 export const MAX_WEIGHT = 999.99;
 
-const REPS_MESSAGE = 'Escribe repeticiones entre 1 y 999.';
+export const REPS_MESSAGE = 'Escribe repeticiones entre 1 y 999.';
 const WEIGHT_MESSAGE = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
 
 export const setSchema = z.object({

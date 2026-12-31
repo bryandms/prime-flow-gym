@@ -813,6 +813,7 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
         finished_at: expect.stringMatching(/^2026-12-28T10:48:2/),
         created_at: expect.any(String),
         updated_at: expect.any(String),
+        deleted_at: null,
       },
     ]),
   );
@@ -845,7 +846,7 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
     (exerciseId) =>
       serverWorkoutExercises.find(({ exercise_id: savedId }) => savedId === exerciseId)!.id,
   );
-  const notDone = { reps: null, weight: null, completed_at: null };
+  const notDone = { reps: null, weight: null, completed_at: null, corrected_at: null };
   expect(serverWorkoutSets).toHaveLength(3);
   expect(serverWorkoutSets).toEqual(
     expect.arrayContaining([
@@ -860,6 +861,7 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
         reps: 11,
         weight: 22.5,
         completed_at: expect.stringMatching(/^2026-12-28T10:05:0/),
+        corrected_at: null,
       },
       {
         ...dates,
@@ -1480,6 +1482,8 @@ function startWithPreviousVersion() {
 function returnToVersionWithoutBackup() {
   runOnDatabase(`
     DELETE FROM outbox WHERE table_name IN ('workouts', 'workout_exercises', 'workout_sets');
+    ALTER TABLE workouts DROP COLUMN deleted_at;
+    ALTER TABLE workout_sets DROP COLUMN corrected_at;
     PRAGMA user_version = 10;
   `);
 }
@@ -1652,7 +1656,13 @@ function backUpWorkoutElsewhere() {
     created_at: '2026-12-27T18:00:00.000Z',
     updated_at: '2026-12-27T18:30:00.000Z',
   };
-  const plannedSet = { ...dates, planned_reps: 8, planned_weight: 40, weight_unit: 'kg' };
+  const plannedSet = {
+    ...dates,
+    planned_reps: 8,
+    planned_weight: 40,
+    weight_unit: 'kg',
+    corrected_at: null,
+  };
   serverWorkouts.push({
     ...dates,
     id: '10',
@@ -1660,6 +1670,7 @@ function backUpWorkoutElsewhere() {
     routine_name: 'Rutina de pierna',
     started_at: '2026-12-27T18:00:00.000Z',
     finished_at: '2026-12-27T18:30:15.000Z',
+    deleted_at: null,
   });
   serverWorkoutExercises.push({
     ...dates,

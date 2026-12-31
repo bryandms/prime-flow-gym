@@ -14,7 +14,7 @@ export async function listFinishedWorkouts(
   const workouts = await database.getAllAsync<Omit<FinishedWorkout, 'exercises'>>(
     `SELECT id, routine_name AS routineName, started_at AS startedAt, finished_at AS finishedAt
      FROM workouts
-     WHERE finished_at IS NOT NULL
+     WHERE finished_at IS NOT NULL AND deleted_at IS NULL
        AND ($previousId IS NULL
          OR (julianday(finished_at), id) < (julianday($previousFinishedAt), $previousId))
      ORDER BY julianday(finished_at) DESC, id DESC

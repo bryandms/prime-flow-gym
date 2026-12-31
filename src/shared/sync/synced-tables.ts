@@ -6,14 +6,16 @@ export type SyncedTable = {
   /**
    * The ones that can change after the row is created, for tables with `updated_at` and
    * `deleted_at`. Without them, a row that already exists is never changed, unless
-   * `isServerAlwaysRight`.
+   * `serverWins`.
    */
   editableColumns?: string[];
   /**
-   * For rows that never change on the server. A download replaces the ones of the phone, even if
-   * they are not uploaded yet, because the server would ignore them.
+   * For rows that the server only adds, so a download replaces the ones of the phone, even if they
+   * are not uploaded yet. The server would ignore them, except the changes that these stay for:
+   * - `unlessDeleted`: a deletion made on the phone.
+   * - `unlessCorrected`: a correction not uploaded yet, dated in `corrected_at`, if it is the newest.
    */
-  isServerAlwaysRight?: boolean;
+  serverWins?: 'always' | 'unlessDeleted' | 'unlessCorrected';
 };
 
 let syncedTables: SyncedTable[] = [];
