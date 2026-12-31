@@ -54,10 +54,11 @@ export function SetRow({ position, result, weight, mark, action }: SetRowProps) 
 }
 
 const styles = StyleSheet.create({
+  // On the narrowest phones, 360 wide, the longest label of a column still fits in one line.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.small,
+    gap: spacing.extraSmall,
   },
   header: {
     alignItems: 'flex-end',
@@ -77,11 +78,11 @@ const styles = StyleSheet.create({
   },
   mark: {
     alignItems: 'center',
-    width: 56,
+    width: 52,
   },
   action: {
     alignItems: 'center',
-    width: 48,
+    width: 44,
   },
   columnLabel: {
     color: colors.mutedText,
