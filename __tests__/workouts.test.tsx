@@ -1223,6 +1223,24 @@ it('takes the finished version of a workout that a restored device finished agai
   ]);
 });
 
+it('does not change a set of a finished workout', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  await openLink(`/workouts/${serverWorkouts[0].id}`);
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  await openExercise('Press de banca');
+
+  await completeSet(1, { reps: '11', weight: '22,5' });
+
+  expect(
+    await screen.findByText('No se pudo guardar la serie. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  await returnToExercises();
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
