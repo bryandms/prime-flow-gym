@@ -8,7 +8,8 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
-      "package": "com.primeflow.gym"
+      "package": "com.primeflow.gym",
+      "permissions": ["android.permission.USE_EXACT_ALARM"]
     },
     "ios": {
       "bundleIdentifier": "com.primeflow.gym"

@@ -6,3 +6,5 @@ jest.mock('expo-crypto', () => ({
 }));
 
 jest.mock('expo-secure-store', () => jest.requireActual('./secure-store'));
+
+jest.mock('expo-notifications', () => jest.requireActual('./notifications'));

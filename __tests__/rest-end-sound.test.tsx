@@ -1,0 +1,93 @@
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+
+import { startInForeground } from '../test-support/app-state';
+import { startWithNetwork } from '../test-support/network';
+import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import {
+  countPlayedSounds,
+  listScheduledAlerts,
+  listShownNotifications,
+  startWithNotifications,
+} from '../test-support/notifications';
+import { startSignedIn } from '../test-support/secure-store';
+import { startSupabaseServer } from '../test-support/supabase-server';
+
+beforeEach(() => {
+  startWithEmptyDatabase();
+  startSignedIn();
+  startSupabaseServer();
+  startWithNetwork();
+  startInForeground();
+  startWithNotifications();
+});
+
+it('schedules the sound for the end of the rest', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  expect(listScheduledAlerts()).toEqual([]);
+
+  await press('Completar serie 1');
+
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  const alert = {
+    title: 'Descanso terminado',
+    body: 'Press de banca',
+    channel: 'Fin del descanso',
+  };
+  expect(listScheduledAlerts()).toEqual([{ ...alert, delivery: 'alarmClock', secondsLeft: 89 }]);
+
+  await screen.unmount();
+  await wait(88);
+  expect(countPlayedSounds()).toBe(0);
+  await wait(1);
+  expect(countPlayedSounds()).toBe(1);
+  expect(listShownNotifications()).toEqual([alert]);
+  await wait(300);
+  expect(countPlayedSounds()).toBe(1);
+});
+
+type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
+
+/** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
+async function openWorkout(exercises: ExerciseValues[]) {
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Crear rutina');
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+  await press('Guardar rutina');
+  await press('Editar Rutina A');
+  await screen.findByDisplayValue('Rutina A');
+  for (const exercise of exercises) await addExercise(exercise);
+  await press('Volver');
+  await press('Iniciar Rutina A');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+async function addExercise({ name, rest, setCount }: ExerciseValues) {
+  await press('Agregar ejercicio');
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
+  await press('Continuar');
+  await screen.findByRole('header', { name });
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '12');
+  for (let count = 1; count < setCount; count++) await press('Agregar serie');
+  if (rest) await press('Más descanso');
+  if (rest === '0:15') {
+    for (let presses = 0; presses < 5; presses++) await press('Menos descanso');
+  }
+  await press('Listo');
+}
+
+async function openExercise(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('header', { name });
+}
+
+/** Lets a save end, and also the time when the buttons ignore presses after it. */
+async function press(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name }));
+  await wait(1);
+}
+
+async function wait(seconds: number) {
+  await act(async () => jest.advanceTimersByTimeAsync(seconds * 1_000));
+}
