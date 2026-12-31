@@ -4,7 +4,12 @@ import type { ExerciseType } from '@/shared/exercise-type';
 import type { WeightUnit } from '@/shared/weight';
 
 import { addExercises, type WorkoutRow } from './add-exercises';
-import { STOPWATCH_COLUMNS, toStopwatch, type Stopwatch, type StopwatchRow } from './stopwatch';
+import {
+  STOPWATCH_COLUMNS,
+  toStopwatch,
+  type ShownStopwatch,
+  type StopwatchRow,
+} from './stopwatch';
 
 export type WorkoutSet = {
   id: string;
@@ -52,7 +57,7 @@ export type SavedWorkout = Workout & {
   /** Null without one running or ended, and always in a finished workout. */
   rest: Rest | null;
   /** Null without one, and always in a finished workout. */
-  stopwatch: Stopwatch | null;
+  stopwatch: ShownStopwatch | null;
 };
 
 type SavedWorkoutRow = WorkoutRow &
@@ -78,11 +83,16 @@ export async function findWorkout(database: SQLiteDatabase, id: string): Promise
     },
   ]);
   const { restExerciseId, restEndsAt } = row;
+  const stopwatch = row.finishedAt === null ? toStopwatch(row) : null;
   const isResting = restExerciseId !== null && restEndsAt !== null && row.finishedAt === null;
   return {
     ...workout,
     deletedAt: row.deletedAt,
     rest: isResting ? { exerciseId: restExerciseId, endsAt: restEndsAt } : null,
-    stopwatch: row.finishedAt === null ? toStopwatch(row) : null,
+    stopwatch: stopwatch && { ...stopwatch, isToFailure: isSetToFailure(workout, stopwatch.setId) },
   };
+}
+
+function isSetToFailure({ exercises }: Workout, setId: string) {
+  return exercises.some(({ sets }) => sets.some((set) => set.id === setId && set.isToFailure));
 }
