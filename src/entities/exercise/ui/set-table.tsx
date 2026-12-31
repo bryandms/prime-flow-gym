@@ -16,14 +16,32 @@ type SetTableHeaderProps = {
 };
 
 export function SetTableHeader({ type, hasActions = true }: SetTableHeaderProps) {
+  // Next to the switch, a larger system font would break "Repeticiones" inside the word.
+  const maxFontSizeMultiplier = hasActions ? 1 : undefined;
+
   return (
     <View style={[styles.row, styles.header]}>
       <View style={styles.position} />
-      <Text style={[styles.value, styles.columnLabel]}>{RESULT_LABELS[type]}</Text>
-      <Text style={[styles.value, styles.columnLabel]}>Peso (opcional)</Text>
+      <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={[styles.value, styles.columnLabel]}
+      >
+        {RESULT_LABELS[type]}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={[styles.value, styles.columnLabel]}
+      >
+        Peso (opcional)
+      </Text>
       {hasActions && (
         <>
-          <Text style={[styles.mark, styles.columnLabel]}>Al fallo</Text>
+          <Text
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
+            style={[styles.mark, styles.columnLabel]}
+          >
+            Al fallo
+          </Text>
           <View style={styles.action} />
         </>
       )}
@@ -54,7 +72,7 @@ export function SetRow({ position, result, weight, mark, action }: SetRowProps) 
 }
 
 const styles = StyleSheet.create({
-  // On the narrowest phones, 360 wide, the longest label of a column still fits in one line.
+  // On a phone 360 wide, the longest word of the labels fits in one line. Those with two words wrap.
   row: {
     flexDirection: 'row',
     alignItems: 'center',

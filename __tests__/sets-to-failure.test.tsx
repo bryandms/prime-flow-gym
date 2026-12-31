@@ -489,6 +489,28 @@ it('keeps routines, workouts and pending changes when updating from the previous
   ]);
 });
 
+it('keeps the size of the column labels only next to the switch', async () => {
+  await finishWorkoutToFailure();
+  await openPastWorkout();
+  await openCorrection('Fondos');
+  for (const label of ['Repeticiones', 'Peso (opcional)']) {
+    expect(screen.getByText(label)).not.toHaveProp('maxFontSizeMultiplier', 1);
+  }
+  await press('Volver');
+  await press('Volver');
+
+  await press('Entrenar');
+  await openEditor();
+  await openExercise('Fondos, 4 series');
+  // The sets to failure repeat the label of their column, which is the first one.
+  const labels = [
+    screen.getByText('Repeticiones'),
+    screen.getByText('Peso (opcional)'),
+    screen.getAllByText(TO_FAILURE)[0],
+  ];
+  for (const label of labels) expect(label).toHaveProp('maxFontSizeMultiplier', 1);
+});
+
 /** Leaves the editor of the routine open. */
 async function openNewRoutine() {
   await renderRouter('./app', { initialUrl: '/' });
