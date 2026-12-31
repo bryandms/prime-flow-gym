@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { EMPTY_SET, SetsForm, useSetsForm } from '@/entities/exercise';
+import { EMPTY_SET, SetsForm, useSetsForm, type SetsValues } from '@/entities/exercise';
 import { DeletedRoutineMessage } from '@/entities/routine';
 import type { ExerciseType } from '@/shared/exercise-type';
 import { EmptyMessage, LoadError, ScreenHeader, colors, spacing } from '@/shared/ui';
@@ -37,22 +37,44 @@ function ChosenExercise({ exercise, place, hasLoadError, loadExercise }: ChosenE
   }
   if (exercise.isInRoutine) return <EmptyMessage message="Este ejercicio ya está en la rutina." />;
 
-  return <ReusedSets name={exercise.name} type={exercise.type} place={place} />;
+  return (
+    <ReusedSets
+      name={exercise.name}
+      type={exercise.type}
+      place={place}
+      onSaveError={loadExercise}
+    />
+  );
 }
 
-type ReusedSetsProps = { name: string; type: ExerciseType; place: RoutinePlace };
+type ReusedSetsProps = {
+  name: string;
+  type: ExerciseType;
+  place: RoutinePlace;
+  /** Loads the exercise again, because it may be in the routine now. */
+  onSaveError: () => Promise<void>;
+};
 
-function ReusedSets({ name, type, place }: ReusedSetsProps) {
+function ReusedSets({ name, type, place, onSaveError }: ReusedSetsProps) {
   const router = useRouter();
   const database = useSQLiteContext();
   const setsForm = useSetsForm(type, { sets: [EMPTY_SET], restSeconds: null });
+
+  async function save(values: SetsValues) {
+    try {
+      await reuseExercise(database, { ...place, ...values });
+    } catch (error) {
+      await onSaveError();
+      throw error;
+    }
+  }
 
   return (
     <SetsForm
       exerciseName={name}
       type={type}
       form={setsForm}
-      onSave={(values) => reuseExercise(database, { ...place, ...values })}
+      onSave={save}
       onSaved={() =>
         router.dismissTo({ pathname: '/routines/[id]', params: { id: place.routineId } })
       }

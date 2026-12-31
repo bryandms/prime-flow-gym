@@ -391,6 +391,33 @@ it('says that the exercise was added elsewhere while writing its sets', async ()
   expect(listedExercises()).toEqual([['Press de banca', 'Repeticiones', 'Ya está en la rutina']]);
 });
 
+it('does not add an exercise that is already in the routine', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await openList();
+  await chooseExercise('Press de banca');
+  await writeSets([{ reps: '8', weight: '40' }]);
+  // Like a download that is saved right before pressing the button.
+  runOnDatabase(`
+    INSERT INTO routine_exercises (id, routine_id, exercise_id, position, created_at, updated_at)
+    SELECT 'downloaded', routines.id, exercises.id, 1, routines.created_at, routines.created_at
+    FROM routines, exercises
+    WHERE routines.name = 'Rutina B';
+  `);
+
+  await press('Listo');
+
+  expect(screen.getByText(ALREADY_IN_ROUTINE)).toBeOnTheScreen();
+  expect(screen.queryByText(/^No se pudo guardar/)).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeOnTheScreen();
+  expect(readFromDatabase('SELECT id FROM routine_exercises')).toHaveLength(2);
+  expect(readFromDatabase('SELECT id FROM planned_sets')).toHaveLength(1);
+  expect(readFromDatabase('SELECT id FROM outbox')).toEqual([]);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
