@@ -9,14 +9,14 @@ type CompletedSet = { workoutId: string; setId: string };
 
 /**
  * Replaces the rest with the one of the exercise of that set, which was just completed. There is
- * none without rest time or after the last pending set of the workout.
+ * none without rest time or after the last pending set of the workout. Returns whether it started.
  */
 export async function startRest(database: SQLiteDatabase, { workoutId, setId }: CompletedSet) {
   const now = new Date().toISOString();
 
-  await runInTransaction(database, async () => {
+  const { changes } = await runInTransaction(database, async () => {
     await clearRest(database, workoutId);
-    await database.runAsync(
+    return database.runAsync(
       `UPDATE workouts
        SET rest_exercise_id = exercises.id,
          rest_ends_at = ${addSeconds('$now', 'exercises.rest_seconds')}
@@ -28,4 +28,5 @@ export async function startRest(database: SQLiteDatabase, { workoutId, setId }: 
       { $workoutId: workoutId, $setId: setId, $now: now },
     );
   });
+  return changes > 0;
 }

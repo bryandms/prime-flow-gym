@@ -1,6 +1,8 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
+import { askForAlertPermission, updateRestAlert } from '@/entities/workout';
+
 import { addTime, restartRest } from '../api/change-rest';
 import { endRest } from '../api/end-rest';
 import { startRest } from '../api/start-rest';
@@ -19,11 +21,18 @@ export function useRestTimer({ workoutId, onChanged }: RestTimerOptions) {
 
   /** Never fails, because the set is already saved. The caller loads the workout. */
   function start(setId: string) {
-    return save(() => startRest(database, { workoutId, setId }));
+    return save(async () => {
+      const hasStarted = await startRest(database, { workoutId, setId });
+      updateRestAlert(database);
+      if (hasStarted) askForAlertPermission(database);
+    });
   }
 
   async function change(saveChange: () => Promise<void>) {
-    await save(saveChange);
+    await save(async () => {
+      await saveChange();
+      updateRestAlert(database);
+    });
     await onChanged();
   }
 
