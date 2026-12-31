@@ -161,6 +161,26 @@ it('keeps what was written when saving fails', async () => {
   expect(exerciseResults()).toEqual([['Press de banca', '9 × 22,5 kg, 1 serie sin hacer']]);
 });
 
+it('shows the corrected values as the last result', async () => {
+  await openAppWithRoutine([benchPress]);
+  await doWorkout([benchPress]);
+  await openPastWorkout();
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '9', weight: '22,5' });
+  await writeSet(2, { reps: '', weight: '' });
+  await saveCorrection();
+  await press('Volver');
+  await press('Entrenar');
+
+  await startWorkout();
+  await openExercise('Press de banca');
+
+  expect(await screen.findByText('Última vez: 9 reps × 22,5 kg')).toBeOnTheScreen();
+  await completeSet(1);
+  await screen.findByRole('button', { name: 'Completar serie 2' });
+  expect(screen.queryByText(/^Última vez: /)).not.toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -192,11 +212,7 @@ async function doWorkout(exercises: ExerciseValues[]) {
   await startWorkout();
   for (const { name, sets } of exercises) {
     await openExercise(name);
-    for (const index of sets.keys()) {
-      await press(`Completar serie ${index + 1}`);
-      // Right after saving, the main button ignores presses.
-      await act(async () => jest.advanceTimersByTimeAsync(1_000));
-    }
+    for (const index of sets.keys()) await completeSet(index + 1);
     await press('Volver');
     await screen.findByRole('header', { name: 'Elige un ejercicio' });
   }
@@ -216,6 +232,12 @@ async function startWorkout() {
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
+}
+
+async function completeSet(position: number) {
+  await press(`Completar serie ${position}`);
+  // Right after saving, the main button ignores presses.
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
 }
 
 async function openHistory() {
