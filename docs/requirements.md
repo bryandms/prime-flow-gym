@@ -61,7 +61,7 @@ Durations are required, except when planning a set to failure, and always shown 
 - Start by picking an available routine.
 - See all its exercises with their status, and do them **in any order**. An exercise can be left unfinished and resumed later.
 - See instructions, video, planned sets and overall progress.
-- Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached: the field starts empty, because a value already there could be saved by mistake, and the set cannot be completed without it. One marked as not done keeps its values in the fields until the user leaves the exercise.
+- Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached: the field starts empty, because a value already there could be saved by mistake, and the set cannot be logged by hand without it. One marked as not done keeps its values in the fields until the user leaves the exercise.
 - Mark sets and exercises as completed.
 - Edit or delete a logged set, and add extra sets, except to cardio. An extra set after one to failure is to failure too. Deleting a logged set leaves it pending. Only extra sets can be removed, and only when they are not done.
 - Finish the workout even with pending exercises.
@@ -84,7 +84,8 @@ Durations are required, except when planning a set to failure, and always shown 
 ## 6. Exercise stopwatch
 
 - For the sets of time and cardio exercises. They can also be logged by hand, without it.
-- Counts down from the time in the field when starting, which does not change what was planned. A set to failure has no target, so it is only logged by hand. Counting up for them comes later.
+- Counts down from the time in the field when starting, which does not change what was planned.
+- A timed set to failure has no target, so it counts up from 0:00, without asking for a time. The time reached is saved when the user finishes it. Left running, at 9:59:59 it sounds and the set is saved by itself, like at 0:00 in the others. Before that, the stopwatch does not sound.
 - At 0:00 the set is completed by itself with that time and its weight, and its rest starts. It can be corrected later.
 - It can be paused, resumed and finished early. Then only the time done is saved, without the pauses, and at least one second.
 - Starting it ends the rest that was running.
