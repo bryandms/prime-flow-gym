@@ -51,7 +51,9 @@ export function RootLayout() {
           <Stack.Screen name="routines/new" />
           <Stack.Screen name="routines/unavailable" />
           <Stack.Screen name="routines/[id]" />
+          <Stack.Screen name="routines/[id]/exercises/index" />
           <Stack.Screen name="routines/[id]/exercises/new" />
+          <Stack.Screen name="routines/[id]/exercises/reuse/[exerciseId]" />
           <Stack.Screen name="routines/[id]/exercises/[routineExerciseId]" />
           <Stack.Screen name="history/[id]" />
           <Stack.Screen name="history/[id]/exercises/[workoutExerciseId]" />

@@ -16,7 +16,10 @@ export function NewExerciseLayout() {
   if (draft.isRoutineDeleted) {
     return (
       <SafeAreaView style={styles.deletedRoutine}>
-        <ScreenHeader title="Nuevo ejercicio" onBack={() => router.back()} />
+        <ScreenHeader
+          title="Nuevo ejercicio"
+          onBack={() => router.dismissTo({ pathname: '/routines/[id]', params: { id } })}
+        />
         <DeletedRoutineMessage />
       </SafeAreaView>
     );

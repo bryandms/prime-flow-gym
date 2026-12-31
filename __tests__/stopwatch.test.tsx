@@ -918,6 +918,7 @@ async function reopenWorkout() {
 
 async function addExercise({ name, type = 'Tiempo', sets, rest }: ExerciseValues) {
   await press('Agregar ejercicio');
+  await press('Crear ejercicio nuevo');
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
   await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
   await fireEvent.press(screen.getByRole('radio', { name: type }));

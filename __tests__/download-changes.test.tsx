@@ -393,6 +393,7 @@ it.each(['name', 'sets'])(
     await openAppWithRoutine();
     await openEditor('Rutina A');
     await fireEvent.press(screen.getByRole('button', { name: 'Agregar ejercicio' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Crear ejercicio nuevo' }));
     await screen.findByRole('header', { name: 'Nuevo ejercicio' });
     await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Press de banca');
     if (openScreen === 'sets') {
