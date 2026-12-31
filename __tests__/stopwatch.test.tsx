@@ -2,7 +2,7 @@ import { AndroidImportance } from 'expo-notifications';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { leaveApp, returnToApp, startInForeground } from '../test-support/app-state';
-import { disconnectNetwork, startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
   readFromDatabase,
   runOnDatabase,
@@ -18,8 +18,10 @@ import {
   listShownNotifications,
   startWithNotifications,
 } from '../test-support/notifications';
+import { returnToVersionWithoutStopwatch } from '../test-support/previous-versions';
 import { startSignedIn } from '../test-support/secure-store';
 import {
+  loseConnection,
   serverWorkoutExercises,
   serverWorkoutSets,
   serverWorkouts,
@@ -688,6 +690,46 @@ it('asks for the notification permission when the first stopwatch starts', async
   await openExercise('Plancha');
   await press('Iniciar serie 2');
   expect(countPermissionRequests()).toBe(4);
+});
+
+it('keeps workouts and pending changes when updating from the previous version', async () => {
+  await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+  await openExercise('Plancha');
+  await fireEvent.changeText(timeInput(), '50');
+  await press('Registrar sin cronómetro');
+  await press('Finalizar');
+  await confirm('Finalizar entrenamiento');
+  await press('Listo');
+  await press('Iniciar Rutina A');
+  await openExercise('Plancha');
+  await press('Registrar sin cronómetro');
+  await closeApp();
+  returnToVersionWithoutStopwatch();
+
+  await reopenWorkout();
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  await openExercise('Plancha');
+  await press('Saltar descanso');
+  expect(setLabels()).toEqual(['Serie 1, 1:00, Hecha', 'Serie 2, 0:45, Ahora']);
+  await press('Iniciar serie 2');
+  await wait(45);
+  expect(setLabels()[1]).toBe('Serie 2, 0:45, Hecha');
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+
+  expect(serverWorkouts).toEqual([]);
+  recoverRequests();
+  await act(async () => reconnectNetwork());
+  await waitFor(() => expect(serverWorkouts).toHaveLength(2));
+  expect(serverWorkoutSets.map(({ duration_seconds }) => duration_seconds)).toEqual([
+    50,
+    null,
+    60,
+    45,
+  ]);
 });
 
 type SetValues = { time: string; weight?: string };
