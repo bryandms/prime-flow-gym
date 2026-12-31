@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { AppState, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { updateRestAlert } from '@/entities/workout';
 import { useIsSignedIn } from '@/shared/auth';
 import { useIsOffline } from '@/shared/network';
-import { registerSyncedTables, syncChanges } from '@/shared/sync';
+import { registerSyncedTables, syncChanges, useDownloadCount } from '@/shared/sync';
 import { LoadError, colors, spacing } from '@/shared/ui';
 
 import { migrateDatabase } from '../database/migrate-database';
@@ -41,6 +42,7 @@ export function RootLayout() {
       onInit={migrateDatabase}
     >
       {isSignedIn && <ChangesSync />}
+      <RestAlertUpdate />
       <Stack screenOptions={{ headerShown: false, contentStyle: styles.screen }}>
         <Stack.Protected guard={isSignedIn} redirectTo="sign-in">
           <Stack.Screen name="(tabs)" />
@@ -77,6 +79,18 @@ function ChangesSync() {
     });
     return () => subscription.remove();
   }, [database]);
+
+  return null;
+}
+
+/** For what no screen does: a download that finishes the workout, or a change cut short by a close. */
+function RestAlertUpdate() {
+  const database = useSQLiteContext();
+  const downloadCount = useDownloadCount();
+
+  useEffect(() => {
+    updateRestAlert(database);
+  }, [database, downloadCount]);
 
   return null;
 }

@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { updateRestAlert } from '@/entities/workout';
 import { endRestWithoutPendingSets } from '@/features/rest-timer';
 import { runInTransaction } from '@/shared/database';
 
@@ -34,4 +35,5 @@ export async function removeSet(database: SQLiteDatabase, id: string) {
     );
     await endRestWithoutPendingSets(database, removedSet.exerciseId);
   });
+  updateRestAlert(database);
 }

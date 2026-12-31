@@ -1,8 +1,8 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import {
   countPlayedSounds,
   holdScheduling,
@@ -11,7 +11,12 @@ import {
   startWithNotifications,
 } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import {
+  serverWorkoutExercises,
+  serverWorkoutSets,
+  serverWorkouts,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -125,6 +130,31 @@ it('cancels the sound when the workout is finished or discarded', async () => {
   expect(countPlayedSounds()).toBe(0);
 });
 
+it('cancels the sound when the last pending set is removed or the workout was finished on another device', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 1 }]);
+  await openExercise('Press de banca');
+  await press('Agregar serie');
+  await chooseSet(1);
+  await press('Completar serie 1');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 89 });
+  await chooseSet(2);
+  await press('Quitar serie');
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  expect(listScheduledAlerts()).toEqual([]);
+
+  await press('Agregar serie');
+  await press('Agregar serie');
+  await press('Completar serie 3');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 89 });
+  finishElsewhere();
+  await act(async () => leaveAndReturnToApp());
+  await wait(1);
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  expect(listScheduledAlerts()).toEqual([]);
+  await wait(300);
+  expect(countPlayedSounds()).toBe(0);
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
@@ -159,6 +189,22 @@ async function addExercise({ name, rest, setCount }: ExerciseValues) {
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
+}
+
+async function chooseSet(position: number) {
+  await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^Serie ${position}, `) }));
+}
+
+/** This device was restored: another one finished its open workout, with every set done. */
+function finishElsewhere() {
+  const [workout] = readFromDatabase('SELECT * FROM workouts') as typeof serverWorkouts;
+  const finishedAt = new Date().toISOString();
+  serverWorkouts.push({ ...workout, finished_at: finishedAt });
+  serverWorkoutExercises.push(
+    ...(readFromDatabase('SELECT * FROM workout_exercises') as typeof serverWorkoutExercises),
+  );
+  const sets = readFromDatabase('SELECT * FROM workout_sets') as typeof serverWorkoutSets;
+  serverWorkoutSets.push(...sets.map((set) => ({ ...set, reps: 9, completed_at: finishedAt })));
 }
 
 function expectOnlySound(alert: { body: string; secondsLeft: number }) {
