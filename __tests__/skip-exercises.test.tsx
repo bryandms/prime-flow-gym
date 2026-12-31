@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testin
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
 import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
@@ -84,6 +84,35 @@ it('does not skip without a reason', async () => {
   expect(exerciseLabels()).toEqual(['Press de banca, 1 serie, Pendiente']);
 });
 
+it('keeps the exercise pending when cancelling or when saving fails', async () => {
+  const errorMessage = 'No se pudo omitir el ejercicio. Inténtalo de nuevo.';
+  await openWorkout([{ name: 'Press de banca', setCount: 1 }]);
+  await openExercise('Press de banca');
+  await press('Omitir');
+  await chooseReason('Equipo ocupado');
+  await press('Cancelar');
+  expect(screen.queryByRole('header', { name: 'Omitir Press de banca' })).not.toBeOnTheScreen();
+  expect(setLabels()).toEqual(['Serie 1, 12 reps × 20 kg, Ahora']);
+
+  await press('Omitir');
+  expect(reasonOptions().map(([, isChosen]) => isChosen)).toEqual([false, false, false, false]);
+  await chooseReason('Otro motivo');
+  await fireEvent.changeText(notesInput(), 'Me dolía el hombro');
+  const allowIncidents = rejectIncidents('INSERT');
+  await press('Omitir ejercicio');
+  expect(screen.getByText(errorMessage)).toBeOnTheScreen();
+  expect(reasonOptions()[3]).toEqual(['Otro motivo', true]);
+  expect(notesInput()).toHaveDisplayValue('Me dolía el hombro');
+  await press('Cancelar');
+  await press('Volver');
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 serie, Pendiente']);
+
+  allowIncidents();
+  await openExercise('Press de banca');
+  await skipOpenExercise('Otro motivo');
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 serie, Omitido']);
+});
+
 type ExerciseValues = { name: string; setCount: number; rest?: '1:30' };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set is 12 × 20 kg. */
@@ -128,6 +157,24 @@ async function reopenWorkout() {
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
+}
+
+/** Returns to the list of exercises. */
+async function skipOpenExercise(reason: string, notes = '') {
+  await press('Omitir');
+  await chooseReason(reason);
+  await fireEvent.changeText(notesInput(), notes);
+  await press('Omitir ejercicio');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+/** Makes those changes fail, until the returned function is called. */
+function rejectIncidents(change: 'INSERT' | 'DELETE') {
+  runOnDatabase(`
+    CREATE TRIGGER reject_incidents BEFORE ${change} ON workout_incidents
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+  return () => runOnDatabase('DROP TRIGGER reject_incidents');
 }
 
 async function chooseReason(name: string) {

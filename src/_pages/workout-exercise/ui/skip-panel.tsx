@@ -29,12 +29,18 @@ export function SkipPanel({ exercise: { id, name }, onSkipped, onCancel }: SkipP
   const database = useSQLiteContext();
   const {
     control,
-    formState: { isSubmitting },
+    formState: { errors, isSubmitting },
     handleSubmit,
+    setError,
   } = useForm({ resolver: zodResolver(skipSchema), defaultValues: { notes: '' } });
 
   const skip = handleSubmit(async (incident) => {
-    await skipExercise(database, { id, ...incident });
+    try {
+      await skipExercise(database, { id, ...incident });
+    } catch {
+      setError('root', { message: 'No se pudo omitir el ejercicio. Inténtalo de nuevo.' });
+      return;
+    }
     onSkipped();
   });
 
@@ -76,6 +82,7 @@ export function SkipPanel({ exercise: { id, name }, onSkipped, onCancel }: SkipP
           )}
         />
       </ScrollView>
+      {errors.root && <ErrorMessage message={errors.root.message} />}
       <Button label="Omitir ejercicio" isLoading={isSubmitting} onPress={skip} />
       <Button label="Cancelar" variant="plain" onPress={cancelUnlessSaving} />
     </BottomPanel>
