@@ -2,12 +2,19 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
-import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import {
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 import { returnToVersionWithoutRest } from '../test-support/previous-versions';
 import { startSignedIn } from '../test-support/secure-store';
 import {
   serverPlannedSets,
   serverRoutineExercises,
+  serverWorkoutExercises,
+  serverWorkoutSets,
+  serverWorkouts,
   startSupabaseServer,
 } from '../test-support/supabase-server';
 
@@ -303,6 +310,26 @@ it('does not start a rest for the pending sets of a previous workout', async () 
   expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
 });
 
+it('hides the rest when the workout was finished on another device', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+
+  finishElsewhere();
+  await returnToApp();
+
+  await waitFor(() =>
+    expect(setLabels()).toEqual(['Serie 1, 9 reps, Hecha', 'Serie 2, 9 reps, Hecha']),
+  );
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  await press('Volver');
+  expect(
+    screen.getByRole('button', { name: 'Press de banca, 2 de 2 series, Hecho' }),
+  ).toBeOnTheScreen();
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+});
+
 it('ends the rest when removing the last pending set of the workout', async () => {
   await openWorkout([
     { name: 'Press de banca', rest: '1:30', setCount: 1 },
@@ -557,6 +584,18 @@ async function openExercise(name: string) {
 
 async function chooseSet(position: number) {
   await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^Serie ${position}, `) }));
+}
+
+/** This device was restored: another one finished its open workout, with every set done. */
+function finishElsewhere() {
+  const [workout] = readFromDatabase('SELECT * FROM workouts') as typeof serverWorkouts;
+  serverWorkouts.push({ ...workout, finished_at: new Date().toISOString() });
+  serverWorkoutExercises.push(
+    ...(readFromDatabase('SELECT * FROM workout_exercises') as typeof serverWorkoutExercises),
+  );
+  const sets = readFromDatabase('SELECT * FROM workout_sets') as typeof serverWorkoutSets;
+  const result = { reps: 9, completed_at: new Date().toISOString() };
+  serverWorkoutSets.push(...sets.map((set) => ({ ...set, ...result })));
 }
 
 function expectEndedRest() {
