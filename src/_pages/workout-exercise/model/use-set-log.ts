@@ -1,11 +1,13 @@
 import { usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
+import { useFieldArray } from 'react-hook-form';
 
 import { setSchema, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 
 import { addSet } from '../api/add-set';
+import { removeSet } from '../api/remove-set';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
 import { toSetInput, toSetsInput } from './to-sets-input';
 
@@ -28,6 +30,7 @@ export function useSetLog(
 ) {
   const database = useSQLiteContext();
   const form = useSetsForm(toSetsInput(sets));
+  const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
   const [chosenSetId, setChosenSetId] = useState<string>();
   const [hasSaveFailed, setHasSaveFailed] = useState(false);
   const lastSaveTime = useRef(-Infinity);
@@ -88,9 +91,18 @@ export function useSetLog(
   function addExtraSet() {
     return runSave(async () => {
       const id = await addSet(database, exerciseId);
-      form.setValue(`sets.${sets.length}`, toSetInput(sets[sets.length - 1]));
+      append(toSetInput(sets[sets.length - 1]));
       await onSaved();
       setChosenSetId(id);
+    });
+  }
+
+  function removeCurrentSet() {
+    return runSave(async () => {
+      await removeSet(database, sets[currentIndex].id);
+      await onSaved();
+      remove(currentIndex);
+      setChosenSetId(undefined);
     });
   }
 
@@ -117,5 +129,6 @@ export function useSetLog(
     saveCurrentSet,
     markCurrentSetAsNotDone,
     addExtraSet,
+    removeCurrentSet,
   };
 }

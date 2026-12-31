@@ -13,11 +13,11 @@ export async function addSet(database: SQLiteDatabase, workoutExerciseId: string
     database.runAsync(
       `INSERT INTO workout_sets
          (id, workout_exercise_id, position, planned_reps, planned_weight, weight_unit,
-          created_at, updated_at)
+          is_extra, created_at, updated_at)
        SELECT $id, last_set.workout_exercise_id, last_set.position + 1,
          iif(last_set.completed_at IS NULL, last_set.planned_reps, last_set.reps),
          iif(last_set.completed_at IS NULL, last_set.planned_weight, last_set.weight),
-         last_set.weight_unit, $now, $now
+         last_set.weight_unit, 1, $now, $now
        FROM workout_sets AS last_set
        JOIN workout_exercises ON workout_exercises.id = last_set.workout_exercise_id
        JOIN workouts ON workouts.id = workout_exercises.workout_id

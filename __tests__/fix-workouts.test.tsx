@@ -199,6 +199,46 @@ it('adds a set with the values of the last one', async () => {
   expect(await screen.findByText('Última vez: 8 reps × 27,5 kg')).toBeOnTheScreen();
 });
 
+it('removes an extra set that is not done', async () => {
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await press('Completar serie 2');
+  await press('Agregar serie');
+  await press('Agregar serie');
+  await writeSet({ reps: '6' });
+
+  await chooseSet(3);
+  await press('Quitar serie');
+
+  const labels = [
+    'Serie 1, 12 reps × 20 kg, Hecha',
+    'Serie 2, 10 reps × 25 kg, Hecha',
+    'Serie 3, 10 reps × 25 kg, Ahora',
+  ];
+  await waitFor(() => expect(setLabels()).toEqual(labels));
+  expect(shownValues()).toEqual({ reps: '6', weight: '25' });
+  // The last results and the backup use the position.
+  expect(readFromDatabase('SELECT position FROM workout_sets ORDER BY position')).toEqual([
+    { position: 1 },
+    { position: 2 },
+    { position: 3 },
+  ]);
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual(labels);
+
+  await press('Completar serie 3');
+  await chooseSet(3);
+  expect(screen.queryByRole('button', { name: 'Quitar serie' })).not.toBeOnTheScreen();
+  await press('Marcar como no hecha');
+  await press('Quitar serie');
+  await waitFor(() => expect(setLabels()).toEqual(labels.slice(0, 2)));
+  expect(screen.getByText('1 de 1 ejercicios completados')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Elegir otro ejercicio' })).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');

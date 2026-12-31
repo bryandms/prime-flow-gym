@@ -33,10 +33,12 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     saveCurrentSet,
     markCurrentSetAsNotDone,
     addExtraSet,
+    removeCurrentSet,
   } = useSetLog(exercise, options);
-  const isCorrecting = sets[currentIndex] && sets[currentIndex].completedAt !== null;
+  const currentSet = currentIndex === -1 ? undefined : sets[currentIndex];
+  const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
   const lastResults = useLastResults(exercise);
-  const lastResult = lastResults.find(({ setId }) => setId === sets[currentIndex]?.id);
+  const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
@@ -74,13 +76,13 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           </View>
         </View>
       </ScrollView>
-      {currentIndex === -1 ? (
+      {!currentSet ? (
         <Button label="Elegir otro ejercicio" onPress={() => pressButton(() => router.back())} />
       ) : (
         <>
           {lastResult && <LastResultLabel result={lastResult} />}
           <SetFields
-            key={currentIndex}
+            key={currentSet.id}
             form={form}
             index={currentIndex}
             onEdit={editUnlessSaving}
@@ -92,15 +94,22 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             />
           )}
           <Button
-            label={isCorrecting ? 'Guardar corrección' : `Completar serie ${currentIndex + 1}`}
+            label={isCompleted ? 'Guardar corrección' : `Completar serie ${currentIndex + 1}`}
             isLoading={options.isSaving}
             onPress={() => pressButton(saveCurrentSet)}
           />
-          {isCorrecting && (
+          {isCompleted && (
             <Button
               label="Marcar como no hecha"
               variant="plain"
               onPress={() => pressButton(markCurrentSetAsNotDone)}
+            />
+          )}
+          {!isCompleted && currentSet.isExtra && (
+            <Button
+              label="Quitar serie"
+              variant="plain"
+              onPress={() => pressButton(removeCurrentSet)}
             />
           )}
         </>
