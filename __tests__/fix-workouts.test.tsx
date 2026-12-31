@@ -537,6 +537,77 @@ it('does not offer changes in a workout that is already finished', async () => {
   expect(screen.queryByRole('button', { name: 'Descartar entrenamiento' })).not.toBeOnTheScreen();
 });
 
+it('ignores a second press right after changing the sets', async () => {
+  await openAppWithRoutine([flyes]);
+  await startWorkout();
+  await openExercise('Aperturas');
+  await press('Completar serie 1');
+
+  await tap('Agregar serie');
+  await waitFor(() => expect(setLabels()).toHaveLength(2));
+  await tap('Agregar serie');
+  await letPauseEnd();
+  expect(setLabels()).toEqual(['Serie 1, 15 reps, Hecha', 'Serie 2, 15 reps, Ahora']);
+
+  await press('Completar serie 2');
+  await chooseSet(2);
+  await writeSet({ reps: '9' });
+  // The other button is pressed while the correction is being saved.
+  const resumeQueries = pauseQueries();
+  await tap('Guardar corrección');
+  await tap('Marcar como no hecha');
+  await act(async () => resumeQueries());
+  await letPauseEnd();
+  expect(setLabels()).toEqual(['Serie 1, 15 reps, Hecha', 'Serie 2, 9 reps, Hecha']);
+
+  await chooseSet(2);
+  await tap('Marcar como no hecha');
+  // The button that takes its place.
+  await tap('Quitar serie');
+  await letPauseEnd();
+  expect(setLabels()).toEqual(['Serie 1, 15 reps, Hecha', 'Serie 2, 15 reps, Ahora']);
+
+  await press('Agregar serie');
+  expect(setLabels()).toHaveLength(3);
+  await tap('Quitar serie');
+  await waitFor(() => expect(setLabels()).toHaveLength(2));
+  await tap('Quitar serie');
+  await letPauseEnd();
+  expect(setLabels()).toEqual(['Serie 1, 15 reps, Hecha', 'Serie 2, 15 reps, Ahora']);
+});
+
+it('changes nothing when the workout was finished under the open screen', async () => {
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await press('Agregar serie');
+
+  runOnDatabase("UPDATE workouts SET finished_at = '2026-12-28T10:00:00.000Z'");
+  const finishedRows = readWorkoutRows();
+  await press('Agregar serie');
+  expect(
+    await screen.findByText('No se pudo agregar la serie. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(readWorkoutRows()).toEqual(finishedRows);
+  await press('Quitar serie');
+  expect(
+    await screen.findByText('No se pudo quitar la serie. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(readWorkoutRows()).toEqual(finishedRows);
+
+  // The list of exercises reads the workout when it opens, so it finishes after that.
+  runOnDatabase('UPDATE workouts SET finished_at = NULL');
+  await press('Volver');
+  runOnDatabase("UPDATE workouts SET finished_at = '2026-12-28T10:00:00.000Z'");
+  await press('Descartar entrenamiento');
+  await confirm('Descartar entrenamiento');
+  expect(
+    await screen.findByText('No se pudo descartar el entrenamiento. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(readWorkoutRows()).toEqual(finishedRows);
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -645,6 +716,21 @@ function setLabels() {
 
 function readCompletionDates() {
   return readFromDatabase('SELECT completed_at FROM workout_sets ORDER BY id');
+}
+
+function readWorkoutRows() {
+  return ['workouts', 'workout_exercises', 'workout_sets'].map((table) =>
+    readFromDatabase(`SELECT * FROM ${table} ORDER BY id`),
+  );
+}
+
+/** Without waiting for the time when the buttons ignore presses. */
+async function tap(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name }));
+}
+
+async function letPauseEnd() {
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
 }
 
 /** Lets a save end, and also the time when the buttons ignore presses after it. */
