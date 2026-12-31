@@ -8,7 +8,15 @@ import {
   type WorkoutExercise,
 } from '@/entities/workout';
 import { RestBar, RestError, RestPanel, useRestTimer } from '@/features/rest-timer';
-import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import {
+  Button,
+  ErrorMessage,
+  colors,
+  fonts,
+  fontSizes,
+  spacing,
+  usePressPause,
+} from '@/shared/ui';
 
 import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
 import { useLastResults } from '../model/use-last-results';
@@ -40,6 +48,8 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     addExtraSet,
     removeCurrentSet,
   } = useSetLog(exercise, { ...options, onCompleted: restTimer.start });
+  // Apart from the pause after a save, when the fields can be edited at once.
+  const pauseAfterSkip = usePressPause();
   const { rest } = workout;
   const restingExercise = workout.exercises.find(({ id }) => id === rest?.exerciseId);
   const isRestingHere = restingExercise?.id === exercise.id;
@@ -51,6 +61,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
 
   function skipRest() {
     pausePresses();
+    pauseAfterSkip.pausePresses();
     restTimer.skip();
   }
 
@@ -78,7 +89,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               set={set}
               isCurrent={!showsRestPanel && index === currentIndex}
               canCorrect={isInProgress}
-              onPress={() => editUnlessSaving(() => chooseSet(index))}
+              onPress={() => pressButton(() => chooseSet(index))}
             />
           ))}
           {isInProgress && (
@@ -126,6 +137,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             form={form}
             index={currentIndex}
             onEdit={editUnlessSaving}
+            onPressStep={pauseAfterSkip.pressUnlessPaused}
           />
           {failedAction === 'save' && (
             <ErrorMessage

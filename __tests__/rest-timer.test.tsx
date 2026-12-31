@@ -176,6 +176,33 @@ it('skips the rest', async () => {
   expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
 });
 
+it('ignores the second press of a double press on the next set when skipping the rest', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 3 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+
+  await tap('Saltar descanso');
+  await tap('Más reps');
+  await tap('Más kg');
+  expect(repsInput()).toHaveProp('value', '12');
+  expect(weightInput()).toHaveProp('value', '');
+  await tap('Menos reps');
+  expect(repsInput()).toHaveProp('value', '12');
+  await chooseSet(3);
+  expect(setLabels()[1]).toBe('Serie 2, 12 reps, Ahora');
+  // Writing is never a second press.
+  await fireEvent.changeText(repsInput(), '10');
+  expect(repsInput()).toHaveProp('value', '10');
+
+  await wait(1);
+  await tap('Más reps');
+  await tap('Más reps');
+  await tap('Más reps');
+  expect(repsInput()).toHaveProp('value', '13');
+  await chooseSet(3);
+  expect(setLabels()[2]).toBe('Serie 3, 12 reps, Ahora');
+});
+
 it('ignores the second press of a double press when skipping the rest in the list', async () => {
   const exerciseLabel = 'Press de banca, 1 de 2 series, En curso';
   await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
@@ -625,6 +652,14 @@ function finishElsewhere() {
   const sets = readFromDatabase('SELECT * FROM workout_sets') as typeof serverWorkoutSets;
   const result = { reps: 9, completed_at: new Date().toISOString() };
   serverWorkoutSets.push(...sets.map((set) => ({ ...set, ...result })));
+}
+
+function repsInput() {
+  return screen.getByLabelText('Repeticiones, toca para escribir');
+}
+
+function weightInput() {
+  return screen.getByLabelText('Peso en kg, toca para escribir');
 }
 
 function expectEndedRest() {
