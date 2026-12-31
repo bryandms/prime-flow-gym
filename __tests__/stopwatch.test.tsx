@@ -853,6 +853,31 @@ it('starts a set to failure without a time, but not with an invalid weight', asy
   expect(setLabels()[1]).toBe('Serie 2, 1:01, Hecha');
 });
 
+it('starts the rest after a set to failure, and lets its time be corrected', async () => {
+  await openWorkout([{ name: 'Plancha', sets: [{ weight: '10' }, { time: '45' }], rest: '1:30' }]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await wait(30);
+  await press('Terminar y guardar 0:31');
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  await press('Saltar descanso');
+
+  await chooseSet(1);
+  expect(timeInput()).toHaveDisplayValue('0:31');
+  expect(weightInput()).toHaveDisplayValue('10');
+  await fireEvent.changeText(timeInput(), '28');
+  await press('Guardar corrección');
+  expect(setLabels()).toEqual(['Serie 1, 0:28 × 10 kg, Hecha', 'Serie 2, 0:45, Ahora']);
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+
+  await chooseSet(1);
+  await press('Marcar como no hecha');
+  expect(setLabels()[0]).toBe('Serie 1, Al fallo × 10 kg, Ahora');
+  await press('Iniciar serie 1');
+  expect(screen.getByText('0:01')).toBeOnTheScreen();
+});
+
 it('keeps workouts and pending changes when updating from the previous version', async () => {
   await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
   const recoverRequests = loseConnection();
