@@ -47,7 +47,7 @@ it('schedules the sound for the end of the rest', async () => {
   };
   expect(listScheduledAlerts()).toEqual([{ ...alert, delivery: 'alarmClock', secondsLeft: 89 }]);
 
-  await screen.unmount();
+  await closeApp();
   await wait(88);
   expect(countPlayedSounds()).toBe(0);
   await wait(1);
@@ -165,10 +165,10 @@ it('removes the notification when the user continues or completes another set', 
   await openWorkout([{ name: 'Press de banca', rest: '0:15', setCount: 4 }]);
   await openExercise('Press de banca');
   await press('Completar serie 1');
-  await screen.unmount();
+  await closeApp();
   await wait(60);
   expect(listShownNotifications()).toEqual([notification]);
-  await renderRouter('./app', { initialUrl: '/' });
+  await reopenApp();
   await press('Continuar entrenamiento');
   await openExercise('Press de banca');
   expect(listShownNotifications()).toEqual([notification]);
@@ -187,6 +187,28 @@ it('removes the notification when the user continues or completes another set', 
   await press('+15 s');
   expect(listShownNotifications()).toEqual([]);
   expectOnlySound({ body: 'Press de banca', secondsLeft: 14 });
+});
+
+it('plays the sound without a banner while the app is open', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '0:15', setCount: 3 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await wait(13);
+  expect(screen.getByText('0:01')).toBeOnTheScreen();
+  expect(countPlayedSounds()).toBe(0);
+
+  await wait(1);
+  expect(screen.getByText('Descanso terminado')).toBeOnTheScreen();
+  expect(countPlayedSounds()).toBe(1);
+  expect(listShownNotifications()).toEqual([]);
+  await wait(300);
+  expect(countPlayedSounds()).toBe(1);
+
+  await press('Continuar');
+  await press('Completar serie 2');
+  await restOutsideApp();
+  expect(countPlayedSounds()).toBe(2);
+  expect(listShownNotifications()).toHaveLength(1);
 });
 
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
@@ -223,6 +245,16 @@ async function addExercise({ name, rest, setCount }: ExerciseValues) {
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
+}
+
+async function closeApp() {
+  await act(async () => leaveApp());
+  await screen.unmount();
+}
+
+async function reopenApp() {
+  returnToApp();
+  await renderRouter('./app', { initialUrl: '/' });
 }
 
 /** The rest ends meanwhile. */

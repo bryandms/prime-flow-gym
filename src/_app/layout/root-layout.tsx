@@ -12,8 +12,10 @@ import { LoadError, colors, spacing } from '@/shared/ui';
 
 import { migrateDatabase } from '../database/migrate-database';
 import { SYNCED_TABLES } from '../database/synced-tables';
+import { playOnlyTheSound } from '../notifications/play-only-the-sound';
 
 registerSyncedTables(SYNCED_TABLES);
+playOnlyTheSound();
 
 export function RootLayout() {
   const isSignedIn = useIsSignedIn();

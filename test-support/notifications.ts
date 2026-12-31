@@ -6,8 +6,11 @@ import type {
   AndroidImportance,
   DateTriggerInput,
   NotificationChannelInput,
+  NotificationBehavior,
   NotificationRequestInput,
 } from 'expo-notifications';
+
+import { isAppInForeground } from './app-state';
 
 export { AndroidImportance } from 'expo-notifications/build/NotificationChannelManager.types';
 export { SchedulableTriggerInputTypes } from 'expo-notifications/build/Notifications.types';
@@ -20,9 +23,18 @@ type ScheduledAlert = Alert & {
 };
 type Channel = NotificationChannelInput & { importance: AndroidImportance };
 
+const SHOW_AND_SOUND: NotificationBehavior = {
+  shouldShowBanner: true,
+  shouldShowList: true,
+  shouldPlaySound: true,
+  shouldSetBadge: true,
+};
+
 const channels = new Map<string, Channel>();
 const scheduledAlerts = new Map<string, ScheduledAlert>();
 const shownNotifications = new Map<string, Alert>();
+// The library does this too in the foreground, until the app says otherwise.
+let handleNotification: () => Promise<NotificationBehavior> = async () => SHOW_AND_SOUND;
 let playedSoundCount = 0;
 let lastIdentifier = 0;
 let schedulingAllowed = Promise.resolve();
@@ -64,6 +76,12 @@ export async function dismissAllNotificationsAsync() {
   shownNotifications.clear();
 }
 
+type Handler = { handleNotification: () => Promise<NotificationBehavior> };
+
+export function setNotificationHandler(handler: Handler) {
+  handleNotification = handler.handleNotification;
+}
+
 export function startWithNotifications() {
   cancelAllScheduledNotificationsAsync();
   channels.clear();
@@ -98,9 +116,13 @@ export function countPlayedSounds() {
   return playedSoundCount;
 }
 
-function deliver(identifier: string) {
+/** The app decides only while it is in the foreground. Android does it all otherwise. */
+async function deliver(identifier: string) {
   const { title, body, channel } = scheduledAlerts.get(identifier)!;
   scheduledAlerts.delete(identifier);
-  shownNotifications.set(identifier, { title, body, channel });
-  playedSoundCount++;
+  const behavior = isAppInForeground() ? await handleNotification() : SHOW_AND_SOUND;
+  if (behavior.shouldShowBanner || behavior.shouldShowList) {
+    shownNotifications.set(identifier, { title, body, channel });
+  }
+  if (behavior.shouldPlaySound) playedSoundCount++;
 }
