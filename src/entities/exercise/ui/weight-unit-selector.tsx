@@ -1,7 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts, fontSizes, opacities, radii, spacing } from '@/shared/ui';
+import { OptionSelector, colors, fonts, fontSizes } from '@/shared/ui';
 import { WEIGHT_UNITS, type WeightUnit } from '@/shared/weight';
+
+const OPTIONS = WEIGHT_UNITS.map((unit) => ({ value: unit, label: unit }));
 
 type WeightUnitSelectorProps = {
   /** Undefined when the sets have different units. */
@@ -13,33 +15,7 @@ export function WeightUnitSelector({ value, onChange }: WeightUnitSelectorProps)
   return (
     <View style={styles.row}>
       <Text style={styles.label}>Unidad de peso</Text>
-      <View
-        accessibilityLabel="Unidad de peso"
-        accessibilityRole="radiogroup"
-        style={styles.options}
-      >
-        {WEIGHT_UNITS.map((unit) => {
-          const isSelected = unit === value;
-          return (
-            <Pressable
-              key={unit}
-              accessibilityLabel={unit}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: isSelected }}
-              onPress={() => onChange(unit)}
-              style={({ pressed }) => [
-                styles.option,
-                isSelected && styles.selectedOption,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.optionLabel, isSelected && styles.selectedOptionLabel]}>
-                {unit}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <OptionSelector label="Unidad de peso" options={OPTIONS} value={value} onChange={onChange} />
     </View>
   );
 }
@@ -55,34 +31,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: fontSizes.body,
     fontWeight: '700',
-  },
-  options: {
-    flexDirection: 'row',
-    gap: spacing.tiny,
-    padding: spacing.tiny,
-    borderRadius: radii.small,
-    backgroundColor: colors.surface,
-  },
-  option: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 44,
-    minHeight: 44,
-    borderRadius: radii.tiny,
-  },
-  selectedOption: {
-    backgroundColor: colors.text,
-  },
-  optionLabel: {
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.body,
-    fontWeight: '700',
-  },
-  selectedOptionLabel: {
-    color: colors.background,
-  },
-  pressed: {
-    opacity: opacities.pressed,
   },
 });
