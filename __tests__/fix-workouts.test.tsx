@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
 import {
   pauseQueries,
@@ -10,7 +10,12 @@ import {
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { serverWorkoutSets, startSupabaseServer } from '../test-support/supabase-server';
+import {
+  listWorkoutUploads,
+  serverWorkoutSets,
+  serverWorkouts,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 type SetValues = { reps: string; weight: string };
 type ExerciseValues = { name: string; sets: SetValues[] };
@@ -423,6 +428,38 @@ it('keeps the workout when the discard is cancelled or fails', async () => {
   expect(await screen.findByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
 });
 
+it('leaves a discarded workout out of the history, the last results and the server', async () => {
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await writeSet({ reps: '11', weight: '22,5' });
+  await press('Completar serie 1');
+  await press('Volver');
+  await finishWorkout();
+  await press('Listo');
+  await waitFor(() => expect(listWorkoutUploads()).toHaveLength(1));
+
+  await startWorkout();
+  await openExercise('Press de banca');
+  await writeSet({ reps: '5', weight: '50' });
+  await press('Completar serie 1');
+  await press('Volver');
+  await press('Descartar entrenamiento');
+  await confirm('Descartar entrenamiento');
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+  await returnToApp();
+
+  expect(listWorkoutUploads()).toHaveLength(1);
+  expect(serverWorkouts).toHaveLength(1);
+  expect(screen.queryByText('Hay cambios sin sincronizar.')).not.toBeOnTheScreen();
+  await press('Historial');
+  expect(await screen.findAllByRole('button', { name: /^Rutina A, / })).toHaveLength(1);
+  await press('Entrenar');
+  await startWorkout();
+  await openExercise('Press de banca');
+  expect(await screen.findByText('Última vez: 11 reps × 22,5 kg')).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -473,6 +510,12 @@ async function finishWorkout() {
 /** The panel can repeat the label of the button that opened it, and is the last one on the screen. */
 async function confirm(name: string) {
   await fireEvent.press(screen.getAllByRole('button', { name }).at(-1)!);
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+/** Lets the sync that starts when returning end. */
+async function returnToApp() {
+  await act(async () => leaveAndReturnToApp());
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
 }
 
