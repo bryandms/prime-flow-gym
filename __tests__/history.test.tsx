@@ -141,6 +141,24 @@ it('loads more workouts when reaching the end', async () => {
   expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
 });
 
+it('keeps the loaded workouts when coming back from one', async () => {
+  await openAppWithManyWorkouts();
+  await openHistory();
+  await screen.findByText('Rutina 45');
+  await scrollTo(1_300);
+  await scrollTo(2_500);
+
+  await fireEvent.press(screen.getByRole('button', { name: /^Rutina 20, / }));
+  await screen.findByText('Fondos');
+  // Only the three queries that reload the list run, so it cannot load another page.
+  const resumeQueries = pauseQueries({ after: 3 });
+  await press('Volver');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(screen.getByRole('button', { name: /^Rutina 20, / })).toBeOnTheScreen();
+  await act(async () => resumeQueries());
+});
+
 it('shows a message when there are no workouts', async () => {
   await openAppOnce();
 
