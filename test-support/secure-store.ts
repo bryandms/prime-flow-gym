@@ -53,6 +53,7 @@ type StoredSession = { access_token: string; refresh_token?: string; expires_at:
 
 function storeSession(session: StoredSession) {
   const user = { id: 'f3b0c1de-0000-4000-8000-000000000001' };
+  storedValues.clear();
   storedValues.set('session', JSON.stringify({ refresh_token: 'refresh-token', user, ...session }));
 }
 

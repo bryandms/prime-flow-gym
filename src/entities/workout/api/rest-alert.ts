@@ -3,21 +3,23 @@ import {
   SchedulableTriggerInputTypes,
   cancelAllScheduledNotificationsAsync,
   dismissAllNotificationsAsync,
-  getNotificationChannelAsync,
   getPermissionsAsync,
   requestPermissionsAsync,
   scheduleNotificationAsync,
   setNotificationChannelAsync,
 } from 'expo-notifications';
+import { getItem, setItem } from 'expo-secure-store';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { createTaskQueue, runInTransaction } from '@/shared/database';
 
 const CHANNEL_ID = 'rest-end';
+const ANSWERED_KEY = 'rest-alert-permission-answered';
 
 type RunningRest = { exerciseName: string; endsAt: string };
 
 const runInTurn = createTaskQueue();
+const openQuestions = new WeakSet<SQLiteDatabase>();
 
 /**
  * Makes the phone sound at the end of the rest as it is saved now, also with the app closed. Call it
@@ -44,24 +46,36 @@ async function replaceAlert(database: SQLiteDatabase) {
   if (granted) await scheduleAlert(rest);
 }
 
-/** Call it when a rest starts. It never fails, like the update. */
+/**
+ * Call it when a rest starts. It asks until the user answers once, because the permission looks
+ * denied before asking too. It never fails, like the update.
+ */
 export async function askForAlertPermission(database: SQLiteDatabase) {
-  await askOnce(database).catch(() => {});
+  if (openQuestions.has(database)) return;
+
+  openQuestions.add(database);
+  await askUnlessAnswered(database).catch(() => {});
+  openQuestions.delete(database);
 }
 
-// The channel shows that it already asked, because the permission looks denied before asking too.
-async function askOnce(database: SQLiteDatabase) {
-  if (await getNotificationChannelAsync(CHANNEL_ID)) return;
+async function askUnlessAnswered(database: SQLiteDatabase) {
+  if (getItem(ANSWERED_KEY) !== null) return;
 
-  // Before the question, which Android does not show without a channel.
+  // Android does not show the question without a channel.
+  await createChannel();
+  await requestPermissionsAsync();
+  setItem(ANSWERED_KEY, 'true');
+  // The rest can have changed or ended while the question was open.
+  await updateRestAlert(database);
+}
+
+/** Changes nothing if it exists, so the user keeps what they chose in the settings of the phone. */
+async function createChannel() {
   await setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Fin del descanso',
     importance: AndroidImportance.HIGH,
     enableVibrate: true,
   });
-  await requestPermissionsAsync();
-  // The rest can have changed or ended while the question was open.
-  await updateRestAlert(database);
 }
 
 // In a transaction of its own, so it never reads a change that is still being saved.
@@ -77,6 +91,7 @@ function findRunningRest(database: SQLiteDatabase) {
 }
 
 async function scheduleAlert({ exerciseName, endsAt }: RunningRest) {
+  await createChannel();
   await scheduleNotificationAsync({
     content: { title: 'Descanso terminado', body: exerciseName },
     trigger: {

@@ -45,7 +45,8 @@ let isBroken = false;
 let schedulingAllowed = Promise.resolve();
 
 export async function setNotificationChannelAsync(id: string, channel: Channel) {
-  channels.set(id, channel);
+  // Only the name of an existing one can change. The rest belongs to the user.
+  channels.set(id, { ...channel, ...channels.get(id), name: channel.name });
   return null;
 }
 
@@ -122,9 +123,12 @@ export function startWithNotifications(permission = { isAllowed: true }) {
   schedulingAllowed = Promise.resolve();
 }
 
-/** Makes asking and scheduling fail from now on. */
+/** Makes asking and scheduling fail, until the returned function is called. */
 export function breakNotifications() {
   isBroken = true;
+  return () => {
+    isBroken = false;
+  };
 }
 
 /** Makes only the next request wait, like a slow phone would, until the returned function is called. */

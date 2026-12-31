@@ -250,14 +250,47 @@ it('asks for permission when the first rest starts, and not before', async () =>
   await press('Completar serie 2');
   expect(countPermissionRequests()).toBe(1);
 
-  // As if it was the first rest, but it ends before the answer.
+  // As if the app was installed again, but the rest ends before the answer.
   await press('Saltar descanso');
+  startSignedIn();
   startWithNotifications({ isAllowed: false });
   await press('Completar serie 3');
   expect(countPermissionRequests()).toBe(1);
   await press('Saltar descanso');
   await answer({ isAccepted: true });
   expect(listScheduledAlerts()).toEqual([]);
+});
+
+it('asks for permission again until the user answers once', async () => {
+  startWithNotifications({ isAllowed: false });
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 7 }]);
+  await openExercise('Press de banca');
+  const repairNotifications = breakNotifications();
+  await completeAndSkip(1);
+  expect(countPermissionRequests()).toBe(0);
+  repairNotifications();
+  await completeAndSkip(2);
+  expect(countPermissionRequests()).toBe(1);
+  // The question is still open.
+  await completeAndSkip(3);
+  expect(countPermissionRequests()).toBe(1);
+
+  await closeApp();
+  await reopenApp();
+  await press('Continuar entrenamiento');
+  await openExercise('Press de banca');
+  await completeAndSkip(4);
+  expect(countPermissionRequests()).toBe(2);
+  await answer({ isAccepted: false });
+  await completeAndSkip(5);
+  expect(countPermissionRequests()).toBe(2);
+
+  // Already answered and allowed, but the phone does not have the channel.
+  startWithNotifications({ isAllowed: true });
+  await press('Completar serie 6');
+  expect(listScheduledAlerts()).toEqual([
+    expect.objectContaining({ channel: 'Fin del descanso', secondsLeft: 89 }),
+  ]);
 });
 
 it('keeps the rest working without permission or when the sound cannot be scheduled', async () => {
@@ -332,6 +365,11 @@ async function addExercise({ name, rest, setCount }: ExerciseValues) {
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
+}
+
+async function completeAndSkip(position: number) {
+  await press(`Completar serie ${position}`);
+  await press('Saltar descanso');
 }
 
 async function answer({ isAccepted }: { isAccepted: boolean }) {
