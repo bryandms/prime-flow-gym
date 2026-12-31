@@ -1,10 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Controller, useForm } from 'react-hook-form';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { WorkoutExercise } from '@/entities/workout';
-import { BottomPanel, Button, TextField, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import {
+  BottomPanel,
+  Button,
+  ErrorMessage,
+  TextField,
+  colors,
+  fonts,
+  fontSizes,
+  spacing,
+} from '@/shared/ui';
 
 import { skipExercise } from '../api/skip-exercise';
 import { NOTES_LIMIT, skipSchema } from '../model/skip-schema';
@@ -44,7 +53,12 @@ export function SkipPanel({ exercise: { id, name }, onSkipped, onCancel }: SkipP
         <Controller
           control={control}
           name="reason"
-          render={({ field }) => <ReasonOptions value={field.value} onChange={field.onChange} />}
+          render={({ field, fieldState }) => (
+            <View>
+              <ReasonOptions value={field.value} onChange={field.onChange} />
+              {fieldState.error && <ErrorMessage message={fieldState.error.message} />}
+            </View>
+          )}
         />
         <Controller
           control={control}

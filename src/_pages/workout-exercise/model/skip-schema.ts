@@ -5,7 +5,7 @@ import { INCIDENT_REASONS } from '@/entities/workout';
 export const NOTES_LIMIT = 500;
 
 export const skipSchema = z.object({
-  reason: z.enum(INCIDENT_REASONS),
+  reason: z.enum(INCIDENT_REASONS, 'Elige un motivo.'),
   notes: z
     .string()
     .trim()

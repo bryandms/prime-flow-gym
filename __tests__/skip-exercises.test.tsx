@@ -68,6 +68,22 @@ it('skips an exercise with a reason and notes, also after reopening the app', as
   await expectSkippedExercise();
 });
 
+it('does not skip without a reason', async () => {
+  await openWorkout([{ name: 'Press de banca', setCount: 1 }]);
+  await openExercise('Press de banca');
+  await press('Omitir');
+  await fireEvent.changeText(notesInput(), 'Vuelve el lunes');
+  await press('Omitir ejercicio');
+  expect(screen.getByText('Elige un motivo.')).toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Omitir Press de banca' })).toBeOnTheScreen();
+
+  await chooseReason('Equipo ocupado');
+  expect(screen.queryByText('Elige un motivo.')).not.toBeOnTheScreen();
+  await press('Cancelar');
+  await press('Volver');
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 serie, Pendiente']);
+});
+
 type ExerciseValues = { name: string; setCount: number; rest?: '1:30' };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set is 12 × 20 kg. */
