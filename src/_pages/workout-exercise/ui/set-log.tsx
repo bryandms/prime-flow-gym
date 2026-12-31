@@ -4,10 +4,12 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-
 import {
   PlatesBar,
   countDoneExercises,
+  findExerciseOfSet,
   type SavedWorkout,
   type WorkoutExercise,
 } from '@/entities/workout';
 import { RestBar, RestError, RestPanel, useRestTimer } from '@/features/rest-timer';
+import { StopwatchBar, useStopwatch } from '@/features/stopwatch';
 import {
   Button,
   ErrorMessage,
@@ -24,6 +26,7 @@ import { useSetLog, type SetLogOptions } from '../model/use-set-log';
 import { LastResultLabel } from './last-result-label';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
+import { SetStopwatch } from './set-stopwatch';
 
 type SetLogProps = SetLogOptions & { workout: SavedWorkout; exercise: WorkoutExercise };
 
@@ -34,6 +37,11 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const isInProgress = workout.finishedAt === null;
   const doneCount = countDoneExercises(workout.exercises);
   const restTimer = useRestTimer({ workoutId: workout.id, onChanged: options.onSaved });
+  const { start: startStopwatch } = useStopwatch({
+    workoutId: workout.id,
+    workout,
+    onChanged: options.onSaved,
+  });
   const {
     form,
     currentIndex,
@@ -44,13 +52,14 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     pausePresses,
     chooseSet,
     saveCurrentSet,
+    startCurrentSet,
     markCurrentSetAsNotDone,
     addExtraSet,
     removeCurrentSet,
-  } = useSetLog(exercise, { ...options, onCompleted: restTimer.start });
+  } = useSetLog(exercise, { ...options, onCompleted: restTimer.start, onStarted: startStopwatch });
   // Apart from the pause after a save, when the fields can be edited at once.
   const pauseAfterSkip = usePressPause();
-  const { rest } = workout;
+  const { rest, stopwatch } = workout;
   const restingExercise = workout.exercises.find(({ id }) => id === rest?.exerciseId);
   const isRestingHere = restingExercise?.id === exercise.id;
   const showsRestPanel = isRestingHere && !isSetChosen;
@@ -63,6 +72,28 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     pausePresses();
     pauseAfterSkip.pausePresses();
     restTimer.skip();
+  }
+
+  const timedExercise = stopwatch && findExerciseOfSet(workout.exercises, stopwatch.setId);
+
+  function openTimedExercise(workoutExerciseId: string) {
+    router.replace({
+      pathname: '/workouts/[id]/exercises/[workoutExerciseId]',
+      params: { id: workout.id, workoutExerciseId },
+    });
+  }
+
+  if (stopwatch && timedExercise?.id === exercise.id) {
+    return (
+      <View style={styles.keyboardArea}>
+        <SetStopwatch
+          workout={workout}
+          exercise={exercise}
+          stopwatch={stopwatch}
+          lastResults={lastResults}
+        />
+      </View>
+    );
   }
 
   return (
@@ -112,6 +143,13 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           )}
         </View>
       </ScrollView>
+      {stopwatch && timedExercise && (
+        <StopwatchBar
+          stopwatch={stopwatch}
+          exerciseName={timedExercise.name}
+          onOpen={() => pressButton(() => openTimedExercise(timedExercise.id))}
+        />
+      )}
       <RestError restTimer={restTimer} />
       {rest && !showsRestPanel && (
         <RestBar
@@ -150,6 +188,13 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             <ErrorMessage
               message="No se pudo quitar la serie. Inténtalo de nuevo."
               style={styles.error}
+            />
+          )}
+          {type !== 'reps' && isInProgress && !isCompleted && (
+            <Button
+              label={`Iniciar serie ${currentIndex + 1}`}
+              isLoading={options.isSaving}
+              onPress={() => pressButton(startCurrentSet)}
             />
           )}
           <Button

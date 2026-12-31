@@ -1,0 +1,73 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+/** The one that counts down a set of the workout in progress. */
+export type Stopwatch = {
+  setId: string;
+  /** In seconds. */
+  target: number;
+  /** What the set is done with. */
+  weight: number | null;
+  /** Null while it is paused. */
+  endsAt: string | null;
+  /** Null while it runs. */
+  millisecondsLeft: number | null;
+};
+
+export type StopwatchRow = {
+  stopwatchSetId: string | null;
+  stopwatchTarget: number;
+  stopwatchWeight: number | null;
+  stopwatchEndsAt: string | null;
+  stopwatchMillisecondsLeft: number | null;
+};
+
+/** For a query on `workouts`. */
+export const STOPWATCH_COLUMNS = `
+  stopwatch_set_id AS stopwatchSetId, stopwatch_target_seconds AS stopwatchTarget,
+  stopwatch_weight AS stopwatchWeight, stopwatch_ends_at AS stopwatchEndsAt,
+  stopwatch_milliseconds_left AS stopwatchMillisecondsLeft`;
+
+export function toStopwatch(row: StopwatchRow): Stopwatch | null {
+  if (row.stopwatchSetId === null) return null;
+  return {
+    setId: row.stopwatchSetId,
+    target: row.stopwatchTarget,
+    weight: row.stopwatchWeight,
+    endsAt: row.stopwatchEndsAt,
+    millisecondsLeft: row.stopwatchMillisecondsLeft,
+  };
+}
+
+/** Null without one, or if the workout is not in progress. */
+export async function findStopwatch(database: SQLiteDatabase, workoutId: string) {
+  const row = await database.getFirstAsync<StopwatchRow>(
+    `SELECT ${STOPWATCH_COLUMNS} FROM workouts WHERE id = ? AND finished_at IS NULL`,
+    [workoutId],
+  );
+  return row && toStopwatch(row);
+}
+
+/** For a transaction. Saves the set with its time, and removes the stopwatch. */
+export async function completeStopwatch(database: SQLiteDatabase, workoutId: string) {
+  const stopwatch = await findStopwatch(database, workoutId);
+  if (!stopwatch) return;
+
+  await database.runAsync(
+    `UPDATE workout_sets
+     SET duration_seconds = $duration, weight = $weight, completed_at = $now, updated_at = $now
+     WHERE id = $setId`,
+    {
+      $setId: stopwatch.setId,
+      $duration: stopwatch.target,
+      $weight: stopwatch.weight,
+      $now: new Date().toISOString(),
+    },
+  );
+  await database.runAsync(
+    `UPDATE workouts
+     SET stopwatch_set_id = NULL, stopwatch_target_seconds = NULL, stopwatch_weight = NULL,
+       stopwatch_ends_at = NULL, stopwatch_milliseconds_left = NULL
+     WHERE id = ?`,
+    [workoutId],
+  );
+}

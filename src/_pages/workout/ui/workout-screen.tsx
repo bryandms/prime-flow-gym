@@ -8,10 +8,12 @@ import {
   ElapsedTime,
   PlatesBar,
   WorkoutLoadError,
+  findExerciseOfSet,
   useWorkout,
 } from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { RestBar, RestError, useRestTimer } from '@/features/rest-timer';
+import { StopwatchBar, useStopwatch } from '@/features/stopwatch';
 import {
   Button,
   ScreenHeader,
@@ -31,6 +33,9 @@ export function WorkoutScreen() {
   const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
   const restTimer = useRestTimer({ workoutId: id, onChanged: loadWorkout });
+  useStopwatch({ workoutId: id, workout, onChanged: loadWorkout });
+  const stopwatch = workout?.stopwatch;
+  const timedExercise = stopwatch && findExerciseOfSet(workout.exercises, stopwatch.setId);
   const restingExercise = workout?.exercises.find(
     (exercise) => exercise.id === workout.rest?.exerciseId,
   );
@@ -94,8 +99,17 @@ export function WorkoutScreen() {
               <DiscardWorkout workoutId={workout.id} pressUnlessPaused={pressUnlessPaused} />
             )}
           </ScrollView>
+          {stopwatch && timedExercise && (
+            <View style={styles.timer}>
+              <StopwatchBar
+                stopwatch={stopwatch}
+                exerciseName={timedExercise.name}
+                onOpen={() => pressUnlessPaused(() => openExercise(timedExercise.id))}
+              />
+            </View>
+          )}
           {workout.rest && (
-            <View style={styles.rest}>
+            <View style={styles.timer}>
               <RestError restTimer={restTimer} />
               <RestBar
                 rest={workout.rest}
@@ -130,7 +144,7 @@ const styles = StyleSheet.create({
     gap: spacing.medium,
     paddingBottom: spacing.medium,
   },
-  rest: {
+  timer: {
     gap: spacing.medium,
     marginBottom: spacing.medium,
   },

@@ -1,0 +1,165 @@
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+
+import { startInForeground } from '../test-support/app-state';
+import { startWithNetwork } from '../test-support/network';
+import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { startWithNotifications } from '../test-support/notifications';
+import { startSignedIn } from '../test-support/secure-store';
+import { startSupabaseServer } from '../test-support/supabase-server';
+
+beforeEach(() => {
+  startWithEmptyDatabase();
+  startSignedIn();
+  startSupabaseServer();
+  startWithNetwork();
+  startInForeground();
+  startWithNotifications();
+});
+
+it('counts down from the target and saves the set at the end', async () => {
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100', weight: '10' }, { time: '45' }] },
+    { name: 'Caminadora', type: 'Cardio', sets: [{ time: '2000' }] },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+
+  // Each press takes one second.
+  expect(screen.getByText('Serie 1 de 2')).toBeOnTheScreen();
+  expect(screen.getByText('0:59')).toBeOnTheScreen();
+  expect(screen.getByText('de 1:00')).toBeOnTheScreen();
+  await wait(21);
+  expect(screen.getByText('0:38')).toBeOnTheScreen();
+  await wait(37);
+  expect(screen.getByText('0:01')).toBeOnTheScreen();
+  await wait(1);
+  expect(screen.queryByText('de 1:00')).not.toBeOnTheScreen();
+  expect(setLabels()).toEqual(['Serie 1, 1:00 × 10 kg, Hecha', 'Serie 2, 0:45, Ahora']);
+
+  await press('Iniciar serie 2');
+  expect(screen.getByText('Serie 2 de 2')).toBeOnTheScreen();
+  expect(screen.getByText('Serie 1: 1:00 × 10 kg completada')).toBeOnTheScreen();
+  await wait(44);
+  await press('Volver');
+
+  await openExercise('Caminadora');
+  await press('Iniciar serie 1');
+  expect(screen.getByText('19:59')).toBeOnTheScreen();
+  await wait(1_199);
+  expect(setLabels()).toEqual(['Serie 1, 20:00, Hecha']);
+});
+
+it('shows the stopwatch in the list and in other exercises', async () => {
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }] },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  expect(screen.queryByText('Cronómetro')).not.toBeOnTheScreen();
+
+  await press('Volver');
+  expect(screen.getByText('Cronómetro')).toBeOnTheScreen();
+  expect(screen.getAllByText('Plancha')).toHaveLength(2);
+  expect(screen.getByText('0:58')).toBeOnTheScreen();
+  await press('Ver');
+  expect(screen.getByText('Serie 1 de 2')).toBeOnTheScreen();
+  expect(screen.getByText('0:57')).toBeOnTheScreen();
+  await press('Volver');
+
+  await openExercise('Fondos');
+  expect(setLabels()).toEqual(['Serie 1, 12 reps, Ahora']);
+  expect(screen.getByText('Cronómetro')).toBeOnTheScreen();
+  expect(screen.getByText('Plancha')).toBeOnTheScreen();
+  expect(screen.getByText('0:56')).toBeOnTheScreen();
+  await press('Ver');
+  expect(screen.getByRole('header', { name: 'Plancha' })).toBeOnTheScreen();
+  expect(screen.getByText('0:55')).toBeOnTheScreen();
+  await press('Volver');
+  expect(screen.getByRole('header', { name: 'Elige un ejercicio' })).toBeOnTheScreen();
+
+  // The set is also saved from the other screens.
+  await wait(54);
+  expect(screen.queryByText('Cronómetro')).not.toBeOnTheScreen();
+  expect(
+    screen.getByRole('button', { name: 'Plancha, 1 de 2 series, En curso' }),
+  ).toBeOnTheScreen();
+  await openExercise('Plancha');
+  await press('Iniciar serie 2');
+  await press('Volver');
+  await openExercise('Fondos');
+  await wait(43);
+  expect(screen.queryByText('Cronómetro')).not.toBeOnTheScreen();
+  await press('Volver');
+  expect(screen.getByRole('button', { name: 'Plancha, 2 de 2 series, Hecho' })).toBeOnTheScreen();
+});
+
+type SetValues = { time: string; weight?: string };
+type ExerciseValues = {
+  name: string;
+  type?: 'Repeticiones' | 'Tiempo' | 'Cardio';
+  /** The time is the number of reps in an exercise of that type. */
+  sets: SetValues[];
+  rest?: '0:15' | '1:30';
+};
+
+/** Creates the routine, starts it and leaves the list of exercises open. */
+async function openWorkout(exercises: ExerciseValues[]) {
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Crear rutina');
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+  await press('Guardar rutina');
+  await press('Editar Rutina A');
+  await screen.findByDisplayValue('Rutina A');
+  for (const exercise of exercises) await addExercise(exercise);
+  await press('Volver');
+  await press('Iniciar Rutina A');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+async function addExercise({ name, type = 'Tiempo', sets, rest }: ExerciseValues) {
+  await press('Agregar ejercicio');
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
+  await fireEvent.press(screen.getByRole('radio', { name: type }));
+  await press('Continuar');
+  await screen.findByRole('header', { name });
+  for (const [index, { time, weight = '' }] of sets.entries()) {
+    const position = index + 1;
+    if (index > 0) await press('Agregar serie');
+    await fireEvent.changeText(screen.getByLabelText(timeLabels[type](position)), time);
+    if (type === 'Cardio') continue;
+    await fireEvent.changeText(screen.getByLabelText(`Peso en kg, serie ${position}`), weight);
+  }
+  if (rest) await press('Más descanso');
+  if (rest === '0:15') {
+    for (let presses = 0; presses < 5; presses++) await press('Menos descanso');
+  }
+  await press('Listo');
+}
+
+const timeLabels = {
+  Repeticiones: (position: number) => `Repeticiones, serie ${position}`,
+  Tiempo: (position: number) => `Tiempo, serie ${position}`,
+  Cardio: () => 'Duración (min:s)',
+};
+
+async function openExercise(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('header', { name });
+}
+
+/** The position, values and status of each set of the open exercise, from top to bottom. */
+function setLabels() {
+  return screen.getAllByLabelText(/^Serie \d+, /).map((set) => set.props.accessibilityLabel);
+}
+
+/** Lets a save end, and also the time when the buttons ignore presses after it. */
+async function press(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name }));
+  await wait(1);
+}
+
+async function wait(seconds: number) {
+  await act(async () => jest.advanceTimersByTimeAsync(seconds * 1_000));
+}

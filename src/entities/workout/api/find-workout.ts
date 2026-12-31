@@ -4,6 +4,7 @@ import type { ExerciseType } from '@/shared/exercise-type';
 import type { WeightUnit } from '@/shared/weight';
 
 import { addExercises, type WorkoutRow } from './add-exercises';
+import { STOPWATCH_COLUMNS, toStopwatch, type Stopwatch, type StopwatchRow } from './stopwatch';
 
 export type WorkoutSet = {
   id: string;
@@ -49,25 +50,38 @@ export type SavedWorkout = Workout & {
   deletedAt: string | null;
   /** Null without one running or ended, and always in a finished workout. */
   rest: Rest | null;
+  /** Null without one, and always in a finished workout. */
+  stopwatch: Stopwatch | null;
 };
 
 type SavedWorkoutRow = WorkoutRow &
+  StopwatchRow &
   Pick<SavedWorkout, 'deletedAt'> & { restExerciseId: string | null; restEndsAt: string | null };
 
 export async function findWorkout(database: SQLiteDatabase, id: string): Promise<SavedWorkout> {
   const row = await database.getFirstAsync<SavedWorkoutRow>(
     `SELECT id, routine_name AS routineName, started_at AS startedAt, finished_at AS finishedAt,
-       deleted_at AS deletedAt, rest_exercise_id AS restExerciseId, rest_ends_at AS restEndsAt
+       deleted_at AS deletedAt, rest_exercise_id AS restExerciseId, rest_ends_at AS restEndsAt,
+       ${STOPWATCH_COLUMNS}
      FROM workouts
      WHERE id = ?`,
     [id],
   );
   if (!row) throw new Error('The workout does not exist.');
-  const { restExerciseId, restEndsAt, ...workoutRow } = row;
-  const [workout] = await addExercises(database, [workoutRow]);
+  const [workout] = await addExercises(database, [
+    {
+      id: row.id,
+      routineName: row.routineName,
+      startedAt: row.startedAt,
+      finishedAt: row.finishedAt,
+    },
+  ]);
+  const { restExerciseId, restEndsAt } = row;
   const isResting = restExerciseId !== null && restEndsAt !== null && row.finishedAt === null;
   return {
     ...workout,
+    deletedAt: row.deletedAt,
     rest: isResting ? { exerciseId: restExerciseId, endsAt: restEndsAt } : null,
+    stopwatch: row.finishedAt === null ? toStopwatch(row) : null,
   };
 }

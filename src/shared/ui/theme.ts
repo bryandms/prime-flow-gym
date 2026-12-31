@@ -28,6 +28,7 @@ export const fontSizes = {
   title: 40,
   display: 52,
   clock: 76,
+  stopwatch: 92,
   hero: 132,
 };
 
