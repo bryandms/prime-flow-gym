@@ -27,7 +27,7 @@ export function listLastResults(database: SQLiteDatabase, workoutExerciseId: str
          JOIN workouts ON workouts.id = past_exercises.workout_id
          WHERE open_exercise.id = $workoutExerciseId
            AND workouts.id <> open_exercise.workout_id
-           AND workouts.finished_at IS NOT NULL
+           AND workouts.finished_at IS NOT NULL AND workouts.deleted_at IS NULL
            AND EXISTS (
              SELECT 1 FROM workout_sets
              WHERE workout_sets.workout_exercise_id = past_exercises.id

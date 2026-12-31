@@ -237,6 +237,31 @@ it('keeps the workout when the deletion is cancelled or fails', async () => {
   expect(await screen.findByText('Aún no tienes entrenamientos.')).toBeOnTheScreen();
 });
 
+it('leaves a deleted workout out of the last results', async () => {
+  await openAppWithRoutine([benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await doWorkout([benchPress]);
+  await openPastWorkout();
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '9', weight: '22,5' });
+  await saveCorrection();
+  await press('Volver');
+  await press('Entrenar');
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
+  await doWorkout([benchPress]);
+  await openHistory();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, martes 29 / }));
+  await screen.findByText('12 × 20 kg, 10 × 25 kg');
+  await press('Eliminar entrenamiento');
+  await confirmDeletion();
+  await press('Entrenar');
+
+  await startWorkout();
+  await openExercise('Press de banca');
+
+  expect(await screen.findByText('Última vez: 9 reps × 22,5 kg')).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
