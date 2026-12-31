@@ -805,7 +805,7 @@ it('asks for the notification permission when the first stopwatch starts', async
 });
 
 it('counts up in a set to failure and saves the time reached', async () => {
-  await openWorkout([{ name: 'Plancha', sets: [{ weight: '10' }, { time: '45' }] }]);
+  await openOlderWorkout([{ name: 'Plancha', sets: [{ weight: '10' }, { time: '45' }] }]);
   await openExercise('Plancha');
   expect(timeInput()).toHaveDisplayValue('');
   expect(screen.getByRole('button', { name: 'Registrar sin cronómetro' })).toBeOnTheScreen();
@@ -830,7 +830,7 @@ it('counts up in a set to failure and saves the time reached', async () => {
 
 it('starts a set to failure without a time, but not with an invalid weight', async () => {
   const weightError = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
-  await openWorkout([{ name: 'Plancha', sets: [{ weight: '10' }, {}] }]);
+  await openOlderWorkout([{ name: 'Plancha', sets: [{ weight: '10' }, {}] }]);
   await openExercise('Plancha');
   await fireEvent.changeText(weightInput(), '1000');
   await press('Iniciar serie 1');
@@ -854,7 +854,9 @@ it('starts a set to failure without a time, but not with an invalid weight', asy
 });
 
 it('starts the rest after a set to failure, and lets its time be corrected', async () => {
-  await openWorkout([{ name: 'Plancha', sets: [{ weight: '10' }, { time: '45' }], rest: '1:30' }]);
+  await openOlderWorkout([
+    { name: 'Plancha', sets: [{ weight: '10' }, { time: '45' }], rest: '1:30' },
+  ]);
   await openExercise('Plancha');
   await press('Iniciar serie 1');
   await wait(30);
@@ -879,7 +881,7 @@ it('starts the rest after a set to failure, and lets its time be corrected', asy
 });
 
 it('pauses and resumes a set to failure without counting the pause', async () => {
-  await openWorkout([{ name: 'Plancha', sets: [{}, { time: '45' }] }]);
+  await openOlderWorkout([{ name: 'Plancha', sets: [{}, { time: '45' }] }]);
   await openExercise('Plancha');
   await press('Iniciar serie 1');
   await wait(20);
@@ -897,6 +899,47 @@ it('pauses and resumes a set to failure without counting the pause', async () =>
   await wait(10);
   await press('Terminar y guardar 0:32');
   expect(setLabels()).toEqual(['Serie 1, 0:32, Hecha', 'Serie 2, 0:45, Ahora']);
+});
+
+it('keeps counting up after reopening the app, in the list and in other exercises', async () => {
+  await openOlderWorkout([
+    { name: 'Plancha', sets: [{ weight: '10' }, { time: '45' }] },
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }] },
+  ]);
+  loseConnection();
+  await act(async () => disconnectNetwork());
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await press('Volver');
+  expect(screen.getByText('Cronómetro')).toBeOnTheScreen();
+  expect(screen.getByText('0:02')).toBeOnTheScreen();
+  await openExercise('Fondos');
+  expect(screen.getByText('Cronómetro')).toBeOnTheScreen();
+  expect(screen.getByText('0:02')).toBeOnTheScreen();
+
+  // The timers of the app stop with the phone locked, but the clock does not.
+  await act(async () => leaveApp());
+  jest.setSystemTime(Date.now() + 120_000);
+  await act(async () => returnToApp());
+  await wait(1);
+  expect(screen.getByText('2:03')).toBeOnTheScreen();
+
+  await closeApp();
+  await wait(10);
+  await reopenWorkout();
+  expect(screen.getByText('2:14')).toBeOnTheScreen();
+  await press('Ver');
+  expect(screen.getByText('Serie 1 de 2')).toBeOnTheScreen();
+  expect(screen.getByText('al fallo')).toBeOnTheScreen();
+  await press('Pausar');
+  await closeApp();
+  await wait(3_600);
+  await reopenWorkout();
+  expect(screen.getByText('En pausa')).toBeOnTheScreen();
+  expect(screen.getByText('2:15')).toBeOnTheScreen();
+  await press('Ver');
+  await press('Terminar y guardar 2:15');
+  expect(setLabels()[0]).toBe('Serie 1, 2:15 × 10 kg, Hecha');
 });
 
 it('keeps workouts and pending changes when updating from the previous version', async () => {
@@ -961,6 +1004,12 @@ async function openWorkout(exercises: ExerciseValues[]) {
   await press('Volver');
   await press('Iniciar Rutina A');
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+/** The clock of the workout is on the screen too, so here it is never the time of the stopwatch. */
+async function openOlderWorkout(exercises: ExerciseValues[]) {
+  await openWorkout(exercises);
+  await wait(7_200);
 }
 
 async function answer(...[value]: Parameters<typeof answerPermissionRequest>) {
