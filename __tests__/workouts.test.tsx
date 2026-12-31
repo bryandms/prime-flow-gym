@@ -1480,6 +1480,7 @@ function startWithPreviousVersion() {
 function returnToVersionWithoutBackup() {
   runOnDatabase(`
     DELETE FROM outbox WHERE table_name IN ('workouts', 'workout_exercises', 'workout_sets');
+    ALTER TABLE workouts DROP COLUMN deleted_at;
     PRAGMA user_version = 10;
   `);
 }

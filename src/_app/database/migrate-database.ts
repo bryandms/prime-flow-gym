@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 11;
+const DATABASE_VERSION = 12;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -36,6 +36,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await queueFinishedWorkouts(database);
       await restartDownloads(database);
     }
+    if (currentVersion < 12) await addWorkoutDeletionDate(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -247,4 +248,8 @@ function queueFinishedWorkouts(database: SQLiteDatabase) {
 // The previous version did not ask for workouts, so its cursor can be after some it never received.
 function restartDownloads(database: SQLiteDatabase) {
   return database.execAsync('UPDATE recoveries SET last_server_seq = 0');
+}
+
+function addWorkoutDeletionDate(database: SQLiteDatabase) {
+  return database.execAsync('ALTER TABLE workouts ADD COLUMN deleted_at TEXT');
 }

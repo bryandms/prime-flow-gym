@@ -14,6 +14,7 @@ import { capitalize } from '@/shared/text';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { describeSets } from '../model/describe-sets';
+import { DeleteWorkout } from './delete-workout';
 
 export function PastWorkoutScreen() {
   const router = useRouter();
@@ -58,6 +59,7 @@ function WorkoutDetail({ workout }: { workout: FinishedWorkout }) {
         ))}
       </View>
       <Text style={styles.note}>Corregir este registro no cambia la rutina.</Text>
+      <DeleteWorkout workoutId={workout.id} />
     </ScrollView>
   );
 }

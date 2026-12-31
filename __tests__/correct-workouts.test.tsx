@@ -181,6 +181,30 @@ it('shows the corrected values as the last result', async () => {
   expect(screen.queryByText(/^Última vez: /)).not.toBeOnTheScreen();
 });
 
+it('deletes a past workout after confirming', async () => {
+  await openAppWithRoutine([benchPress]);
+  await doWorkout([benchPress]);
+  await doWorkout([]);
+  await openHistory();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, .*, 2 series$/ }));
+  await screen.findByRole('header', { name: 'Rutina A' });
+
+  await press('Eliminar entrenamiento');
+  expect(
+    await screen.findByRole('header', { name: '¿Eliminar este entrenamiento?' }),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('No podrás recuperarlo.')).toBeOnTheScreen();
+  await confirmDeletion();
+
+  await screen.findByTestId('workout-list');
+  expect(screen.getAllByRole('button', { name: /^Rutina A, / })).toHaveLength(1);
+  expect(screen.getByRole('button', { name: /, 0 series, / })).toBeOnTheScreen();
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  await openHistory();
+  expect(await screen.findAllByRole('button', { name: /^Rutina A, / })).toHaveLength(1);
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -264,6 +288,11 @@ async function writeSet(position: number, { reps, weight }: Partial<SetValues>) 
 async function saveCorrection() {
   await press('Listo');
   await screen.findByRole('header', { name: 'Historial' });
+}
+
+/** The panel repeats the label of the button that opened it, and is the last one on the screen. */
+async function confirmDeletion() {
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Eliminar entrenamiento' }).at(-1)!);
 }
 
 function repsInput(position: number) {
