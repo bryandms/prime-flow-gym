@@ -233,6 +233,39 @@ it('shows the sets done and not done of a past workout', async () => {
   expect(await workoutLabels()).toHaveLength(1);
 });
 
+it('keeps a past workout unchanged when its routine changes', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress, flyes]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await startWorkout('Rutina A');
+  await completeExercise(benchPress);
+  await completeExercise(flyes);
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+
+  await press('Editar Rutina A');
+  await openExerciseEditor('Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '5');
+  await press('Quitar serie 2');
+  await press('Listo');
+  await openExerciseEditor('Aperturas');
+  await press('Quitar ejercicio');
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Rutina B');
+  await press('Guardar rutina');
+  expect(await screen.findByText('Rutina B')).toBeOnTheScreen();
+  expect(screen.getByText('1 ejercicio, 1 serie')).toBeOnTheScreen();
+
+  await openHistory();
+  expect(await workoutLabels()).toEqual([
+    expect.stringMatching(/^Rutina A, lunes 28 de diciembre, .*, 3 series$/),
+  ]);
+  await openPastWorkout(/^Rutina A, /);
+  expect(exerciseResults()).toEqual([
+    ['Press de banca', '12 × 20 kg, 10 × 25 kg'],
+    ['Aperturas', '15 reps'],
+  ]);
+});
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -272,6 +305,11 @@ async function completeExercise({ name, sets }: ExerciseValues) {
   for (const index of sets.keys()) await completeSet(index + 1);
   await press('Elegir otro ejercicio');
   await screen.findByRole('button', { name: new RegExp(`^${name}, .*Hecho$`) });
+}
+
+async function openExerciseEditor(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('button', { name: 'Quitar ejercicio' });
 }
 
 async function openExercise(name: string) {
