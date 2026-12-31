@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { countSecondsDone } from '../model/stopwatch-time';
 import { replaceRest } from './replace-rest';
 
 /** The one that counts down a set of the workout in progress. */
@@ -50,7 +51,7 @@ export async function findStopwatch(database: SQLiteDatabase, workoutId: string)
 }
 
 /**
- * For a transaction. Saves the set with its time, removes the stopwatch and starts the rest. Returns
+ * For a transaction. Saves the set with the time done, removes the stopwatch and starts the rest. Returns
  * whether there is a rest.
  */
 export async function completeStopwatch(database: SQLiteDatabase, workoutId: string) {
@@ -64,7 +65,7 @@ export async function completeStopwatch(database: SQLiteDatabase, workoutId: str
      WHERE id = $setId`,
     {
       $setId: stopwatch.setId,
-      $duration: stopwatch.target,
+      $duration: countSecondsDone(stopwatch),
       $weight: stopwatch.weight,
       $now: now,
     },

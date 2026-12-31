@@ -229,6 +229,37 @@ it('pauses and resumes without counting the pause', async () => {
   expect(setLabels()).toEqual(['Serie 1, 1:00, Hecha', 'Serie 2, 0:45, Ahora']);
 });
 
+it('saves the time done when finishing early', async () => {
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100', weight: '10' }, { time: '45' }], rest: '1:30' },
+    { name: 'Caminadora', type: 'Cardio', sets: [{ time: '2000' }] },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await wait(10);
+  await press('Pausar');
+  await wait(300);
+  await press('Reanudar');
+  await wait(10);
+  // Eleven seconds before the pause, which starts at once, and eleven after it.
+  await tap('Terminar y guardar 0:22');
+  // The second press of a double press falls on the rest.
+  await wait(0);
+  await tap('Saltar descanso');
+  await wait(1);
+  expect(setLabels()).toEqual(['Serie 1, 0:22 × 10 kg, Hecha', 'Serie 2, 0:45, Pendiente']);
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+
+  // While paused too, and a set never has less than a second.
+  await press('Volver');
+  await openExercise('Caminadora');
+  await tap('Iniciar serie 1');
+  await wait(0.6);
+  await press('Pausar');
+  await press('Terminar y guardar 0:01');
+  expect(setLabels()).toEqual(['Serie 1, 0:01, Hecha']);
+});
+
 it('shows the stopwatch in the list and in other exercises', async () => {
   await openWorkout([
     { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
