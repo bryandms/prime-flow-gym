@@ -381,6 +381,46 @@ it('shows the stopwatch in the list and in other exercises', async () => {
   expect(screen.getByRole('button', { name: 'Plancha, 2 de 2 series, Hecho' })).toBeOnTheScreen();
 });
 
+it('allows only one stopwatch at a time', async () => {
+  const message = 'Ya hay un cronómetro en marcha.';
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
+    { name: 'Lateral', sets: [{ time: '30' }, { time: '30' }, { time: '20' }] },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await press('Volver');
+  await openExercise('Lateral');
+  expect(screen.queryByText(message)).not.toBeOnTheScreen();
+  await press('Iniciar serie 1');
+  expect(screen.getByText(message)).toBeOnTheScreen();
+  expect(screen.getByText('Plancha')).toBeOnTheScreen();
+  expect(screen.getByText('0:57')).toBeOnTheScreen();
+  await press('Registrar sin cronómetro');
+  expect(setLabels()[0]).toBe('Serie 1, 0:30, Hecha');
+  expect(screen.getByText('Cronómetro')).toBeOnTheScreen();
+
+  await press('Ver');
+  await press('Pausar');
+  await press('Volver');
+  await openExercise('Lateral');
+  await press('Iniciar serie 2');
+  expect(screen.getByText(message)).toBeOnTheScreen();
+  expect(screen.getByText('En pausa')).toBeOnTheScreen();
+
+  await press('Ver');
+  await press('Reanudar');
+  await press('Volver');
+  await openExercise('Lateral');
+  await press('Iniciar serie 2');
+  expect(screen.getByText(message)).toBeOnTheScreen();
+  await wait(60);
+  expect(screen.queryByText(message)).not.toBeOnTheScreen();
+  await press('Iniciar serie 2');
+  expect(screen.getByText('Serie 2 de 3')).toBeOnTheScreen();
+  expect(screen.getByText('0:29')).toBeOnTheScreen();
+});
+
 type SetValues = { time: string; weight?: string };
 type ExerciseValues = {
   name: string;

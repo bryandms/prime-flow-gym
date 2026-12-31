@@ -162,7 +162,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           )}
         </View>
       </ScrollView>
-      <StopwatchError controls={stopwatchControls} />
+      {stopwatchControls.failure === 'save' && <StopwatchError controls={stopwatchControls} />}
       {stopwatch && timedExercise && (
         <StopwatchBar
           stopwatch={stopwatch}
@@ -210,6 +210,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               style={styles.error}
             />
           )}
+          {stopwatchControls.failure !== 'save' && <StopwatchError controls={stopwatchControls} />}
           {canUseStopwatch && (
             <Button
               label={`Iniciar serie ${currentIndex + 1}`}

@@ -20,11 +20,11 @@ type StopwatchOptions = {
 
 export type TimedSet = Pick<Stopwatch, 'setId' | 'target' | 'weight'>;
 
-/** What failed: changing the stopwatch, or saving its set. */
-type FailedAction = 'change' | 'save';
+/** Why it failed: another one is running, it could not change, or its set was not saved. */
+type FailureReason = 'busy' | 'change' | 'save';
 
 /** The message goes away when the stopwatch changes, also from another screen. */
-type Failure = { action: FailedAction; endsAt: string | null };
+type Failure = { reason: FailureReason; endsAt: string | null };
 
 export type StopwatchControls = ReturnType<typeof useStopwatch>;
 
@@ -47,21 +47,28 @@ export function useStopwatch({ workoutId, workout, onChanged }: StopwatchOptions
   }, [hasEnded, isFocused]);
 
   /** Returns whether it was saved. */
-  async function run(action: FailedAction, saveChange: () => Promise<void>) {
+  async function run(reason: FailureReason, saveChange: () => Promise<void>) {
     setLastFailure(undefined);
     const isSaved = await saveChange().then(
       () => true,
       () => false,
     );
-    if (!isSaved) setLastFailure({ action, endsAt });
+    if (!isSaved) setLastFailure({ reason, endsAt });
     await onChanged();
     return isSaved;
   }
 
+  async function start(timedSet: TimedSet) {
+    if (stopwatch) {
+      setLastFailure({ reason: 'busy', endsAt });
+      return false;
+    }
+    return run('change', () => startStopwatch(database, { workoutId, ...timedSet }));
+  }
+
   return {
-    failure: lastFailure?.endsAt === endsAt ? lastFailure.action : undefined,
-    start: (timedSet: TimedSet) =>
-      run('change', () => startStopwatch(database, { workoutId, ...timedSet })),
+    failure: lastFailure?.endsAt === endsAt ? lastFailure.reason : undefined,
+    start,
     pause: () => run('change', () => pauseStopwatch(database, workoutId)),
     resume: () => run('change', () => resumeStopwatch(database, workoutId)),
     finish: () => run('save', () => finishStopwatch(database, workoutId)),
