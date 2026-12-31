@@ -1368,6 +1368,28 @@ it('keeps the unit used last time', async () => {
   expect(setValues()).toEqual({ reps: '12', weight: '20', weightUnit: 'kg' });
 });
 
+it('updates the last result when a later workout is downloaded', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  jest.setSystemTime(new Date('2026-12-28T13:00:00.000Z'));
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11', weight: '22,5' });
+  await returnToExercises();
+  await finishWithPendingExercises();
+  await press('Listo');
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  expect(await screen.findByText('Última vez: 11 reps × 22,5 kg')).toBeOnTheScreen();
+
+  backUpWorkoutElsewhere();
+  // One hour after the local one, although as text it goes before.
+  Object.assign(serverWorkouts.at(-1)!, { finished_at: '2026-12-28T08:00:00-06:00' });
+  await returnToApp();
+
+  expect(await screen.findByText('Última vez: 8 reps × 40 kg')).toBeOnTheScreen();
+  expect(setValues()).toEqual({ reps: '12', weight: '20', weightUnit: 'kg' });
+});
+
 it('shows the date in the summary of a workout from another day', async () => {
   await openAppWithRoutine('Rutina A', [benchPress]);
   jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
