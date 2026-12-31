@@ -1,18 +1,16 @@
 import { usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useFieldArray } from 'react-hook-form';
 
 import { setSchema, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
+import { usePressPause } from '@/shared/ui';
 
 import { addSet } from '../api/add-set';
 import { removeSet } from '../api/remove-set';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
 import { toSetInput, toSetsInput } from './to-sets-input';
-
-/** Longer than the time between the two taps of a double tap. */
-const PAUSE_AFTER_SAVING = 500;
 
 /** What can fail. Correcting a set or marking it as not done also saves it. */
 type SetAction = 'save' | 'add' | 'remove';
@@ -41,7 +39,7 @@ export function useSetLog(
   const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
   const [chosenSetId, setChosenSetId] = useState<string>();
   const [failedAction, setFailedAction] = useState<SetAction>();
-  const lastSaveTime = useRef(-Infinity);
+  const { pausePresses, pressUnlessPaused } = usePressPause();
   usePreventRemove(isSaving, () => {});
 
   const chosenIndex = sets.findIndex(({ id }) => id === chosenSetId);
@@ -55,13 +53,7 @@ export function useSetLog(
 
   // The buttons change after each save, so a second tap would do what the next one says.
   function pressButton(action: () => void) {
-    const timeSinceSave = performance.now() - lastSaveTime.current;
-    if (!isSaving && timeSinceSave >= PAUSE_AFTER_SAVING) action();
-  }
-
-  /** For a button that another one replaces without saving a set. */
-  function pauseButtons() {
-    lastSaveTime.current = performance.now();
+    if (!isSaving) pressUnlessPaused(action);
   }
 
   function chooseSet(index: number) {
@@ -126,7 +118,7 @@ export function useSetLog(
     setFailedAction(undefined);
     try {
       await save();
-      pauseButtons();
+      pausePresses();
     } catch {
       setFailedAction(action);
     } finally {
@@ -142,7 +134,8 @@ export function useSetLog(
     failedAction,
     editUnlessSaving,
     pressButton,
-    pauseButtons,
+    /** For a button that another one replaces without saving a set. */
+    pausePresses,
     chooseSet,
     saveCurrentSet,
     markCurrentSetAsNotDone,

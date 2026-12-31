@@ -33,7 +33,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     failedAction,
     editUnlessSaving,
     pressButton,
-    pauseButtons,
+    pausePresses,
     chooseSet,
     saveCurrentSet,
     markCurrentSetAsNotDone,
@@ -50,7 +50,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
 
   function skipRest() {
-    pauseButtons();
+    pausePresses();
     restTimer.skip();
   }
 
