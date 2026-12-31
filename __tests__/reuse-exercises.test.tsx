@@ -19,9 +19,11 @@ import {
   serverExercises,
   serverPlannedSets,
   serverRoutineExercises,
+  serverRoutines,
   startSupabaseServer,
 } from '../test-support/supabase-server';
 
+const ALREADY_IN_ROUTINE = 'Este ejercicio ya está en la rutina.';
 const NO_MATCHES = 'Ningún ejercicio coincide con la búsqueda.';
 
 type SetValues = { reps: string; weight?: string };
@@ -365,6 +367,28 @@ it('recovers both configurations on another device', async () => {
     ['6', '45'],
   ]);
   expect(shownRest()).toBe('1:30');
+});
+
+it('says that the exercise was added elsewhere while writing its sets', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await openList();
+  await chooseExercise('Press de banca');
+  await writeSets([{ reps: '8', weight: '40' }]);
+
+  const routineId = serverRoutines.find(({ name }) => name === 'Rutina B')!.id;
+  const [place] = serverRoutineExercises;
+  serverRoutineExercises.push({ ...place, id: randomUUID(), routine_id: routineId });
+  await returnToApp();
+
+  expect(screen.getByText(ALREADY_IN_ROUTINE)).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Repeticiones, serie 1')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeOnTheScreen();
+  await press('Volver');
+  expect(listedExercises()).toEqual([['Press de banca', 'Repeticiones', 'Ya está en la rutina']]);
 });
 
 async function openApp() {

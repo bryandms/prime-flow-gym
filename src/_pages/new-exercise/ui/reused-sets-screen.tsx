@@ -6,8 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { EMPTY_SET, SetsForm, useSetsForm } from '@/entities/exercise';
 import { DeletedRoutineMessage } from '@/entities/routine';
 import type { ExerciseType } from '@/shared/exercise-type';
-import { LoadError, ScreenHeader, colors, spacing } from '@/shared/ui';
+import { EmptyMessage, LoadError, ScreenHeader, colors, spacing } from '@/shared/ui';
 
+import type { RoutinePlace } from '../api/find-saved-exercise';
 import { reuseExercise } from '../api/reuse-exercise';
 import { useRoutine } from '../model/use-routine';
 import { useSavedExercise } from '../model/use-saved-exercise';
@@ -16,30 +17,32 @@ export function ReusedSetsScreen() {
   const { id: routineId, exerciseId } = useLocalSearchParams<{ id: string; exerciseId: string }>();
   const router = useRouter();
   const { routineName, isRoutineDeleted } = useRoutine(routineId);
-  const { exercise, hasLoadError, loadExercise } = useSavedExercise(exerciseId);
+  const savedExercise = useSavedExercise(routineId, exerciseId);
 
   return (
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title={routineName} onBack={() => router.back()} />
-      {isRoutineDeleted && <DeletedRoutineMessage />}
-      {!isRoutineDeleted && exercise && (
-        <ReusedSets routineId={routineId} exerciseId={exerciseId} {...exercise} />
-      )}
-      {!isRoutineDeleted && !exercise && hasLoadError && (
-        <LoadError message="No se pudo cargar el ejercicio." onRetry={loadExercise} />
-      )}
+      {isRoutineDeleted ? <DeletedRoutineMessage /> : <ChosenExercise {...savedExercise} />}
     </SafeAreaView>
   );
 }
 
-type ReusedSetsProps = {
-  routineId: string;
-  exerciseId: string;
-  name: string;
-  type: ExerciseType;
-};
+type ChosenExerciseProps = ReturnType<typeof useSavedExercise>;
 
-function ReusedSets({ routineId, exerciseId, name, type }: ReusedSetsProps) {
+function ChosenExercise({ exercise, place, hasLoadError, loadExercise }: ChosenExerciseProps) {
+  if (!exercise) {
+    return (
+      hasLoadError && <LoadError message="No se pudo cargar el ejercicio." onRetry={loadExercise} />
+    );
+  }
+  if (exercise.isInRoutine) return <EmptyMessage message="Este ejercicio ya está en la rutina." />;
+
+  return <ReusedSets name={exercise.name} type={exercise.type} place={place} />;
+}
+
+type ReusedSetsProps = { name: string; type: ExerciseType; place: RoutinePlace };
+
+function ReusedSets({ name, type, place }: ReusedSetsProps) {
   const router = useRouter();
   const database = useSQLiteContext();
   const setsForm = useSetsForm(type, { sets: [EMPTY_SET], restSeconds: null });
@@ -49,8 +52,10 @@ function ReusedSets({ routineId, exerciseId, name, type }: ReusedSetsProps) {
       exerciseName={name}
       type={type}
       form={setsForm}
-      onSave={(values) => reuseExercise(database, { routineId, exerciseId, ...values })}
-      onSaved={() => router.dismissTo({ pathname: '/routines/[id]', params: { id: routineId } })}
+      onSave={(values) => reuseExercise(database, { ...place, ...values })}
+      onSaved={() =>
+        router.dismissTo({ pathname: '/routines/[id]', params: { id: place.routineId } })
+      }
     />
   );
 }

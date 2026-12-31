@@ -3,14 +3,15 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { addPlannedSet, type SetsValues } from '@/entities/exercise';
 
-type RoutinePlace = SetsValues & { routineId: string; exerciseId: string; createdAt: string };
+import type { RoutinePlace } from './find-saved-exercise';
+
+type NewPlace = SetsValues & RoutinePlace & { createdAt: string };
 
 /** Runs in the transaction of its caller. Places the exercise last and returns the added rows. */
 export async function addToRoutine(
   database: SQLiteDatabase,
-  { routineId, exerciseId, sets, restSeconds, createdAt }: RoutinePlace,
+  { routineExerciseId, routineId, exerciseId, sets, restSeconds, createdAt }: NewPlace,
 ) {
-  const routineExerciseId = randomUUID();
   const plannedSets = sets.map((set, index) => ({ ...set, id: randomUUID(), position: index + 1 }));
 
   await database.runAsync(

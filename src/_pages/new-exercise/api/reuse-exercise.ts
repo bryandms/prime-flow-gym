@@ -4,8 +4,9 @@ import type { SetsValues } from '@/entities/exercise';
 import { saveWithBackup } from '@/shared/sync';
 
 import { addToRoutine } from './add-to-routine';
+import type { RoutinePlace } from './find-saved-exercise';
 
-type ReusedExercise = SetsValues & { routineId: string; exerciseId: string };
+type ReusedExercise = SetsValues & RoutinePlace;
 
 /** Adds a saved exercise at the end of the routine, without changing the exercise. */
 export async function reuseExercise(database: SQLiteDatabase, exercise: ReusedExercise) {

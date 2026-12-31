@@ -23,7 +23,12 @@ export async function saveExercise(
        VALUES ($id, $name, $type, $createdAt, $createdAt)`,
       { $id: exerciseId, $name: name, $type: type, $createdAt: createdAt },
     );
-    const addedRows = await addToRoutine(database, { ...routinePlace, exerciseId, createdAt });
+    const addedRows = await addToRoutine(database, {
+      ...routinePlace,
+      routineExerciseId: randomUUID(),
+      exerciseId,
+      createdAt,
+    });
     return [{ table: 'exercises', id: exerciseId }, ...addedRows];
   });
 }
