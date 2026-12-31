@@ -29,6 +29,8 @@ An exercise can belong to several routines with a different configuration in eac
 
 - "Agregar ejercicio" always opens the list of saved exercises, in alphabetical order and with their type. It can be searched ignoring accents and case, and a new exercise is created from there.
 - The list shows every saved exercise, also those removed from all routines. Those already in the routine say so and cannot be chosen.
+- While the first download runs or after it fails, the list says so, and the exercises already on the phone stay visible. It says that there are none only when everything was recovered.
+- If the chosen exercise arrives in the same routine from another device while its sets are being written, the screen says that it is already there, and what was written is discarded. If two devices add it without internet, the routine shows it twice, and one has to be removed by hand.
 - A reused exercise starts with one empty set and without rest, like a new one. Its sets and rest belong only to that routine.
 - The results of an exercise are shared: the last time is shown in every routine that has it.
 
