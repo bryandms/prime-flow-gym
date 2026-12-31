@@ -84,6 +84,23 @@ it('moves the sound when the rest is changed, restarted or replaced', async () =
   expect(countPlayedSounds()).toBe(1);
 });
 
+it('cancels the sound when the rest is skipped', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 3 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 89 });
+  await press('Saltar descanso');
+  expect(listScheduledAlerts()).toEqual([]);
+
+  await press('Completar serie 2');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 89 });
+  await press('Volver');
+  await press('Saltar descanso');
+  expect(listScheduledAlerts()).toEqual([]);
+  await wait(300);
+  expect(countPlayedSounds()).toBe(0);
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
