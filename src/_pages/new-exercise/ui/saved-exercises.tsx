@@ -2,6 +2,8 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
+import { EmptyMessage } from '@/shared/ui';
+
 import type { SavedExercise } from '../api/list-saved-exercises';
 import { searchExercises } from '../model/search-exercises';
 import { useSavedExercises } from '../model/use-saved-exercises';
@@ -20,10 +22,15 @@ export function SavedExercises({ routineId, searchText }: SavedExercisesProps) {
 
   if (!exercises) return null;
 
+  const matches = searchExercises(exercises, searchText);
+  if (matches.length === 0) {
+    return <EmptyMessage message="Ningún ejercicio coincide con la búsqueda." />;
+  }
+
   return (
     <FlashList
       ref={listRef}
-      data={searchExercises(exercises, searchText)}
+      data={matches}
       keyExtractor={(exercise) => exercise.id}
       keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{ disabled: true }}

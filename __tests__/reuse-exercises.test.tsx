@@ -18,6 +18,8 @@ import {
   startSupabaseServer,
 } from '../test-support/supabase-server';
 
+const NO_MATCHES = 'Ningún ejercicio coincide con la búsqueda.';
+
 type SetValues = { reps: string; weight?: string };
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
@@ -206,6 +208,23 @@ it('finds an exercise ignoring accents and case', async () => {
   expect(listedExercises()).toEqual([['Press de banca', 'Repeticiones']]);
   await search('');
   expect(listedExercises()).toHaveLength(2);
+});
+
+it('says when no exercise matches the search', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12' }]);
+  await openList();
+  expect(screen.queryByText(NO_MATCHES)).not.toBeOnTheScreen();
+
+  await search('remo');
+
+  expect(screen.getByText(NO_MATCHES)).toBeOnTheScreen();
+  expect(listedExercises()).toEqual([]);
+  expect(screen.getByRole('button', { name: 'Crear ejercicio nuevo' })).toBeOnTheScreen();
+  await search('');
+  expect(screen.queryByText(NO_MATCHES)).not.toBeOnTheScreen();
+  expect(listedExercises()).toHaveLength(1);
 });
 
 async function openApp() {
