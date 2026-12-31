@@ -1,5 +1,9 @@
 import { AndroidImportance } from 'expo-notifications';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { StyleSheet, type ViewStyle } from 'react-native';
+import type { TestInstance } from 'test-renderer';
+
+import { colors, fontSizes } from '@/shared/ui';
 
 import { leaveApp, returnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
@@ -1028,6 +1032,32 @@ it('never shows less than 0:00 in a set to failure when the clock of the phone g
   expect(screen.getByText('0:00')).toBeOnTheScreen();
 });
 
+it('keeps the ring complete in a set to failure, and makes the time smaller from an hour on', async () => {
+  await openOlderWorkout([{ name: 'Plancha', sets: [{ time: '45' }, {}] }]);
+  await openExercise('Plancha');
+  // A countdown that has just started has its ring complete too.
+  await tap('Iniciar serie 1');
+  await wait(0);
+  const completeRing = readRing('de 0:45');
+  const orangeHalf = expect.objectContaining({
+    borderTopColor: colors.accent,
+    borderRightColor: colors.accent,
+  });
+  expect(completeRing).toEqual([orangeHalf, orangeHalf]);
+  await wait(20);
+  expect(readRing('de 0:45')).not.toEqual(completeRing);
+  await press('Terminar y guardar 0:20');
+
+  await press('Iniciar serie 2');
+  expect(readRing('al fallo')).toEqual(completeRing);
+  await wait(3_598);
+  expect(readRing('al fallo')).toEqual(completeRing);
+  expect(screen.getByText('59:59')).toHaveStyle({ fontSize: fontSizes.stopwatch });
+  await wait(1);
+  expect(screen.getByText('1:00:00')).toHaveStyle({ fontSize: fontSizes.display });
+  expect(readRing('al fallo')).toEqual(completeRing);
+});
+
 it('keeps workouts and pending changes when updating from the previous version', async () => {
   await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
   const recoverRequests = loseConnection();
@@ -1109,6 +1139,19 @@ function expectSounds(alerts: { title: string; body: string; secondsLeft?: numbe
 /** What was done in every set of the phone, in the order they were added. */
 function savedResults() {
   return readFromDatabase('SELECT duration_seconds, weight FROM workout_sets ORDER BY rowid');
+}
+
+/** The colours and the turn of each half of the ring around that text, which show how much is left. */
+function readRing(text: string) {
+  const dial = screen.getByText(text).parent;
+  return listStyles(dial!).flatMap(({ transform, borderTopColor, borderRightColor }) =>
+    transform ? [{ transform, borderTopColor, borderRightColor }] : [],
+  );
+}
+
+function listStyles(element: TestInstance): ViewStyle[] {
+  const children = element.children.filter((child) => typeof child !== 'string');
+  return [StyleSheet.flatten(element.props.style) ?? {}, ...children.flatMap(listStyles)];
 }
 
 /** The button that ends the stopwatch, with the time that it shows now. */
