@@ -1398,6 +1398,51 @@ it('rejects a planned set to failure with reps or time, and one without the mark
   ).rejects.toThrow('check constraint');
 });
 
+it('accepts uploads from the previous app, but not its downloads', async () => {
+  const newestDate = '2026-01-03T00:00:00.000Z';
+  const sets = [firstSet, secondSet].map(withoutMark);
+  const pushAsPreviousApp = (batch: Changes) =>
+    runAsUser(users.owner, 'SELECT gym.push_changes_v7(changes => $1)', [JSON.stringify(batch)]);
+
+  await pushAsPreviousApp({
+    ...changesWithWorkout,
+    planned_sets: sets,
+    workout_sets: [completedSet, pendingSet].map(withoutMark),
+  });
+  const { workout_sets: workoutSets } = await pullChanges(users.owner, 0);
+  expect(workoutSets.map((set) => set.is_to_failure)).toEqual([false, false]);
+  expect(await readMarks()).toEqual([
+    { is_to_failure: false, reps: 12, is_deleted: false },
+    { is_to_failure: false, reps: 10, is_deleted: false },
+  ]);
+
+  // It does not know that they are to failure now. Its newest version wins whole, and so does its
+  // deletion.
+  const mark = { reps: null, is_to_failure: true, updated_at: '2026-01-02T00:00:00.000Z' };
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [
+      { ...firstSet, ...mark },
+      { ...secondSet, ...mark },
+    ],
+  });
+  await pushAsPreviousApp({
+    ...noChanges,
+    planned_sets: [
+      { ...sets[0], reps: 8, updated_at: newestDate },
+      { ...sets[1], updated_at: newestDate, deleted_at: newestDate },
+    ],
+  });
+  expect(await readMarks()).toEqual([
+    { is_to_failure: false, reps: 8, is_deleted: false },
+    { is_to_failure: false, reps: 10, is_deleted: true },
+  ]);
+
+  await expect(
+    runAsUser(users.owner, 'SELECT gym.pull_changes_v7(previous_cursor => 0)'),
+  ).rejects.toThrow('does not exist');
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -1425,6 +1470,11 @@ function readMarks() {
     SELECT is_to_failure, reps, deleted_at IS NOT NULL AS is_deleted
     FROM gym.planned_sets ORDER BY position
   `);
+}
+
+/** As the app from before the sets to failure writes it. */
+function withoutMark({ is_to_failure: _isToFailure, ...set }: { is_to_failure: boolean }) {
+  return set;
 }
 
 /** As the apps from before timed exercises write and read it. */

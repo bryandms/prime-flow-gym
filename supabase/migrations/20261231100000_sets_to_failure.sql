@@ -19,6 +19,25 @@ alter table gym.workout_sets
 
 grant update (is_to_failure) on gym.planned_sets to authenticated;
 
+-- Older apps do not know the mark, so they change the target of a marked set without removing it. Their
+-- newest version wins whole. A set that arrives with both is still rejected, because its checks run
+-- before the conflict is resolved.
+create function gym.remove_failure_mark() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.is_to_failure = false;
+  return new;
+end;
+$$;
+
+create trigger remove_failure_mark
+  before update on gym.planned_sets
+  for each row
+  when (old.is_to_failure and num_nonnulls(new.reps, new.duration_seconds) = 1)
+  execute function gym.remove_failure_mark();
+
 -- Like gym.push_changes_v7, with the mark of the sets to failure. It has another name because the
 -- first one would ignore the mark without an error, and the app would take it as saved.
 create function gym.push_changes_v8(changes jsonb) returns void
@@ -250,3 +269,7 @@ $$;
 
 revoke execute on function gym.pull_changes_v8 (bigint) from public;
 grant execute on function gym.pull_changes_v8 (bigint) to authenticated;
+
+-- The previous app would save sets without reps or time, and it does not know what they are. Without
+-- this function it downloads nothing until it is updated, but it still uploads.
+drop function gym.pull_changes_v7(bigint);
