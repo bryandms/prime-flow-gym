@@ -55,9 +55,11 @@ Types and what each set configures:
 
 ## 5. Rest timer
 
-- Each exercise may have a default rest time. Rest starts automatically when a set is completed.
-- During rest: add time, remove time, restart or skip. These changes are temporary and never modify the routine.
-- A visual or sound notification marks the end.
+- Each exercise of a routine may have a rest time, from 0:15 to 10:00 in steps of 15 s. Without one, there is no rest.
+- Rest starts automatically when a set is completed, also the last one of an exercise, but not the last pending one of the workout. Correcting a set neither starts nor restarts it.
+- Completing another set replaces the rest with the one of its exercise, or ends it if that exercise has none.
+- During rest: add or remove 15 s, restart or skip. These changes are temporary and never modify the routine.
+- At 0:00 the screen says that the rest ended, until the user continues or completes another set. A sound comes in another story ([#46](https://github.com/bryandms/prime-flow-gym/issues/46)).
 - It stays correct in the background, after reopening the app, and when switching to another exercise.
 
 ## 6. Exercise stopwatch
