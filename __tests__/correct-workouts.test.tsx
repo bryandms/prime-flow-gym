@@ -205,6 +205,38 @@ it('deletes a past workout after confirming', async () => {
   expect(await screen.findAllByRole('button', { name: /^Rutina A, / })).toHaveLength(1);
 });
 
+it('keeps the workout when the deletion is cancelled or fails', async () => {
+  const question = '¿Eliminar este entrenamiento?';
+  const deletionError = 'No se pudo eliminar el entrenamiento. Inténtalo de nuevo.';
+  await openAppWithRoutine([benchPress]);
+  await doWorkout([benchPress]);
+  await openPastWorkout();
+
+  await press('Eliminar entrenamiento');
+  await press('Cancelar');
+  expect(screen.queryByText(question)).not.toBeOnTheScreen();
+  expect(exerciseResults()).toEqual([['Press de banca', '12 × 20 kg, 10 × 25 kg']]);
+
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+  await press('Eliminar entrenamiento');
+  await confirmDeletion();
+  expect(await screen.findByText(deletionError)).toBeOnTheScreen();
+  expect(screen.getByText(question)).toBeOnTheScreen();
+  await press('Cancelar');
+  await press('Volver');
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, .*, 2 series$/ }));
+  await screen.findByRole('header', { name: 'Rutina A' });
+
+  runOnDatabase('DROP TRIGGER reject_entries');
+  await press('Eliminar entrenamiento');
+  expect(screen.queryByText(deletionError)).not.toBeOnTheScreen();
+  await confirmDeletion();
+  expect(await screen.findByText('Aún no tienes entrenamientos.')).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
