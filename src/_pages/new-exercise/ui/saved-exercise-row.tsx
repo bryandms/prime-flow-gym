@@ -14,6 +14,7 @@ export function SavedExerciseRow({ exercise: { name, type }, onPress }: SavedExe
       accessibilityLabel={`${name}, ${TYPE_LABELS[type]}`}
       accessibilityRole="button"
       onPress={onPress}
+      testID="saved-exercise"
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.description}>

@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
@@ -173,6 +173,26 @@ it('saves nothing when saving a reused exercise fails halfway', async () => {
   expect(screen.queryByText('Press de banca')).not.toBeOnTheScreen();
 });
 
+it('lists the saved exercises in alphabetical order with their type', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Sentadilla', [{ reps: '12' }]);
+  await createTimedExercise('caminadora', 'Cardio');
+  await createExercise('Curl', [{ reps: '12' }]);
+  await createTimedExercise('Ábdominales', 'Tiempo');
+  await press('Volver');
+  await createRoutine('Rutina B');
+
+  await openList();
+
+  expect(listedExercises()).toEqual([
+    ['Ábdominales', 'Tiempo'],
+    ['caminadora', 'Cardio'],
+    ['Curl', 'Repeticiones'],
+    ['Sentadilla', 'Repeticiones'],
+  ]);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -231,6 +251,15 @@ async function reuseExercise(name: string, sets: SetValues[]) {
 async function openList() {
   await press('Agregar ejercicio');
   await screen.findByRole('header', { name: 'Agregar ejercicio' });
+}
+
+/** The texts of each row of the list of saved exercises, from top to bottom. */
+function listedExercises() {
+  return screen.queryAllByTestId('saved-exercise').map((row) =>
+    within(row)
+      .getAllByText(/./)
+      .map((text) => text.props.children),
+  );
 }
 
 /** From the list of saved exercises. Leaves its sets open. */
