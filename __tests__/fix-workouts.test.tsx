@@ -12,6 +12,7 @@ import {
 import { startSignedIn } from '../test-support/secure-store';
 import {
   listWorkoutUploads,
+  serverWorkoutExercises,
   serverWorkoutSets,
   serverWorkouts,
   startSupabaseServer,
@@ -484,6 +485,32 @@ it('keeps a workout in progress when updating from the previous version', async 
   await waitFor(() => expect(setLabels()).toEqual(labels));
 });
 
+it('shows that the open workout was deleted elsewhere', async () => {
+  const message = 'Este entrenamiento se eliminó en otro dispositivo.';
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+
+  finishElsewhere();
+  serverWorkouts[0].deleted_at = '2026-12-27T19:00:00.000Z';
+  await returnToApp();
+
+  expect(await screen.findByText(message)).toBeOnTheScreen();
+  expect(screen.queryByRole('header', { name: 'Press de banca' })).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Finalizar' })).not.toBeOnTheScreen();
+  await press('Volver');
+  expect(await screen.findByText(message)).toBeOnTheScreen();
+  for (const missing of [
+    /^Press de banca, /,
+    'Finalizar entrenamiento',
+    'Descartar entrenamiento',
+  ]) {
+    expect(screen.queryByRole('button', { name: missing })).not.toBeOnTheScreen();
+  }
+  await press('Volver');
+  expect(await screen.findByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -541,6 +568,20 @@ async function confirm(name: string) {
 async function returnToApp() {
   await act(async () => leaveAndReturnToApp());
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+/** This device was restored: another one finished its open workout, with every planned set done. */
+function finishElsewhere() {
+  const [workout] = readFromDatabase('SELECT * FROM workouts') as typeof serverWorkouts;
+  serverWorkouts.push({ ...workout, finished_at: '2026-12-27T18:30:15.000Z' });
+  serverWorkoutExercises.push(
+    ...(readFromDatabase('SELECT * FROM workout_exercises') as typeof serverWorkoutExercises),
+  );
+  const sets = readFromDatabase(
+    'SELECT * FROM workout_sets WHERE is_extra = 0',
+  ) as typeof serverWorkoutSets;
+  const result = { reps: 9, weight: 42.5, completed_at: '2026-12-27T18:10:00.000Z' };
+  serverWorkoutSets.push(...sets.map((set) => ({ ...set, ...result })));
 }
 
 async function openExercise(name: string) {

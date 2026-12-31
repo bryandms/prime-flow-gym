@@ -3,7 +3,13 @@ import { useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ElapsedTime, PlatesBar, WorkoutLoadError, useWorkout } from '@/entities/workout';
+import {
+  DeletedWorkoutMessage,
+  ElapsedTime,
+  PlatesBar,
+  WorkoutLoadError,
+  useWorkout,
+} from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
@@ -31,11 +37,12 @@ export function WorkoutScreen() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader
         title={workout?.routineName ?? ''}
-        action={workout && <ElapsedTime workout={workout} />}
+        action={workout && !workout.deletedAt && <ElapsedTime workout={workout} />}
         onBack={() => router.back()}
       />
       {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
-      {workout && (
+      {workout?.deletedAt && <DeletedWorkoutMessage />}
+      {workout && !workout.deletedAt && (
         <>
           <ScrollView contentContainerStyle={styles.content}>
             <PlatesBar workout={workout} />
