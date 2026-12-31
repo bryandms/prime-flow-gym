@@ -101,6 +101,30 @@ it('cancels the sound when the rest is skipped', async () => {
   expect(countPlayedSounds()).toBe(0);
 });
 
+it('cancels the sound when the workout is finished or discarded', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 89 });
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  await confirm('Finalizar entrenamiento');
+  expect(listScheduledAlerts()).toEqual([]);
+  await press('Listo');
+
+  await press('Iniciar Rutina A');
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 89 });
+  await press('Volver');
+  await press('Descartar entrenamiento');
+  await confirm('Descartar entrenamiento');
+  expect(screen.getByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
+  expect(listScheduledAlerts()).toEqual([]);
+  await wait(300);
+  expect(countPlayedSounds()).toBe(0);
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
@@ -139,6 +163,12 @@ async function openExercise(name: string) {
 
 function expectOnlySound(alert: { body: string; secondsLeft: number }) {
   expect(listScheduledAlerts()).toEqual([expect.objectContaining(alert)]);
+}
+
+/** The panel repeats the label of the button that opened it, and is the last one on the screen. */
+async function confirm(name: string) {
+  await fireEvent.press(screen.getAllByRole('button', { name }).at(-1)!);
+  await wait(1);
 }
 
 /** Lets a save end, and also the time when the buttons ignore presses after it. */

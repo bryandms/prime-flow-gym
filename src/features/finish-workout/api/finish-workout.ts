@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Workout } from '@/entities/workout';
+import { updateRestAlert, type Workout } from '@/entities/workout';
 import { saveWithBackup } from '@/shared/sync';
 
 /** The workout is backed up now, because one in progress exists only on its device. */
@@ -14,6 +14,7 @@ export async function finishWorkout(database: SQLiteDatabase, workout: Workout) 
     );
     return changes === 0 ? [] : listRows(workout);
   });
+  updateRestAlert(database);
 }
 
 function listRows({ id, exercises }: Workout) {
