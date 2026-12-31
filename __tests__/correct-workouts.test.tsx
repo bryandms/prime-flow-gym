@@ -439,6 +439,39 @@ it('shows that the open workout was deleted elsewhere', async () => {
   expect(await screen.findByText('Aún no tienes entrenamientos.')).toBeOnTheScreen();
 });
 
+it('keeps workouts and pending changes when updating', async () => {
+  await openAppWithRoutine([benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 27, 10, 0, 0));
+  await doWorkout([benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await doWorkout([benchPress]);
+  correctElsewhere(1, { reps: 9, weight: 22.5 }, new Date(2026, 11, 28, 11, 0, 0));
+  deleteElsewhere(serverWorkouts[1]);
+  await returnToApp();
+  const recoverRequests = loseConnection();
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
+  await doWorkout([benchPress]);
+  await startWorkout();
+  await screen.unmount();
+  returnToVersionWithoutCorrections();
+  recoverRequests();
+
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(serverWorkouts).toHaveLength(3);
+  expect(serverWorkoutSets).toHaveLength(6);
+  await openHistory();
+  await screen.findByRole('button', { name: /^Rutina A, martes 29 .*, 2 series$/ });
+  // The previous version downloaded it, but did not know that it was deleted.
+  expect(screen.queryByRole('button', { name: /^Rutina A, lunes 28 / })).not.toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: /^Rutina A, domingo 27 / }));
+  await screen.findByRole('header', { name: 'Rutina A' });
+  expect(exerciseResults()).toEqual([['Press de banca', '9 × 22,5 kg, 10 × 25 kg']]);
+  expect(readFromDatabase('SELECT id FROM outbox')).toEqual([]);
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -585,6 +618,15 @@ function correctElsewhere(position: number, result: Result, date: Date) {
 function deleteElsewhere(workout: (typeof serverWorkouts)[number]) {
   const deletedAt = new Date().toISOString();
   Object.assign(workout, { deleted_at: deletedAt, updated_at: deletedAt });
+}
+
+/** Leaves the device as the version that could not correct or delete workouts did. */
+function returnToVersionWithoutCorrections() {
+  runOnDatabase(`
+    ALTER TABLE workouts DROP COLUMN deleted_at;
+    ALTER TABLE workout_sets DROP COLUMN corrected_at;
+    PRAGMA user_version = 11;
+  `);
 }
 
 function repsInput(position: number) {

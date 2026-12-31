@@ -32,11 +32,11 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await queueSetsOfPendingExercises(database);
     }
     if (currentVersion < 10) await createWorkouts(database);
-    if (currentVersion < 11) {
-      await queueFinishedWorkouts(database);
+    if (currentVersion < 11) await queueFinishedWorkouts(database);
+    if (currentVersion < 12) {
+      await addWorkoutChangeDates(database);
       await restartDownloads(database);
     }
-    if (currentVersion < 12) await addWorkoutChangeDates(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -245,7 +245,8 @@ function queueFinishedWorkouts(database: SQLiteDatabase) {
   `);
 }
 
-// The previous version did not ask for workouts, so its cursor can be after some it never received.
+// The previous versions did not ask for workouts, or for their deletions, so their cursor can be after
+// some they never received.
 function restartDownloads(database: SQLiteDatabase) {
   return database.execAsync('UPDATE recoveries SET last_server_seq = 0');
 }
