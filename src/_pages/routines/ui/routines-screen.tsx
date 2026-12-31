@@ -41,7 +41,7 @@ export function RoutinesScreen() {
   const hasNoRoutines = hasNoSavedRoutines && !isRecovering && !hasRecoveryError;
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView edges={['top', 'right', 'left']} style={styles.screen}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Text accessibilityRole="header" style={styles.title}>

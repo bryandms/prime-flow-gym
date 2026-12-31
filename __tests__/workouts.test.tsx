@@ -1279,6 +1279,139 @@ it('keeps the value being written in a set when a download arrives', async () =>
   await waitFor(() => expect(setLabels()[0]).toBe('Serie 1, 9 reps × 22,5 kg, Hecha'));
 });
 
+it('shows what was done last time in the same set', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11', weight: '22,5' });
+  await completeSet(2, { reps: '1', weight: '' });
+  await returnToExercises();
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  expect(await screen.findByText('Última vez: 11 reps × 22,5 kg')).toBeOnTheScreen();
+  expect(setValues()).toEqual({ reps: '12', weight: '20', weightUnit: 'kg' });
+  await completeSet(1);
+  expect(await screen.findByText('Última vez: 1 rep')).toBeOnTheScreen();
+  expect(setValues()).toEqual({ reps: '10', weight: '25', weightUnit: 'kg' });
+  await completeSet(2);
+  await screen.findByRole('button', { name: 'Elegir otro ejercicio' });
+  expect(screen.queryByText(/^Última vez/)).not.toBeOnTheScreen();
+});
+
+it('skips workouts where the exercise was not done', async () => {
+  await openAppWithRoutine('Rutina A', [flyes]);
+  await startWorkout('Rutina A');
+  await openExercise('Aperturas');
+  await completeSet(1, { reps: '13' });
+  await returnToExercises();
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  await press('Listo');
+
+  await startWorkout('Rutina A');
+  await openExercise('Aperturas');
+
+  expect(await screen.findByText('Última vez: 13 reps')).toBeOnTheScreen();
+});
+
+it('shows nothing when the set has no previous result', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(screen.queryByText(/^Última vez/)).not.toBeOnTheScreen();
+  await completeSet(1);
+  await completeSet(2);
+  await returnToExercises();
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11' });
+  await returnToExercises();
+  await finishWithPendingExercises();
+  await press('Listo');
+
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  expect(await screen.findByText('Última vez: 11 reps × 20 kg')).toBeOnTheScreen();
+  await chooseSet(2);
+  expect(screen.queryByText(/^Última vez/)).not.toBeOnTheScreen();
+});
+
+it('keeps the unit used last time', async () => {
+  await openAppWithRoutine('Rutina A', [{ ...benchPress, weightUnit: 'lb' }]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11', weight: '45' });
+  await returnToExercises();
+  await finishWithPendingExercises();
+  await press('Listo');
+  await openEditor('Rutina A');
+  await openExerciseEditor(benchPress);
+  await fireEvent.press(screen.getByRole('radio', { name: 'kg' }));
+  await press('Listo');
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await press('Volver');
+
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  expect(await screen.findByText('Última vez: 11 reps × 45 lb')).toBeOnTheScreen();
+  expect(setValues()).toEqual({ reps: '12', weight: '20', weightUnit: 'kg' });
+});
+
+it('updates the last result when a later workout is downloaded', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  jest.setSystemTime(new Date('2026-12-28T13:00:00.000Z'));
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11', weight: '22,5' });
+  await returnToExercises();
+  await finishWithPendingExercises();
+  await press('Listo');
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  expect(await screen.findByText('Última vez: 11 reps × 22,5 kg')).toBeOnTheScreen();
+
+  backUpWorkoutElsewhere();
+  // One hour after the local one, although as text it goes before.
+  Object.assign(serverWorkouts.at(-1)!, { finished_at: '2026-12-28T08:00:00-06:00' });
+  await returnToApp();
+
+  expect(await screen.findByText('Última vez: 8 reps × 40 kg')).toBeOnTheScreen();
+  expect(setValues()).toEqual({ reps: '12', weight: '20', weightUnit: 'kg' });
+});
+
+it('shows the date in the summary of a workout from another day', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  expect(screen.getByText('Duración total, hoy lunes 28')).toBeOnTheScreen();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  const summary: Href = `/workouts/${serverWorkouts[0].id}/summary`;
+  await press('Listo');
+
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
+  await openLink(summary);
+  expect(await screen.findByText('Duración total, lunes 28 de diciembre')).toBeOnTheScreen();
+  await press('Listo');
+
+  jest.setSystemTime(new Date(2027, 11, 28, 10, 0, 0));
+  await openLink(summary);
+  expect(
+    await screen.findByText('Duración total, lunes 28 de diciembre de 2026'),
+  ).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';

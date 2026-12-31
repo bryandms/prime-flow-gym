@@ -1,17 +1,7 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 
-import {
-  Button,
-  EmptyMessage,
-  ErrorMessage,
-  LoadError,
-  colors,
-  fonts,
-  fontSizes,
-  spacing,
-} from '@/shared/ui';
+import { EmptyMessage, FooterError, FooterMessage, LoadError } from '@/shared/ui';
 
 import type { Routine } from '../api/list-routines';
 import type { LoadedRoutines } from '../model/use-routines';
@@ -79,7 +69,7 @@ export function RoutineList({
       ListHeaderComponent={<>{header}</>}
       ListFooterComponent={
         <>
-          {isRecovering && <Text style={styles.recoveryProgress}>{RECOVERY_PROGRESS}</Text>}
+          {isRecovering && <FooterMessage message={RECOVERY_PROGRESS} />}
           {hasRecoveryError && <FooterError message={RECOVERY_ERROR} onRetry={retryLoading} />}
           {hasNextPageError && (
             <FooterError message="No se pudieron cargar más rutinas." onRetry={loadNextRoutines} />
@@ -91,32 +81,3 @@ export function RoutineList({
     />
   );
 }
-
-type FooterErrorProps = { message: string; onRetry: () => void };
-
-function FooterError({ message, onRetry }: FooterErrorProps) {
-  return (
-    <View style={styles.footerError}>
-      <ErrorMessage message={message} style={styles.errorMessage} />
-      <Button label="Reintentar" onPress={onRetry} />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  recoveryProgress: {
-    paddingBottom: spacing.extraLarge,
-    color: colors.mutedText,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.body,
-    textAlign: 'center',
-  },
-  footerError: {
-    gap: spacing.medium,
-    paddingBottom: spacing.extraLarge,
-  },
-  errorMessage: {
-    fontSize: fontSizes.body,
-    textAlign: 'center',
-  },
-});

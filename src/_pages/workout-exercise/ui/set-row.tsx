@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import type { WorkoutSet } from '@/entities/workout';
 import { colors, fonts, fontSizes, opacities, radii, spacing } from '@/shared/ui';
-import { formatWeight } from '@/shared/weight';
+
+import { describeValues } from '../model/describe-values';
 
 type SetRowProps = {
   position: number;
@@ -13,7 +14,7 @@ type SetRowProps = {
 };
 
 export function SetRow({ position, set, isCurrent, onPress }: SetRowProps) {
-  const values = describeValues(set);
+  const values = describeSet(set);
   const isCompleted = set.completedAt !== null;
   const status = isCompleted ? 'Hecha' : isCurrent ? 'Ahora' : 'Pendiente';
 
@@ -51,12 +52,10 @@ export function SetRow({ position, set, isCurrent, onPress }: SetRowProps) {
 }
 
 /** What was done in a completed set, or what is planned for the others. */
-function describeValues({ plannedReps, plannedWeight, weightUnit, ...done }: WorkoutSet) {
-  const isCompleted = done.completedAt !== null;
-  const reps = isCompleted ? done.reps : plannedReps;
-  const weight = isCompleted ? done.weight : plannedWeight;
-  const repsLabel = reps === 1 ? '1 rep' : `${reps} reps`;
-  return weight === null ? repsLabel : `${repsLabel} × ${formatWeight(weight)} ${weightUnit}`;
+function describeSet({ plannedReps, plannedWeight, weightUnit, ...done }: WorkoutSet) {
+  return done.completedAt === null
+    ? describeValues({ reps: plannedReps, weight: plannedWeight, weightUnit })
+    : describeValues({ reps: done.reps, weight: done.weight, weightUnit });
 }
 
 const styles = StyleSheet.create({
