@@ -41,16 +41,16 @@ it('adds a timed exercise with individual sets', async () => {
     ['0:45', ''],
   ];
   await openExercise('Plancha, 2 series');
-  expect(plannedSets()).toEqual(savedSets);
+  expect(shownSets()).toEqual(savedSets);
 
   await reopenEditor();
   await openExercise('Plancha, 2 series');
-  expect(plannedSets()).toEqual(savedSets);
+  expect(shownSets()).toEqual(savedSets);
 
   await signInOnAnotherDevice();
   await openEditor();
   await openExercise('Plancha, 2 series');
-  expect(plannedSets()).toEqual(savedSets);
+  expect(shownSets()).toEqual(savedSets);
 });
 
 it('adds a cardio exercise with a single set and no weight', async () => {
@@ -133,7 +133,7 @@ it('changes the time of a saved exercise', async () => {
   await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 2'), '50');
   await press('Listo');
   await openExercise('Plancha, 2 series');
-  expect(plannedSets()).toEqual([
+  expect(shownSets()).toEqual([
     ['1:00', '10'],
     ['0:50', ''],
   ]);
@@ -145,7 +145,7 @@ it('changes the time of a saved exercise', async () => {
   await signInOnAnotherDevice();
   await openEditor();
   await openExercise('Plancha, 2 series');
-  expect(plannedSets()).toEqual([
+  expect(shownSets()).toEqual([
     ['1:15', '10'],
     ['1:15', '10'],
   ]);
@@ -161,7 +161,7 @@ it('restores a removed timed exercise', async () => {
   await press('Deshacer');
 
   await openExercise('Plancha, 2 series');
-  expect(plannedSets()).toEqual([
+  expect(shownSets()).toEqual([
     ['1:00', '10'],
     ['0:45', ''],
   ]);
@@ -183,10 +183,10 @@ it('keeps the time on the screen when a download arrives', async () => {
     ['1:15', '5'],
     ['2:10', '5'],
   ];
-  expect(plannedSets()).toEqual(mergedSets);
+  expect(shownSets()).toEqual(mergedSets);
   await press('Listo');
   await openExercise('Plancha, 2 series');
-  expect(plannedSets()).toEqual(mergedSets);
+  expect(shownSets()).toEqual(mergedSets);
 });
 
 it('logs the time and weight done, also after reopening the app', async () => {
@@ -372,6 +372,50 @@ it('shows the times in the history and as last results', async () => {
   expect(screen.getByText('Última vez: 19:30')).toBeOnTheScreen();
 });
 
+it('corrects the time of a past set, or marks it as not done', async () => {
+  await openWorkout();
+  await openExercise('Plancha');
+  await press('Completar serie 1');
+  await press('Completar serie 2');
+  await press('Volver');
+  await openExercise('Caminadora');
+  await press('Completar serie 1');
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+  await openPastWorkout();
+
+  await openCorrection('Plancha');
+  expect(shownSets()).toEqual([
+    ['1:00', '10'],
+    ['0:45', ''],
+  ]);
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 1'), '');
+  await press('Listo');
+  expect(screen.getByText(INVALID_TIME)).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 1'), '70');
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 2'), '');
+  await press('Listo');
+  expect(exerciseResults()[0]).toEqual(['Plancha', '1:10 × 10 kg, 1 serie sin hacer']);
+
+  await openCorrection('Caminadora');
+  expectOnlyDuration('20:00');
+  await fireEvent.changeText(screen.getByLabelText('Duración (min:s)'), '');
+  await press('Listo');
+  expect(exerciseResults()[1]).toEqual(['Caminadora', 'Sin hacer']);
+  await openCorrection('Caminadora');
+  await fireEvent.changeText(screen.getByLabelText('Duración (min:s)'), '1845');
+  await press('Listo');
+  const results = [
+    ['Plancha', '1:10 × 10 kg, 1 serie sin hacer'],
+    ['Caminadora', '18:45'],
+  ];
+  expect(exerciseResults()).toEqual(results);
+  await signInOnAnotherDevice();
+  await openPastWorkout();
+  expect(exerciseResults()).toEqual(results);
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -429,6 +473,11 @@ async function openPastWorkout() {
   await press('Historial');
   await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, / }));
   await screen.findByRole('header', { name: 'Rutina A' });
+}
+
+async function openCorrection(name: string) {
+  await press(`Corregir ${name}`);
+  await screen.findByRole('header', { name });
 }
 
 /** Returns how to recover the connection. */
@@ -508,7 +557,7 @@ async function writePlannedSets(sets: SetValues[]) {
 }
 
 /** The time and weight in the fields of each set. */
-function plannedSets() {
+function shownSets() {
   return screen
     .getAllByLabelText(/^Tiempo, serie \d+$/)
     .map((time, index) => [

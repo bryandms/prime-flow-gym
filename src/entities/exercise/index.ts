@@ -15,6 +15,7 @@ export { formatDuration, parseDuration, tidyDuration, writeDuration } from './mo
 export { findResultField } from './model/result-field';
 export { toSetInput } from './model/to-set-input';
 export { useSetsForm, type SetsFormState } from './model/use-sets-form';
+export { CardioFields } from './ui/cardio-fields';
 export { SetFields } from './ui/set-fields';
 export { SetTableHeader } from './ui/set-table';
 export { SetsForm } from './ui/sets-form';

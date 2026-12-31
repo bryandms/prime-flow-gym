@@ -4,15 +4,15 @@ import { StyleSheet, Text, View } from 'react-native';
 import { TextField, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { tidyDuration, writeDuration } from '../model/duration-text';
-import type { SetsInput, SetsValues } from '../model/sets-schema';
+import type { SetsInput } from '../model/sets-schema';
 
-type CardioFieldsProps = {
-  control: Control<SetsInput, unknown, SetsValues>;
+type CardioFieldsProps<Values> = {
+  control: Control<SetsInput, unknown, Values>;
   /** Runs the change of the field, or ignores it when it cannot change. */
   onEdit: (edit: () => void) => void;
 };
 
-export function CardioFields({ control, onEdit }: CardioFieldsProps) {
+export function CardioFields<Values>({ control, onEdit }: CardioFieldsProps<Values>) {
   const { field, fieldState } = useController({ control, name: 'sets.0.duration' });
 
   function tidy() {
