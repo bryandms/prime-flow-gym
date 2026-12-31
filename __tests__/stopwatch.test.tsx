@@ -971,6 +971,29 @@ it('does not sound while counting up, except for the rest of another exercise', 
   expectSounds([{ title: 'Descanso terminado', body: 'Plancha', secondsLeft: 89 }]);
 });
 
+it('saves the time reached when finishing the workout', async () => {
+  await openWorkout([{ name: 'Plancha', sets: [{ weight: '10' }, { time: '45' }], rest: '1:30' }]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await wait(20);
+  await press('Finalizar');
+  await confirm('Finalizar entrenamiento');
+  expect(await screen.findByLabelText('1 serie realizada')).toBeOnTheScreen();
+  expect(listScheduledAlerts()).toEqual([]);
+  // Twenty-one seconds until the question, and one with it open.
+  expect(savedResults()).toEqual([
+    { duration_seconds: 22, weight: 10 },
+    { duration_seconds: null, weight: null },
+  ]);
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(2));
+  expect(serverWorkoutSets[0]).toMatchObject({
+    is_to_failure: true,
+    planned_duration_seconds: null,
+    duration_seconds: 22,
+    weight: 10,
+  });
+});
+
 it('keeps workouts and pending changes when updating from the previous version', async () => {
   await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
   const recoverRequests = loseConnection();
