@@ -467,6 +467,27 @@ it('keeps routines, workouts and pending changes when updating from the previous
   ]);
 });
 
+it('uploads a timed set marked as not done without results', async () => {
+  await openWorkout();
+  await openExercise('Plancha');
+  await press('Completar serie 1');
+  await chooseSet(1);
+  await press('Marcar como no hecha');
+  expect(setLabels()[0]).toBe('Serie 1, 1:00 × 10 kg, Ahora');
+  await press('Volver');
+  await finishWithPendingSets();
+
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(3));
+  expect(serverWorkoutSets).toContainEqual(
+    expect.objectContaining({
+      planned_duration_seconds: 60,
+      duration_seconds: null,
+      weight: null,
+      completed_at: null,
+    }),
+  );
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -652,6 +673,10 @@ async function typeKeys(field: ReturnType<typeof screen.getByLabelText>, keys: s
 function expectOnlyDuration(duration: string) {
   expect(screen.getByLabelText('Duración (min:s)')).toHaveDisplayValue(duration);
   expect(screen.queryByLabelText(/, serie \d+$/)).not.toBeOnTheScreen();
+}
+
+async function chooseSet(position: number) {
+  await press(setLabels()[position - 1]);
 }
 
 /** In the open set of a workout. */
