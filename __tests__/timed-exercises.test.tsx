@@ -140,6 +140,22 @@ it('changes the time of a saved exercise', async () => {
   ]);
 });
 
+it('restores a removed timed exercise', async () => {
+  await openNewRoutine();
+  await addExercise('Plancha', [{ time: '100', weight: '10' }, { time: '45' }]);
+
+  await openExercise('Plancha, 2 series');
+  await press('Quitar ejercicio');
+  expect(screen.queryByRole('button', { name: /^Plancha/ })).not.toBeOnTheScreen();
+  await press('Deshacer');
+
+  await openExercise('Plancha, 2 series');
+  expect(plannedSets()).toEqual([
+    ['1:00', '10'],
+    ['0:45', ''],
+  ]);
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
