@@ -3,6 +3,7 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { returnToVersionWithoutRest } from '../test-support/previous-versions';
 import { startSignedIn, startWithRejectedSession } from '../test-support/secure-store';
 import {
   account,
@@ -107,6 +108,7 @@ it('downloads only what changed since the last time', async () => {
 it('downloads everything once when updating from the previous version', async () => {
   await openAppWithTwoRoutines();
   await screen.unmount();
+  returnToVersionWithoutRest();
   runOnDatabase(`
     DROP TABLE workout_sets;
     DROP TABLE workout_exercises;

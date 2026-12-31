@@ -1,0 +1,81 @@
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+
+import { startInForeground } from '../test-support/app-state';
+import { startWithNetwork } from '../test-support/network';
+import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { startSignedIn } from '../test-support/secure-store';
+import { startSupabaseServer } from '../test-support/supabase-server';
+
+beforeEach(() => {
+  startWithEmptyDatabase();
+  startSignedIn();
+  startSupabaseServer();
+  startWithNetwork();
+  startInForeground();
+});
+
+it('keeps the rest time of an exercise, also after reopening the app', async () => {
+  await openNewRoutine();
+  await openNewExercise('Press de banca');
+  expect(shownRest()).toBe('Sin descanso');
+  await press('Más descanso');
+  await press('Más descanso');
+  await press('Listo');
+  await openExercise('Press de banca');
+  expect(shownRest()).toBe('1:45');
+
+  await reopenEditor();
+  await openExercise('Press de banca');
+  expect(shownRest()).toBe('1:45');
+  await press('Menos descanso');
+  await press('Listo');
+  await reopenEditor();
+  await openExercise('Press de banca');
+  expect(shownRest()).toBe('1:30');
+});
+
+/** Leaves the editor of the routine open. */
+async function openNewRoutine() {
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Crear rutina');
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+  await press('Guardar rutina');
+  await openEditor();
+}
+
+async function openEditor() {
+  await press('Editar Rutina A');
+  await screen.findByDisplayValue('Rutina A');
+}
+
+async function reopenEditor() {
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  await openEditor();
+}
+
+/** Leaves its sets open, with one of 12 reps. */
+async function openNewExercise(name: string) {
+  await press('Agregar ejercicio');
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
+  await press('Continuar');
+  await screen.findByRole('header', { name });
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '12');
+}
+
+async function openExercise(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('header', { name });
+}
+
+/** The rest time of the open exercise of the routine. */
+function shownRest() {
+  return screen.getByText(/^(\d+:\d{2}|Sin descanso)$/).props.children;
+}
+
+/** Lets a save end, and also the time when the buttons ignore presses after it. */
+async function press(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name }));
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}

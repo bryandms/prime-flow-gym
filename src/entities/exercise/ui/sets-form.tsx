@@ -8,6 +8,7 @@ import type { WeightUnit } from '@/shared/weight';
 
 import { EMPTY_SET, type SetsInput, type SetsValues } from '../model/sets-schema';
 import type { SetsFormState } from '../model/use-sets-form';
+import { RestField } from './rest-field';
 import { SetFields } from './set-fields';
 import { SetTableHeader } from './set-table';
 import { WeightUnitSelector } from './weight-unit-selector';
@@ -161,6 +162,7 @@ export function SetsForm({
             </View>
           )}
         </View>
+        <RestField control={control} onEdit={editUnlessSaving} />
       </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
       {canRestoreSet && (

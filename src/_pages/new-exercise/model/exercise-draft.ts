@@ -13,7 +13,7 @@ export const ExerciseDraftProvider = ExerciseDraftContext.Provider;
 export function useNewDraft(routineId: string) {
   const { routineName, isRoutineDeleted } = useRoutine(routineId);
   const [name, setName] = useState('');
-  const setsForm = useSetsForm({ sets: [EMPTY_SET] });
+  const setsForm = useSetsForm({ sets: [EMPTY_SET], restSeconds: null });
   return { routineId, routineName, isRoutineDeleted, name, setName, setsForm };
 }
 

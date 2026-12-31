@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 13;
+const DATABASE_VERSION = 14;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -38,6 +38,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await restartDownloads(database);
     }
     if (currentVersion < 13) await addExtraSetMark(database);
+    if (currentVersion < 14) await addRestTime(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -264,4 +265,9 @@ function addExtraSetMark(database: SQLiteDatabase) {
   return database.execAsync(
     'ALTER TABLE workout_sets ADD COLUMN is_extra INTEGER NOT NULL DEFAULT 0',
   );
+}
+
+// Null means without rest.
+function addRestTime(database: SQLiteDatabase) {
+  return database.execAsync('ALTER TABLE routine_exercises ADD COLUMN rest_seconds INTEGER');
 }

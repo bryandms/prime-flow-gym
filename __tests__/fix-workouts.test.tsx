@@ -9,6 +9,7 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
+import { returnToVersionWithoutRest } from '../test-support/previous-versions';
 import { startSignedIn } from '../test-support/secure-store';
 import {
   listWorkoutUploads,
@@ -468,6 +469,7 @@ it('keeps a workout in progress when updating from the previous version', async 
   await writeSet({ reps: '11' });
   await press('Completar serie 1');
   await screen.unmount();
+  returnToVersionWithoutRest();
   runOnDatabase(`
     ALTER TABLE workout_sets DROP COLUMN is_extra;
     PRAGMA user_version = 12;

@@ -28,6 +28,8 @@ export const setSchema = z.object({
 
 export const setsSchema = z.object({
   sets: z.array(setSchema).min(1, 'Agrega al menos una serie.'),
+  /** Only when configuring an exercise. Null means without rest. */
+  restSeconds: z.number().int().nullable().default(null),
 });
 
 export type SetsInput = z.input<typeof setsSchema>;

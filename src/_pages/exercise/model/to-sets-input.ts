@@ -3,8 +3,8 @@ import { formatWeight } from '@/shared/weight';
 
 import type { SavedExercise } from '../api/find-exercise';
 
-/** The saved sets as the text of their fields. */
-export function toSetsInput({ sets }: SavedExercise): SetsInput {
+/** The saved sets as the text of their fields, and the rest time. */
+export function toSetsInput({ sets, restSeconds }: SavedExercise): SetsInput {
   return {
     sets: sets.map(({ id, reps, weight, weightUnit }) => ({
       savedId: id,
@@ -12,5 +12,6 @@ export function toSetsInput({ sets }: SavedExercise): SetsInput {
       weight: formatWeight(weight),
       weightUnit,
     })),
+    restSeconds,
   };
 }
