@@ -1322,6 +1322,45 @@ it('saves and returns sets to failure', async () => {
   );
 });
 
+it('keeps the newest mark, and a deletion always wins', async () => {
+  const newestDate = '2026-01-03T00:00:00.000Z';
+  const olderDate = '2026-01-02T00:00:00.000Z';
+  await pushChanges(users.owner, changes);
+
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [
+      { ...setToFailure, updated_at: newestDate },
+      { ...secondSet, reps: null, is_to_failure: true, updated_at: olderDate },
+    ],
+  });
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [
+      { ...firstSet, updated_at: olderDate },
+      { ...secondSet, reps: 6, updated_at: newestDate },
+    ],
+  });
+  expect(await readMarks()).toEqual([
+    { is_to_failure: true, reps: null, is_deleted: false },
+    { is_to_failure: false, reps: 6, is_deleted: false },
+  ]);
+
+  // Its date is older than the one of the saved row: a deletion does not depend on it.
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...firstSet, updated_at: olderDate, deleted_at: olderDate }],
+  });
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...setToFailure, updated_at: '2026-01-04T00:00:00.000Z' }],
+  });
+  expect(await readMarks()).toEqual([
+    { is_to_failure: false, reps: 12, is_deleted: true },
+    { is_to_failure: false, reps: 6, is_deleted: false },
+  ]);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -1341,6 +1380,13 @@ function readTimes() {
     SELECT planned_sets.duration_seconds AS planned, workout_sets.duration_seconds AS done,
       planned_sets.deleted_at IS NOT NULL AS is_deleted
     FROM gym.planned_sets JOIN gym.workout_sets ON workout_sets.id = '${loggedTime.id}'
+  `);
+}
+
+function readMarks() {
+  return runSql(`
+    SELECT is_to_failure, reps, deleted_at IS NOT NULL AS is_deleted
+    FROM gym.planned_sets ORDER BY position
   `);
 }
 

@@ -17,6 +17,8 @@ alter table gym.workout_sets
   add constraint workout_sets_result_check
     check (num_nonnulls(reps, duration_seconds) = num_nonnulls(completed_at));
 
+grant update (is_to_failure) on gym.planned_sets to authenticated;
+
 -- Like gym.push_changes_v7, with the mark of the sets to failure. It has another name because the
 -- first one would ignore the mark without an error, and the app would take it as saved.
 create function gym.push_changes_v8(changes jsonb) returns void
@@ -82,6 +84,7 @@ begin
     position = excluded.position,
     reps = excluded.reps,
     duration_seconds = excluded.duration_seconds,
+    is_to_failure = excluded.is_to_failure,
     weight = excluded.weight,
     weight_unit = excluded.weight_unit,
     updated_at = excluded.updated_at,
