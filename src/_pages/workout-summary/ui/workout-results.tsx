@@ -1,11 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import {
-  PlatesBar,
-  countCompletedSets,
-  countDoneExercises,
-  type Workout,
-} from '@/entities/workout';
+import { PlatesBar, countDoneExercises, countWorkoutSets, type Workout } from '@/entities/workout';
 import { SyncNotice } from '@/shared/sync';
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
@@ -13,7 +8,7 @@ export function WorkoutResults({ workout }: { workout: Workout }) {
   const { exercises } = workout;
   const doneCount = countDoneExercises(exercises);
   const notDoneCount = exercises.length - doneCount;
-  const setCount = exercises.reduce((total, exercise) => total + countCompletedSets(exercise), 0);
+  const setCount = countWorkoutSets(exercises);
 
   return (
     <View style={styles.content}>

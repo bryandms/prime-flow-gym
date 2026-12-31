@@ -43,7 +43,7 @@ export function RootLayout() {
       {isSignedIn && <ChangesSync />}
       <Stack screenOptions={{ headerShown: false, contentStyle: styles.screen }}>
         <Stack.Protected guard={isSignedIn} redirectTo="sign-in">
-          <Stack.Screen name="index" />
+          <Stack.Screen name="(tabs)" />
           <Stack.Screen name="routines/new" />
           <Stack.Screen name="routines/unavailable" />
           <Stack.Screen name="routines/[id]" />

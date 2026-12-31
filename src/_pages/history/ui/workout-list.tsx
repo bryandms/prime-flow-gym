@@ -1,0 +1,42 @@
+import { FlashList } from '@shopify/flash-list';
+import { StyleSheet, Text } from 'react-native';
+
+import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
+
+import { listRows } from '../model/list-rows';
+import { useHistory } from '../model/use-history';
+import { WorkoutRow } from './workout-row';
+
+export function WorkoutList() {
+  const { workouts } = useHistory();
+  if (!workouts) return null;
+
+  return (
+    <FlashList
+      testID="workout-list"
+      data={listRows(workouts)}
+      getItemType={(row) => row.type}
+      keyExtractor={(row) => (row.type === 'month' ? row.month : row.workout.id)}
+      renderItem={({ item }) =>
+        item.type === 'month' ? (
+          <Text accessibilityRole="header" style={styles.month}>
+            {item.month}
+          </Text>
+        ) : (
+          <WorkoutRow workout={item.workout} />
+        )
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  month: {
+    paddingTop: spacing.medium,
+    paddingBottom: spacing.small,
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+    fontWeight: '700',
+  },
+});

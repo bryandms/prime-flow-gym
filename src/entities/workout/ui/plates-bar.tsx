@@ -5,8 +5,14 @@ import { colors, radii, spacing } from '@/shared/ui';
 import type { Workout } from '../api/find-workout';
 import { countDoneExercises, findExerciseStatus } from '../model/exercise-progress';
 
+const BAR_HEIGHT = 6;
+const PLATE_HEIGHTS = { normal: 44, small: 18 };
+
+type PlatesBarProps = { workout: Workout; size?: keyof typeof PLATE_HEIGHTS };
+
 /** The progress of the workout, with one plate for each exercise. */
-export function PlatesBar({ workout: { exercises } }: { workout: Workout }) {
+export function PlatesBar({ workout: { exercises }, size = 'normal' }: PlatesBarProps) {
+  const plateHeight = PLATE_HEIGHTS[size];
   const doneCount = countDoneExercises(exercises);
 
   return (
@@ -16,9 +22,12 @@ export function PlatesBar({ workout: { exercises } }: { workout: Workout }) {
       accessibilityRole="image"
       style={styles.plates}
     >
-      <View style={styles.bar} />
+      <View style={[styles.bar, { top: (plateHeight - BAR_HEIGHT) / 2 }]} />
       {exercises.map((exercise) => (
-        <View key={exercise.id} style={[styles.plate, plateStyles[findExerciseStatus(exercise)]]} />
+        <View
+          key={exercise.id}
+          style={[styles.plate, { height: plateHeight }, plateStyles[findExerciseStatus(exercise)]]}
+        />
       ))}
     </View>
   );
@@ -46,16 +55,14 @@ const styles = StyleSheet.create({
   },
   bar: {
     position: 'absolute',
-    top: 19,
     right: 0,
     left: 0,
-    height: 6,
+    height: BAR_HEIGHT,
     borderRadius: radii.tiny,
     backgroundColor: colors.bar,
   },
   plate: {
     flex: 1,
-    height: 44,
     borderRadius: radii.tiny,
   },
 });

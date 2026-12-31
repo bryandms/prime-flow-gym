@@ -15,3 +15,8 @@ export function countCompletedSets({ sets }: WorkoutExercise) {
 export function countDoneExercises(exercises: WorkoutExercise[]) {
   return exercises.filter((exercise) => findExerciseStatus(exercise) === 'done').length;
 }
+
+/** The completed sets of all the exercises. */
+export function countWorkoutSets(exercises: WorkoutExercise[]) {
+  return exercises.reduce((total, exercise) => total + countCompletedSets(exercise), 0);
+}

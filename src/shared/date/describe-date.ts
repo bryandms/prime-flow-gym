@@ -1,0 +1,32 @@
+const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+const MONTHS = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+/** For example, "lunes 28 de diciembre". */
+export function describeDay(date: Date) {
+  return `${WEEKDAYS[date.getDay()]} ${date.getDate()} de ${MONTHS[date.getMonth()]}`;
+}
+
+/** For example, "Diciembre 2026". */
+export function describeMonth(date: Date) {
+  const month = MONTHS[date.getMonth()];
+  return `${month[0].toUpperCase()}${month.slice(1)} ${date.getFullYear()}`;
+}
+
+/** For example, "lun". */
+export function abbreviateWeekday(date: Date) {
+  return WEEKDAYS[date.getDay()].slice(0, 3);
+}

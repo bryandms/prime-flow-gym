@@ -1,12 +1,28 @@
-import type { Workout } from '../api/find-workout';
+import type { FinishedWorkout, Workout } from '../api/find-workout';
 
-/** From the saved date, so it stays right if the app closes. Zero if the clock was moved back. */
-export function formatDuration({ startedAt }: Workout, end: Date) {
+/** From the saved date, so it stays right if the app closes. */
+export function formatDuration(workout: Workout, end: Date) {
+  const { hours, minutes, seconds } = splitDuration(workout, end);
+  const paddedSeconds = padNumber(seconds);
+  return hours === 0
+    ? `${minutes}:${paddedSeconds}`
+    : `${hours}:${padNumber(minutes)}:${paddedSeconds}`;
+}
+
+/** For example, "1 h 5 min". */
+export function describeMinutes(workout: FinishedWorkout) {
+  const { hours, minutes } = splitDuration(workout, new Date(workout.finishedAt));
+  return hours === 0 ? `${minutes} min` : `${hours} h ${minutes} min`;
+}
+
+/** Zero if the clock was moved back. */
+function splitDuration({ startedAt }: Workout, end: Date) {
   const totalSeconds = Math.max(0, Math.floor((end.getTime() - Date.parse(startedAt)) / 1_000));
-  const hours = Math.floor(totalSeconds / 3_600);
-  const minutes = Math.floor(totalSeconds / 60) % 60;
-  const seconds = padNumber(totalSeconds % 60);
-  return hours === 0 ? `${minutes}:${seconds}` : `${hours}:${padNumber(minutes)}:${seconds}`;
+  return {
+    hours: Math.floor(totalSeconds / 3_600),
+    minutes: Math.floor(totalSeconds / 60) % 60,
+    seconds: totalSeconds % 60,
+  };
 }
 
 function padNumber(value: number) {
