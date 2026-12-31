@@ -252,6 +252,20 @@ it('does not let me choose an exercise that is already in the routine', async ()
   expect(screen.getByRole('button', { name: /^Press de banca, / })).toBeEnabled();
 });
 
+it('lets me choose again an exercise removed from the routine', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12', weight: '20' }]);
+  await openExercise('Press de banca');
+  await press('Quitar ejercicio');
+
+  await reuseExercise('Press de banca', [{ reps: '8', weight: '40' }]);
+
+  expect(await screen.findByRole('button', { name: 'Press de banca, 1 serie' })).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['8', '40']]);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }

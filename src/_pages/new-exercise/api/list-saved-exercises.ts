@@ -18,6 +18,7 @@ export async function listSavedExercises(database: SQLiteDatabase, routineId: st
        SELECT 1 FROM routine_exercises
        WHERE routine_exercises.exercise_id = exercises.id
          AND routine_exercises.routine_id = ?
+         AND routine_exercises.deleted_at IS NULL
      ) AS isInRoutine
      FROM exercises
      ORDER BY created_at, id`,
