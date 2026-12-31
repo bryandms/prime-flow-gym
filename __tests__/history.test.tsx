@@ -2,10 +2,11 @@ import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testin
 import { StyleSheet } from 'react-native';
 
 import { startInForeground } from '../test-support/app-state';
-import { startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import {
+  loseConnection,
   serverExercises,
   serverRoutines,
   serverWorkoutExercises,
@@ -112,6 +113,18 @@ it('leaves the workout in progress out of the history', async () => {
   ]);
   await press('Entrenar');
   expect(await screen.findByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
+});
+
+it('shows the history offline', async () => {
+  await openAppOnce();
+  saveWorkouts([{ routineName: 'Rutina A', finishedAt: '2026-12-28T12:00:00.000Z' }]);
+  loseConnection();
+  await act(async () => disconnectNetwork());
+  await reopenApp();
+
+  await openHistory();
+
+  expect(await workoutLabels()).toEqual(['Rutina A, lunes 28 de diciembre, 30 min, 1 serie']);
 });
 
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
