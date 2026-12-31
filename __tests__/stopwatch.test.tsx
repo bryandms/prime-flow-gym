@@ -68,6 +68,34 @@ it('saves the weight and the target written before starting', async () => {
   expect(setLabels()[0]).toBe('Serie 1, 1:00 × 10 kg, Ahora');
 });
 
+it('starts the rest when the stopwatch ends', async () => {
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' },
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }], rest: '0:15' },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await wait(58);
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  await wait(1);
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('1:30')).toBeOnTheScreen();
+  expect(setLabels()).toEqual(['Serie 1, 1:00, Hecha', 'Serie 2, 0:45, Pendiente']);
+  await press('Saltar descanso');
+  await press('Volver');
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  await press('Saltar descanso');
+  await press('Volver');
+
+  // Not after the last pending set of the workout.
+  await openExercise('Plancha');
+  await press('Iniciar serie 2');
+  await wait(60);
+  expect(setLabels()).toEqual(['Serie 1, 1:00, Hecha', 'Serie 2, 0:45, Hecha']);
+  expect(screen.queryByText(/^Descanso/)).not.toBeOnTheScreen();
+});
+
 it('shows the stopwatch in the list and in other exercises', async () => {
   await openWorkout([
     { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
