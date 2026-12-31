@@ -21,6 +21,9 @@ export function SavedExercises({ routineId, searchText }: SavedExercisesProps) {
   }, [searchText]);
 
   if (!exercises) return null;
+  if (exercises.length === 0) {
+    return <EmptyMessage message="Todavía no tienes ejercicios guardados." />;
+  }
 
   const matches = searchExercises(exercises, searchText);
   if (matches.length === 0) {

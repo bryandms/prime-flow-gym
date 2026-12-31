@@ -266,6 +266,17 @@ it('lets me choose again an exercise removed from the routine', async () => {
   expect(savedSets()).toEqual([['8', '40']]);
 });
 
+it('says when there are no saved exercises', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+
+  await openList();
+
+  expect(screen.getByText('Todavía no tienes ejercicios guardados.')).toBeOnTheScreen();
+  expect(screen.queryByText(NO_MATCHES)).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Crear ejercicio nuevo' })).toBeOnTheScreen();
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
