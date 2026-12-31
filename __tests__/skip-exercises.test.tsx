@@ -135,6 +135,51 @@ it('keeps the sets already done when skipping', async () => {
   }
 });
 
+it('resumes a skipped exercise', async () => {
+  const errorMessage = 'No se pudo retomar el ejercicio. Inténtalo de nuevo.';
+  await openWorkout([{ name: 'Press de banca', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(), '11');
+  await press('Completar serie 1');
+  await skipOpenExercise('Equipo ocupado', 'Mucha gente');
+  await openExercise('Press de banca');
+  const allowIncidents = rejectIncidents('DELETE');
+  await press('Retomar ejercicio');
+  expect(screen.getByText(errorMessage)).toBeOnTheScreen();
+  expect(screen.getByText('Omitido: equipo ocupado')).toBeOnTheScreen();
+  allowIncidents();
+
+  await press('Retomar ejercicio');
+  expect(screen.queryByText(errorMessage)).not.toBeOnTheScreen();
+  expect(screen.queryByText('Omitido: equipo ocupado')).not.toBeOnTheScreen();
+  expect(screen.queryByText('Mucha gente')).not.toBeOnTheScreen();
+  expect(setLabels()).toEqual([
+    'Serie 1, 11 reps × 20 kg, Hecha',
+    'Serie 2, 12 reps × 20 kg, Ahora',
+  ]);
+  await press('Volver');
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 de 2 series, En curso']);
+
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  await press('Omitir');
+  expect(notesInput()).toHaveDisplayValue('');
+  await press('Cancelar');
+  await press('Completar serie 2');
+  await press('Volver');
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 de 2 series, Hecho']);
+});
+
+it('does not offer to skip a done exercise', async () => {
+  await openWorkout([{ name: 'Press de banca', setCount: 1 }]);
+  await openExercise('Press de banca');
+  expect(screen.getByRole('button', { name: 'Omitir' })).toBeOnTheScreen();
+  await press('Completar serie 1');
+  expect(screen.queryByRole('button', { name: 'Omitir' })).not.toBeOnTheScreen();
+  await press('Agregar serie');
+  expect(screen.getByRole('button', { name: 'Omitir' })).toBeOnTheScreen();
+});
+
 type ExerciseValues = { name: string; setCount: number; rest?: '1:30' };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set is 12 × 20 kg. */

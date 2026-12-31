@@ -5,6 +5,7 @@ import {
   PlatesBar,
   countDoneExercises,
   describeIncident,
+  findExerciseStatus,
   findExerciseOfSet,
   type SavedWorkout,
   type WorkoutExercise,
@@ -59,6 +60,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     markCurrentSetAsNotDone,
     addExtraSet,
     removeCurrentSet,
+    resume,
   } = useSetLog(exercise, {
     ...options,
     onCompleted: restTimer.start,
@@ -72,6 +74,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const showsRestPanel = isRestingHere && !isSetChosen && !isSkipped;
   const currentSet = currentIndex === -1 || isSkipped ? undefined : sets[currentIndex];
   const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
+  const canSkip = isInProgress && !isSkipped && findExerciseStatus(exercise) !== 'done';
   const canUseStopwatch = type !== 'reps' && !isCompleted;
   const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
@@ -155,7 +158,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             {name}
           </Text>
         </View>
-        {isInProgress && !isSkipped && (
+        {canSkip && (
           <SkipExercise
             exercise={exercise}
             pressButton={pressButton}
@@ -216,6 +219,20 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           onAddTime={(seconds) => pressButton(() => restTimer.addTime(seconds))}
           onRestart={() => pressButton(restTimer.restart)}
         />
+      ) : isSkipped && isInProgress ? (
+        <>
+          {failedAction === 'resume' && (
+            <ErrorMessage
+              message="No se pudo retomar el ejercicio. Inténtalo de nuevo."
+              style={styles.error}
+            />
+          )}
+          <Button
+            label="Retomar ejercicio"
+            isLoading={options.isSaving}
+            onPress={() => pressButton(resume)}
+          />
+        </>
       ) : !currentSet ? (
         <Button label="Elegir otro ejercicio" onPress={() => pressButton(() => router.back())} />
       ) : (

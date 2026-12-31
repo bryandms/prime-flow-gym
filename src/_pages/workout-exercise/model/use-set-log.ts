@@ -16,11 +16,12 @@ import { usePressPause } from '@/shared/ui';
 
 import { addSet } from '../api/add-set';
 import { removeSet } from '../api/remove-set';
+import { resumeExercise } from '../api/resume-exercise';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
 import { toExtraSetInput, toLoggedSetInput, toSetsInput } from './to-sets-input';
 
 /** What can fail. Correcting a set or marking it as not done also saves it. */
-type SetAction = 'save' | 'add' | 'remove';
+type SetAction = 'save' | 'add' | 'remove' | 'resume';
 
 export type SetLogOptions = {
   isSaving: boolean;
@@ -157,6 +158,14 @@ export function useSetLog(
     });
   }
 
+  /** For a skipped exercise. Its pending sets can be logged again. */
+  function resume() {
+    return runSave('resume', async () => {
+      await resumeExercise(database, exerciseId);
+      await onSaved();
+    });
+  }
+
   async function runSave(action: SetAction, save: () => Promise<void>) {
     onSavingChange(true);
     setFailedAction(undefined);
@@ -186,5 +195,6 @@ export function useSetLog(
     markCurrentSetAsNotDone,
     addExtraSet,
     removeCurrentSet,
+    resume,
   };
 }
