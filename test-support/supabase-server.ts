@@ -38,16 +38,19 @@ type ServerWorkoutExercise = ServerRow & {
   workout_id: string;
   exercise_id: string;
   name: string;
+  type: string;
   position: number;
 };
 
 type ServerWorkoutSet = ServerRow & {
   workout_exercise_id: string;
   position: number;
-  planned_reps: number;
+  planned_reps: number | null;
+  planned_duration_seconds: number | null;
   planned_weight: number | null;
   weight_unit: string;
   reps: number | null;
+  duration_seconds: number | null;
   weight: number | null;
   completed_at: string | null;
   corrected_at: string | null;
@@ -163,7 +166,14 @@ function receiveChanges(request?: RequestInit) {
   const hasRestOutOfRange = changes.routine_exercises.some(
     ({ rest_seconds: rest }) => rest !== null && (rest < 15 || rest > 600),
   );
-  if (hasRestOutOfRange) {
+  const hasInvalidResult =
+    changes.planned_sets.some((set) => countValues(set.reps, set.duration_seconds) !== 1) ||
+    changes.workout_sets.some(
+      (set) =>
+        countValues(set.planned_reps, set.planned_duration_seconds) !== 1 ||
+        countValues(set.reps, set.duration_seconds) !== countValues(set.completed_at),
+    );
+  if (hasRestOutOfRange || hasInvalidResult) {
     return respond(400, { code: '23514', message: 'violates check constraint' });
   }
 
@@ -177,6 +187,10 @@ function receiveChanges(request?: RequestInit) {
   addMissingRows(serverWorkoutSets, changes.workout_sets);
   saveNewestCorrections(changes.workout_sets);
   return new Response(null, { status: 204 });
+}
+
+function countValues(...values: unknown[]) {
+  return values.filter((value) => value !== null).length;
 }
 
 function hasMissingParent(changes: Changes) {
@@ -216,11 +230,19 @@ function saveDeletions(savedRows: DeletableRow[], changes: DeletableRow[]) {
 }
 
 function saveNewestCorrections(changes: ServerWorkoutSet[]) {
-  for (const { id, reps, weight, completed_at, corrected_at, updated_at } of changes) {
+  for (const change of changes) {
+    const { id, reps, duration_seconds, weight, completed_at, corrected_at, updated_at } = change;
     const savedSet = serverWorkoutSets.find((set) => set.id === id)!;
     const savedDate = savedSet.corrected_at ? Date.parse(savedSet.corrected_at) : -Infinity;
     if (corrected_at && Date.parse(corrected_at) > savedDate) {
-      Object.assign(savedSet, { reps, weight, completed_at, corrected_at, updated_at });
+      Object.assign(savedSet, {
+        reps,
+        duration_seconds,
+        weight,
+        completed_at,
+        corrected_at,
+        updated_at,
+      });
     }
   }
 }

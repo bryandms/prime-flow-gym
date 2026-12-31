@@ -13,7 +13,7 @@ export async function addExercises<Row extends WorkoutRow>(
 ) {
   const workoutIds = JSON.stringify(workouts.map(({ id }) => id));
   const exercises = await database.getAllAsync<ExerciseRow>(
-    `SELECT id, name, workout_id AS workoutId
+    `SELECT id, name, type, workout_id AS workoutId
      FROM workout_exercises
      WHERE workout_id IN (SELECT value FROM json_each(?))
      ORDER BY position`,
@@ -21,8 +21,9 @@ export async function addExercises<Row extends WorkoutRow>(
   );
   const sets = await database.getAllAsync<SetRow>(
     `SELECT workout_sets.id, workout_exercise_id AS workoutExerciseId,
-       planned_reps AS plannedReps, planned_weight AS plannedWeight, weight_unit AS weightUnit,
-       reps, weight, completed_at AS completedAt, is_extra AS isExtra
+       planned_reps AS plannedReps, planned_duration_seconds AS plannedDuration,
+       planned_weight AS plannedWeight, weight_unit AS weightUnit,
+       reps, duration_seconds AS duration, weight, completed_at AS completedAt, is_extra AS isExtra
      FROM workout_sets
      JOIN workout_exercises ON workout_exercises.id = workout_sets.workout_exercise_id
      WHERE workout_exercises.workout_id IN (SELECT value FROM json_each(?))

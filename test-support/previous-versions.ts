@@ -9,6 +9,13 @@ export function returnToVersionWithoutTypes() {
     UPDATE planned_sets SET required_reps = reps;
     ALTER TABLE planned_sets DROP COLUMN reps;
     ALTER TABLE planned_sets RENAME COLUMN required_reps TO reps;
+    ALTER TABLE workout_exercises DROP COLUMN type;
+    ALTER TABLE workout_sets DROP COLUMN duration_seconds;
+    ALTER TABLE workout_sets DROP COLUMN planned_duration_seconds;
+    ALTER TABLE workout_sets ADD COLUMN required_planned_reps INTEGER NOT NULL DEFAULT 0;
+    UPDATE workout_sets SET required_planned_reps = planned_reps;
+    ALTER TABLE workout_sets DROP COLUMN planned_reps;
+    ALTER TABLE workout_sets RENAME COLUMN required_planned_reps TO planned_reps;
     PRAGMA user_version = 14;
   `);
 }

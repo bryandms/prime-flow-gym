@@ -544,6 +544,7 @@ function backUpWorkoutElsewhere({ routineName, finishedAt }: SavedWorkout) {
     workout_id: routineName,
     exercise_id: serverExercises[0].id,
     name: 'Fondos',
+    type: 'reps',
     position: 1,
   });
   serverWorkoutSets.push({
@@ -552,9 +553,11 @@ function backUpWorkoutElsewhere({ routineName, finishedAt }: SavedWorkout) {
     workout_exercise_id: routineName,
     position: 1,
     planned_reps: 8,
+    planned_duration_seconds: null,
     planned_weight: null,
     weight_unit: 'kg',
     reps: 8,
+    duration_seconds: null,
     weight: null,
     completed_at: finishedAt,
     corrected_at: null,

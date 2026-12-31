@@ -292,5 +292,12 @@ function addExerciseTypes(database: SQLiteDatabase) {
     UPDATE planned_sets SET optional_reps = reps;
     ALTER TABLE planned_sets DROP COLUMN reps;
     ALTER TABLE planned_sets RENAME COLUMN optional_reps TO reps;
+    ALTER TABLE workout_exercises ADD COLUMN type TEXT NOT NULL DEFAULT 'reps';
+    ALTER TABLE workout_sets ADD COLUMN duration_seconds INTEGER;
+    ALTER TABLE workout_sets ADD COLUMN planned_duration_seconds INTEGER;
+    ALTER TABLE workout_sets ADD COLUMN optional_planned_reps INTEGER;
+    UPDATE workout_sets SET optional_planned_reps = planned_reps;
+    ALTER TABLE workout_sets DROP COLUMN planned_reps;
+    ALTER TABLE workout_sets RENAME COLUMN optional_planned_reps TO planned_reps;
   `);
 }

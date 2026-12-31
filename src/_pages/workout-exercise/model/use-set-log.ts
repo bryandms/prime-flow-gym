@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { useFieldArray } from 'react-hook-form';
 
-import { setSchemas, useSetsForm } from '@/entities/exercise';
+import { findResultField, setSchemas, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 import { usePressPause } from '@/shared/ui';
 
@@ -31,11 +31,11 @@ type SetLogEvents = SetLogOptions & {
  * completed set always opens with what was logged.
  */
 export function useSetLog(
-  { id: exerciseId, sets }: WorkoutExercise,
+  { id: exerciseId, type, sets }: WorkoutExercise,
   { isSaving, onSavingChange, onSaved, onCompleted }: SetLogEvents,
 ) {
   const database = useSQLiteContext();
-  const form = useSetsForm('reps', toSetsInput(sets));
+  const form = useSetsForm(type, toSetsInput(sets));
   const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
   const [chosenSetId, setChosenSetId] = useState<string>();
   const [failedAction, setFailedAction] = useState<SetAction>();
@@ -71,15 +71,17 @@ export function useSetLog(
 
   async function saveCurrentSet() {
     const isValid = await form.trigger([
-      `sets.${currentIndex}.reps`,
+      `sets.${currentIndex}.${findResultField(type)}`,
       `sets.${currentIndex}.weight`,
     ]);
     if (!isValid) return;
 
-    const { reps, weight } = setSchemas.reps.parse(form.getValues(`sets.${currentIndex}`));
+    const { reps, duration, weight } = setSchemas[type].parse(
+      form.getValues(`sets.${currentIndex}`),
+    );
     const { id, completedAt } = sets[currentIndex];
     await runSave('save', async () => {
-      await saveSet(database, { id, reps, weight });
+      await saveSet(database, { id, reps, duration, weight });
       if (completedAt === null) await onCompleted(id);
       await onSaved();
       setChosenSetId(undefined);

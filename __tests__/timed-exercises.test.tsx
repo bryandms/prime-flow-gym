@@ -1,10 +1,17 @@
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
-import { startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
-import { account, serverPlannedSets, startSupabaseServer } from '../test-support/supabase-server';
+import {
+  account,
+  loseConnection,
+  serverPlannedSets,
+  serverWorkoutExercises,
+  serverWorkoutSets,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 const INVALID_TIME = 'Escribe un tiempo entre 0:01 y 9:59:59.';
 
@@ -178,6 +185,64 @@ it('keeps the time on the screen when a download arrives', async () => {
   expect(plannedSets()).toEqual(mergedSets);
 });
 
+it('logs the time and weight done, also after reopening the app', async () => {
+  await openWorkout();
+  const recoverConnection = await goOffline();
+  await openExercise('Plancha');
+  expect(setLabels()).toEqual(['Serie 1, 1:00 × 10 kg, Ahora', 'Serie 2, 0:45, Pendiente']);
+  await fireEvent.changeText(timeInput(), '52');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, toca para escribir'), '12,5');
+  await press('Completar serie 1');
+
+  const loggedSets = ['Serie 1, 0:52 × 12,5 kg, Hecha', 'Serie 2, 0:45, Ahora'];
+  expect(setLabels()).toEqual(loggedSets);
+  await reopenWorkout();
+  await openExercise('Plancha');
+  expect(setLabels()).toEqual(loggedSets);
+  await press('Completar serie 2');
+  expect(screen.getByText('1 de 2 ejercicios completados')).toBeOnTheScreen();
+
+  await press('Volver');
+  await openExercise('Caminadora');
+  expect(timeInput()).toHaveDisplayValue('20:00');
+  expect(screen.queryByLabelText(/^Peso/)).not.toBeOnTheScreen();
+  await fireEvent.changeText(timeInput(), '');
+  await press('Completar serie 1');
+  expect(screen.getByText(INVALID_TIME)).toBeOnTheScreen();
+  await fireEvent.changeText(timeInput(), '1890');
+  await press('Completar serie 1');
+  expect(setLabels()).toEqual(['Serie 1, 19:30, Hecha']);
+
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  expect(screen.getByLabelText('2 ejercicios completados')).toBeOnTheScreen();
+  expect(screen.getByLabelText('3 series realizadas')).toBeOnTheScreen();
+
+  await recoverConnection();
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(3));
+  expect(serverWorkoutExercises.map(({ name, type }) => [name, type])).toEqual([
+    ['Plancha', 'time'],
+    ['Caminadora', 'cardio'],
+  ]);
+  expect(serverWorkoutSets).toEqual([
+    expect.objectContaining({
+      planned_reps: null,
+      planned_duration_seconds: 60,
+      planned_weight: 10,
+      reps: null,
+      duration_seconds: 52,
+      weight: 12.5,
+    }),
+    expect.objectContaining({ planned_duration_seconds: 45, duration_seconds: 45, weight: null }),
+    expect.objectContaining({
+      planned_duration_seconds: 1_200,
+      duration_seconds: 1_170,
+      weight: null,
+    }),
+  ]);
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -200,6 +265,34 @@ async function reopenEditor() {
   await openEditor();
 }
 
+/** A workout in progress with a timed exercise and a cardio one. */
+async function openWorkout() {
+  await openNewRoutine();
+  await addExercise('Plancha', [{ time: '100', weight: '10' }, { time: '45' }]);
+  await addCardio('Caminadora', '2000');
+  await press('Volver');
+  await press('Iniciar Rutina A');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+async function reopenWorkout() {
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Continuar entrenamiento');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+/** Returns how to recover the connection. */
+async function goOffline() {
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+  };
+}
+
 async function returnToApp() {
   await act(async () => leaveAndReturnToApp());
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
@@ -218,6 +311,12 @@ async function signInOnAnotherDevice() {
 async function addExercise(name: string, sets: SetValues[]) {
   await openNewExercise(name, 'Tiempo');
   await writePlannedSets(sets);
+  await press('Listo');
+}
+
+async function addCardio(name: string, time: string) {
+  await openNewExercise(name, 'Cardio');
+  await fireEvent.changeText(screen.getByLabelText('Duración (min:s)'), time);
   await press('Listo');
 }
 
@@ -304,6 +403,16 @@ async function typeKeys(field: ReturnType<typeof screen.getByLabelText>, keys: s
 function expectOnlyDuration(duration: string) {
   expect(screen.getByLabelText('Duración (min:s)')).toHaveDisplayValue(duration);
   expect(screen.queryByLabelText(/, serie \d+$/)).not.toBeOnTheScreen();
+}
+
+/** In the open set of a workout. */
+function timeInput() {
+  return screen.getByLabelText('Tiempo, toca para escribir');
+}
+
+/** The position, values and status of each set, from top to bottom. */
+function setLabels() {
+  return screen.getAllByLabelText(/^Serie \d+, /).map((set) => set.props.accessibilityLabel);
 }
 
 /** The label can include what the row says after the name. */

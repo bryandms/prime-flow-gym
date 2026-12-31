@@ -1,4 +1,4 @@
-import { countReps, type WorkoutExercise, type WorkoutSet } from '@/entities/workout';
+import { describeResult, type WorkoutExercise, type WorkoutSet } from '@/entities/workout';
 import { formatWeight } from '@/shared/weight';
 
 /** For example, "12 × 20 kg, 10 × 25 kg, 1 serie sin hacer". */
@@ -13,8 +13,9 @@ export function describeSets({ sets }: WorkoutExercise) {
   ].join(', ');
 }
 
-function describeDoneSet({ reps, weight, weightUnit }: WorkoutSet) {
-  return weight === null ? countReps(reps) : `${reps} × ${formatWeight(weight)} ${weightUnit}`;
+function describeDoneSet(set: WorkoutSet) {
+  const { reps, weight, weightUnit } = set;
+  return weight === null ? describeResult(set) : `${reps} × ${formatWeight(weight)} ${weightUnit}`;
 }
 
 function describeNotDone(count: number) {

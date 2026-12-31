@@ -9,5 +9,5 @@ export function toSetsInput(sets: WorkoutSet[]): SetsInput {
 }
 
 export function toLoggedSetInput(set: WorkoutSet): SetInput {
-  return toSetInput({ ...findSetValues(set), duration: null });
+  return toSetInput(findSetValues(set));
 }
