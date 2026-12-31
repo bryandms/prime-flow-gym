@@ -16,7 +16,8 @@ export { AndroidImportance } from 'expo-notifications/build/NotificationChannelM
 export { SchedulableTriggerInputTypes } from 'expo-notifications/build/Notifications.types';
 
 type Alert = { title: string; body: string; channel?: string };
-type ScheduledAlert = Alert & {
+type ScheduledAlert = Omit<Alert, 'channel'> & {
+  channelId: string;
   date: number;
   delivery: DateTriggerInput['delivery'];
   timer: ReturnType<typeof setTimeout>;
@@ -37,11 +38,34 @@ const shownNotifications = new Map<string, Alert>();
 let handleNotification: () => Promise<NotificationBehavior> = async () => SHOW_AND_SOUND;
 let playedSoundCount = 0;
 let lastIdentifier = 0;
+let isAllowed = true;
+let requestCount = 0;
+let answerRequest: ((isAccepted: boolean) => void) | undefined;
 let schedulingAllowed = Promise.resolve();
 
 export async function setNotificationChannelAsync(id: string, channel: Channel) {
   channels.set(id, channel);
   return null;
+}
+
+export async function getNotificationChannelAsync(id: string) {
+  return channels.get(id) ?? null;
+}
+
+/** Before asking, Android already says that it is denied. */
+export async function getPermissionsAsync() {
+  return { granted: isAllowed, status: isAllowed ? 'granted' : 'denied' };
+}
+
+/** The question stays open until the test answers it. Android does not show it without a channel. */
+export async function requestPermissionsAsync() {
+  if (!isAllowed && channels.size > 0) {
+    requestCount++;
+    isAllowed = await new Promise<boolean>((resolve) => {
+      answerRequest = resolve;
+    });
+  }
+  return getPermissionsAsync();
 }
 
 type AlertRequest = NotificationRequestInput & { trigger: DateTriggerInput };
@@ -59,7 +83,7 @@ export async function scheduleNotificationAsync({ content, trigger }: AlertReque
   scheduledAlerts.set(identifier, {
     title: content.title ?? '',
     body: content.body ?? '',
-    channel: channels.get(channelId)?.name ?? undefined,
+    channelId,
     date,
     delivery,
     timer: setTimeout(() => deliver(identifier), date - Date.now()),
@@ -82,7 +106,11 @@ export function setNotificationHandler(handler: Handler) {
   handleNotification = handler.handleNotification;
 }
 
-export function startWithNotifications() {
+/** Allowed from the start, like before Android 13, unless the test says otherwise. */
+export function startWithNotifications(permission = { isAllowed: true }) {
+  isAllowed = permission.isAllowed;
+  requestCount = 0;
+  answerRequest = undefined;
   cancelAllScheduledNotificationsAsync();
   channels.clear();
   shownNotifications.clear();
@@ -99,10 +127,10 @@ export function holdScheduling() {
 
 /** With the seconds left as the screen shows them. */
 export function listScheduledAlerts() {
-  return Array.from(scheduledAlerts.values(), ({ title, body, channel, delivery, date }) => ({
+  return Array.from(scheduledAlerts.values(), ({ title, body, channelId, delivery, date }) => ({
     title,
     body,
-    channel,
+    channel: findChannelName(channelId),
     delivery,
     secondsLeft: Math.ceil((date - Date.now()) / 1_000),
   }));
@@ -112,17 +140,30 @@ export function listShownNotifications() {
   return [...shownNotifications.values()];
 }
 
+export function countPermissionRequests() {
+  return requestCount;
+}
+
+export function answerPermissionRequest({ isAccepted }: { isAccepted: boolean }) {
+  if (!answerRequest) throw new Error('The app did not ask for permission.');
+  answerRequest(isAccepted);
+}
+
 export function countPlayedSounds() {
   return playedSoundCount;
 }
 
+function findChannelName(id: string) {
+  return channels.get(id)?.name ?? undefined;
+}
+
 /** The app decides only while it is in the foreground. Android does it all otherwise. */
 async function deliver(identifier: string) {
-  const { title, body, channel } = scheduledAlerts.get(identifier)!;
+  const { title, body, channelId } = scheduledAlerts.get(identifier)!;
   scheduledAlerts.delete(identifier);
   const behavior = isAppInForeground() ? await handleNotification() : SHOW_AND_SOUND;
   if (behavior.shouldShowBanner || behavior.shouldShowList) {
-    shownNotifications.set(identifier, { title, body, channel });
+    shownNotifications.set(identifier, { title, body, channel: findChannelName(channelId) });
   }
   if (behavior.shouldPlaySound) playedSoundCount++;
 }

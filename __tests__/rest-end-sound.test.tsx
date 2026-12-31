@@ -9,6 +9,8 @@ import {
 import { startWithNetwork } from '../test-support/network';
 import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import {
+  answerPermissionRequest,
+  countPermissionRequests,
   countPlayedSounds,
   holdScheduling,
   listScheduledAlerts,
@@ -211,6 +213,41 @@ it('plays the sound without a banner while the app is open', async () => {
   expect(listShownNotifications()).toHaveLength(1);
 });
 
+it('asks for permission when the first rest starts, and not before', async () => {
+  startWithNotifications({ isAllowed: false });
+  await openWorkout([
+    { name: 'Aperturas', setCount: 1 },
+    { name: 'Press de banca', rest: '1:30', setCount: 4 },
+  ]);
+  await openExercise('Aperturas');
+  await press('Completar serie 1');
+  await press('Volver');
+  await openExercise('Press de banca');
+  expect(countPermissionRequests()).toBe(0);
+
+  await press('Completar serie 1');
+  expect(countPermissionRequests()).toBe(1);
+  // The rest does not wait for the answer.
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  await press('+15 s');
+  expect(screen.getByText('1:43')).toBeOnTheScreen();
+  expect(listScheduledAlerts()).toEqual([]);
+  await answer({ isAccepted: true });
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 103 });
+  await press('Saltar descanso');
+  await press('Completar serie 2');
+  expect(countPermissionRequests()).toBe(1);
+
+  // As if it was the first rest, but it ends before the answer.
+  await press('Saltar descanso');
+  startWithNotifications({ isAllowed: false });
+  await press('Completar serie 3');
+  expect(countPermissionRequests()).toBe(1);
+  await press('Saltar descanso');
+  await answer({ isAccepted: true });
+  expect(listScheduledAlerts()).toEqual([]);
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
@@ -245,6 +282,10 @@ async function addExercise({ name, rest, setCount }: ExerciseValues) {
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
+}
+
+async function answer({ isAccepted }: { isAccepted: boolean }) {
+  await act(async () => answerPermissionRequest({ isAccepted }));
 }
 
 async function closeApp() {

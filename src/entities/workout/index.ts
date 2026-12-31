@@ -8,7 +8,7 @@ export type {
   WorkoutSet,
 } from './api/find-workout';
 export { findWorkoutInProgress } from './api/find-workout-in-progress';
-export { createAlertChannel, updateRestAlert } from './api/rest-alert';
+export { askForAlertPermission, updateRestAlert } from './api/rest-alert';
 export { countReps } from './model/count-reps';
 export {
   countCompletedSets,

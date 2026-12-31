@@ -3,6 +3,9 @@ import {
   SchedulableTriggerInputTypes,
   cancelAllScheduledNotificationsAsync,
   dismissAllNotificationsAsync,
+  getNotificationChannelAsync,
+  getPermissionsAsync,
+  requestPermissionsAsync,
   scheduleNotificationAsync,
   setNotificationChannelAsync,
 } from 'expo-notifications';
@@ -34,15 +37,29 @@ async function replaceAlert(database: SQLiteDatabase) {
   if (hasEnded) return;
 
   await dismissAllNotificationsAsync();
-  if (rest) await scheduleAlert(rest);
+  if (!rest) return;
+
+  // Without permission it would still sound with the app open.
+  const { granted } = await getPermissionsAsync();
+  if (granted) await scheduleAlert(rest);
 }
 
-export async function createAlertChannel() {
+/**
+ * Asks only once, when the first rest starts. The channel shows that it already asked, because the
+ * permission looks denied before asking too.
+ */
+export async function askForAlertPermission(database: SQLiteDatabase) {
+  if (await getNotificationChannelAsync(CHANNEL_ID)) return;
+
+  // Before the question, which Android does not show without a channel.
   await setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Fin del descanso',
     importance: AndroidImportance.HIGH,
     enableVibrate: true,
   });
+  await requestPermissionsAsync();
+  // The rest can have changed or ended while the question was open.
+  await updateRestAlert(database);
 }
 
 // In a transaction of its own, so it never reads a change that is still being saved.
