@@ -200,6 +200,8 @@ it('finds an exercise ignoring accents and case', async () => {
   await createRoutine('Rutina A');
   await createExercise('Elevación de talón', [{ reps: '12' }]);
   await createExercise('Press de banca', [{ reps: '12' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
   await openList();
 
   await search('ELEVACION');
@@ -225,6 +227,29 @@ it('says when no exercise matches the search', async () => {
   await search('');
   expect(screen.queryByText(NO_MATCHES)).not.toBeOnTheScreen();
   expect(listedExercises()).toHaveLength(1);
+});
+
+it('does not let me choose an exercise that is already in the routine', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await createExercise('Remo', [{ reps: '12' }]);
+
+  await openList();
+
+  expect(listedExercises()).toEqual([
+    ['Press de banca', 'Repeticiones'],
+    ['Remo', 'Repeticiones', 'Ya está en la rutina'],
+  ]);
+  const chosenExercise = screen.getByRole('button', { name: /^Remo, / });
+  expect(chosenExercise).toBeDisabled();
+  await fireEvent.press(chosenExercise);
+  await wait(1);
+  expect(screen.getByRole('header', { name: 'Agregar ejercicio' })).toBeOnTheScreen();
+  expect(screen.queryByRole('header', { name: 'Remo' })).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: /^Press de banca, / })).toBeEnabled();
 });
 
 async function openApp() {

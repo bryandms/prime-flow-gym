@@ -6,13 +6,19 @@ import { colors, fonts, fontSizes, opacities, spacing } from '@/shared/ui';
 import type { SavedExercise } from '../api/list-saved-exercises';
 import { TYPE_LABELS } from '../model/exercise-types';
 
+const IN_ROUTINE = 'Ya está en la rutina';
+
 type SavedExerciseRowProps = { exercise: SavedExercise; onPress: () => void };
 
-export function SavedExerciseRow({ exercise: { name, type }, onPress }: SavedExerciseRowProps) {
+export function SavedExerciseRow({ exercise, onPress }: SavedExerciseRowProps) {
+  const { name, type, isInRoutine } = exercise;
+  const label = `${name}, ${TYPE_LABELS[type]}`;
+
   return (
     <Pressable
-      accessibilityLabel={`${name}, ${TYPE_LABELS[type]}`}
+      accessibilityLabel={isInRoutine ? `${label}, ${IN_ROUTINE}` : label}
       accessibilityRole="button"
+      disabled={isInRoutine}
       onPress={onPress}
       testID="saved-exercise"
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -21,7 +27,11 @@ export function SavedExerciseRow({ exercise: { name, type }, onPress }: SavedExe
         <Text style={styles.name}>{name}</Text>
         <Text style={styles.detail}>{TYPE_LABELS[type]}</Text>
       </View>
-      <Lucide color={colors.mutedText} name="chevron-right" size={20} />
+      {isInRoutine ? (
+        <Text style={styles.detail}>{IN_ROUTINE}</Text>
+      ) : (
+        <Lucide color={colors.mutedText} name="chevron-right" size={20} />
+      )}
     </Pressable>
   );
 }

@@ -13,7 +13,7 @@ type SavedExercisesProps = { routineId: string; searchText: string };
 
 export function SavedExercises({ routineId, searchText }: SavedExercisesProps) {
   const router = useRouter();
-  const { exercises } = useSavedExercises();
+  const { exercises } = useSavedExercises(routineId);
   const listRef = useRef<FlashListRef<SavedExercise>>(null);
 
   useEffect(() => {
