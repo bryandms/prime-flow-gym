@@ -243,6 +243,35 @@ it('logs the time and weight done, also after reopening the app', async () => {
   ]);
 });
 
+it('changes the time in steps', async () => {
+  await openWorkout();
+  await openExercise('Plancha');
+  await press('Más tiempo');
+  expect(timeInput()).toHaveDisplayValue('1:05');
+  await press('Menos tiempo');
+  await press('Menos tiempo');
+  expect(timeInput()).toHaveDisplayValue('0:55');
+  await fireEvent.changeText(timeInput(), '3');
+  await press('Menos tiempo');
+  expect(timeInput()).toHaveDisplayValue('0:01');
+  await fireEvent.changeText(timeInput(), '');
+  await press('Más tiempo');
+  expect(timeInput()).toHaveDisplayValue('0:05');
+  await press('Completar serie 1');
+  expect(setLabels()[0]).toBe('Serie 1, 0:05 × 10 kg, Hecha');
+
+  await press('Volver');
+  await openExercise('Caminadora');
+  await press('Más tiempo');
+  expect(timeInput()).toHaveDisplayValue('21:00');
+  await press('Menos tiempo');
+  await press('Menos tiempo');
+  expect(timeInput()).toHaveDisplayValue('19:00');
+  await fireEvent.changeText(timeInput(), '95930');
+  await press('Más tiempo');
+  expect(timeInput()).toHaveDisplayValue('9:59:59');
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */

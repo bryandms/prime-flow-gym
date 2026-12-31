@@ -5,10 +5,14 @@ import { tidyDuration, writeDuration, type SetsFormState } from '@/entities/exer
 import type { ExerciseType } from '@/shared/exercise-type';
 import { ErrorMessage, spacing } from '@/shared/ui';
 
-import { stepReps, stepWeight } from '../model/step-values';
+import { stepDuration, stepReps, stepWeight } from '../model/step-values';
 import { NumberField } from './number-field';
 
 const WEIGHT_STEP = 2.5;
+
+/** In seconds. */
+const TIME_STEP = 5;
+const CARDIO_STEP = 60;
 
 type SetFieldsProps = {
   form: SetsFormState;
@@ -31,6 +35,8 @@ export function SetFields({
   const duration = useController({ control, name: `sets.${index}.duration` });
   const weight = useController({ control, name: `sets.${index}.weight` });
   const weightUnit = useWatch({ control, name: `sets.${index}.weightUnit` });
+
+  const durationStep = type === 'cardio' ? CARDIO_STEP : TIME_STEP;
 
   const repsError = reps.fieldState.error;
   const durationError = duration.fieldState.error;
@@ -97,8 +103,12 @@ export function SetFields({
               name="tiempo"
               onBlur={() => changeDuration(tidyDuration(duration.field.value))}
               onChangeText={(text) => changeDuration(writeDuration(text))}
-              onDecrease={() => {}}
-              onIncrease={() => {}}
+              onDecrease={() =>
+                onPressStep(() => changeDuration(stepDuration(duration.field.value, -durationStep)))
+              }
+              onIncrease={() =>
+                onPressStep(() => changeDuration(stepDuration(duration.field.value, durationStep)))
+              }
               unit="min:s"
               value={duration.field.value}
             />
