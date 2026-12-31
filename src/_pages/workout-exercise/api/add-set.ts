@@ -12,10 +12,12 @@ export async function addSet(database: SQLiteDatabase, workoutExerciseId: string
   const { changes } = await runInTransaction(database, () =>
     database.runAsync(
       `INSERT INTO workout_sets
-         (id, workout_exercise_id, position, planned_reps, planned_weight, weight_unit,
-          is_extra, created_at, updated_at)
+         (id, workout_exercise_id, position, planned_reps, planned_duration_seconds, planned_weight,
+          weight_unit, is_extra, created_at, updated_at)
        SELECT $id, last_set.workout_exercise_id, last_set.position + 1,
          iif(last_set.completed_at IS NULL, last_set.planned_reps, last_set.reps),
+         iif(last_set.completed_at IS NULL, last_set.planned_duration_seconds,
+           last_set.duration_seconds),
          iif(last_set.completed_at IS NULL, last_set.planned_weight, last_set.weight),
          last_set.weight_unit, 1, $now, $now
        FROM workout_sets AS last_set

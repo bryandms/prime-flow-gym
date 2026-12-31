@@ -272,6 +272,28 @@ it('changes the time in steps', async () => {
   expect(timeInput()).toHaveDisplayValue('9:59:59');
 });
 
+it('adds an extra timed set, but not to cardio', async () => {
+  await openWorkout();
+  await openExercise('Plancha');
+  await press('Completar serie 1');
+  await fireEvent.changeText(timeInput(), '50');
+  await press('Completar serie 2');
+  await press('Agregar serie');
+  expect(setLabels()).toEqual([
+    'Serie 1, 1:00 × 10 kg, Hecha',
+    'Serie 2, 0:50, Hecha',
+    'Serie 3, 0:50, Ahora',
+  ]);
+  expect(timeInput()).toHaveDisplayValue('0:50');
+  await press('Agregar serie');
+  expect(setLabels()[3]).toBe('Serie 4, 0:50, Ahora');
+
+  await press('Volver');
+  await openExercise('Caminadora');
+  expect(setLabels()).toEqual(['Serie 1, 20:00, Ahora']);
+  expect(screen.queryByRole('button', { name: 'Agregar serie' })).not.toBeOnTheScreen();
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */

@@ -92,7 +92,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               onPress={() => pressButton(() => chooseSet(index))}
             />
           ))}
-          {isInProgress && (
+          {isInProgress && type !== 'cardio' && (
             <>
               {failedAction === 'add' && (
                 <ErrorMessage
