@@ -3,7 +3,7 @@ import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testin
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
-import { startWithNotifications } from '../test-support/notifications';
+import { listScheduledAlerts, startWithNotifications } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
 import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
 
@@ -199,9 +199,60 @@ it('finishes without asking when the rest of the exercises are skipped', async (
   expect(screen.getByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
 });
 
-type ExerciseValues = { name: string; setCount: number; rest?: '1:30' };
+it('ends the rest and its sound when no pending sets are left', async () => {
+  await openWorkout([
+    { name: 'Press de banca', setCount: 2, rest: '1:30' },
+    { name: 'Fondos', setCount: 1 },
+  ]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await press('Volver');
+  await openExercise('Fondos');
+  await skipOpenExercise('Equipo ocupado');
+  // The other exercise still has a pending set.
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(scheduledSounds()).toEqual(['Descanso terminado']);
 
-/** Creates the routine, starts it and leaves the list of exercises open. Each set is 12 × 20 kg. */
+  await openExercise('Press de banca');
+  await skipOpenExercise('Equipo ocupado');
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  expect(scheduledSounds()).toEqual([]);
+
+  // After its last set there is nothing to rest for, because the other one is still skipped.
+  await openExercise('Press de banca');
+  await press('Retomar ejercicio');
+  await press('Completar serie 2');
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  expect(scheduledSounds()).toEqual([]);
+});
+
+it('schedules the rest after the stopwatch only while another set is pending', async () => {
+  await openWorkout([
+    { name: 'Plancha', type: 'Tiempo', setCount: 1, rest: '1:30' },
+    { name: 'Fondos', setCount: 1 },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  expect(screen.queryByRole('button', { name: 'Omitir' })).not.toBeOnTheScreen();
+  expect(scheduledSounds()).toEqual(['Serie terminada', 'Descanso terminado']);
+  await press('Volver');
+
+  await openExercise('Fondos');
+  await skipOpenExercise('Equipo ocupado');
+  expect(scheduledSounds()).toEqual(['Serie terminada']);
+  await openExercise('Fondos');
+  await press('Retomar ejercicio');
+  expect(scheduledSounds()).toEqual(['Serie terminada', 'Descanso terminado']);
+});
+
+type ExerciseValues = {
+  name: string;
+  type?: 'Repeticiones' | 'Tiempo';
+  setCount: number;
+  rest?: '1:30';
+};
+
+/** Creates the routine, starts it and leaves the list of exercises open. Each set is 12 × 20 kg, or 1:00 × 20 kg. */
 async function openWorkout(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -214,14 +265,18 @@ async function openWorkout(exercises: ExerciseValues[]) {
   await startWorkout();
 }
 
-async function addExercise({ name, setCount, rest }: ExerciseValues) {
+async function addExercise({ name, type = 'Repeticiones', setCount, rest }: ExerciseValues) {
   await press('Agregar ejercicio');
   await press('Crear ejercicio nuevo');
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
   await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
+  await fireEvent.press(screen.getByRole('radio', { name: type }));
   await press('Continuar');
   await screen.findByRole('header', { name });
-  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '12');
+  await fireEvent.changeText(
+    screen.getByLabelText(`${type}, serie 1`),
+    type === 'Tiempo' ? '100' : '12',
+  );
   await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '20');
   for (let count = 1; count < setCount; count++) await press('Agregar serie');
   if (rest) await press('Más descanso');
@@ -273,6 +328,11 @@ function repsInput() {
 
 function notesInput() {
   return screen.getByLabelText('Observaciones (opcional)');
+}
+
+/** The titles, from the first one to sound to the last one. */
+function scheduledSounds() {
+  return listScheduledAlerts().map(({ title }) => title);
 }
 
 /** Each reason, and whether it is chosen. */

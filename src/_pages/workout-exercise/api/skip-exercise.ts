@@ -1,11 +1,15 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Incident } from '@/entities/workout';
+import { updateRestAlert, type Incident } from '@/entities/workout';
+import { endRestWithoutPendingSets } from '@/features/rest-timer';
 import { runInTransaction } from '@/shared/database';
 
 type SkippedExercise = Incident & { id: string };
 
-/** Only in a workout in progress. Its sets stay as they are. */
+/**
+ * Only in a workout in progress. Its sets stay as they are, but they are not pending any more, so
+ * without others the rest ends too.
+ */
 export async function skipExercise(
   database: SQLiteDatabase,
   { id, reason, notes }: SkippedExercise,
@@ -21,5 +25,7 @@ export async function skipExercise(
       { $id: id, $reason: reason, $notes: notes, $now: new Date().toISOString() },
     );
     if (changes === 0) throw new Error('The exercise is not in a workout in progress.');
+    await endRestWithoutPendingSets(database, id);
   });
+  updateRestAlert(database);
 }
