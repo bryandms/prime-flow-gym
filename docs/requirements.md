@@ -61,6 +61,7 @@ Types and what each set configures:
 - During rest: add or remove 15 s, restart or skip. These changes are temporary and never modify the routine.
 - At 0:00 the screen says that the rest ended, until the user continues or completes another set.
 - At 0:00 the phone sounds once, also without internet, with the app closed or with the phone locked. It is the default notification sound, so it respects silent mode and Do Not Disturb. Outside the app a notification appears too, with the name of the exercise, until the user continues or completes another set. With the app open there is only the sound.
+- Removing time until 0:00 does not sound, because the user ends the rest by hand.
 - The permission for notifications is asked for when the first rest starts, and again at the next one only if the question was left without an answer. Without it, the rest works the same without sound, and no message is shown. It can be allowed later in the Android settings.
 - It stays correct in the background, after reopening the app, and when switching to another exercise.
 

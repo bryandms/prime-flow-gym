@@ -110,6 +110,19 @@ it('moves the sound when the rest is changed, restarted or replaced', async () =
   expect(listScheduledAlerts()).toEqual([]);
 });
 
+it('does not sound when removing time ends the rest', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '0:15', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 14 });
+
+  await press('−15 s');
+  expect(screen.getByText('Descanso terminado')).toBeOnTheScreen();
+  await wait(300);
+  expect(countPlayedSounds()).toBe(0);
+  expect(listShownNotifications()).toEqual([]);
+});
+
 it('cancels the sound when the rest is skipped', async () => {
   await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 3 }]);
   await openExercise('Press de banca');
