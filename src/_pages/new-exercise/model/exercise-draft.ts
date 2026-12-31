@@ -1,6 +1,6 @@
 import { createContext, use, useState } from 'react';
 
-import { EMPTY_SET, useSetsForm } from '@/entities/exercise';
+import { EMPTY_SET, plannedSetSchemas, useSetsForm } from '@/entities/exercise';
 import type { ExerciseType } from '@/shared/exercise-type';
 
 import { useRoutine } from './use-routine';
@@ -13,7 +13,7 @@ export function useNewDraft(routineId: string) {
   const { routineName, isRoutineDeleted } = useRoutine(routineId);
   const [name, setName] = useState('');
   const [type, setType] = useState<ExerciseType>('reps');
-  const setsForm = useSetsForm(type, { sets: [EMPTY_SET], restSeconds: null });
+  const setsForm = useSetsForm(plannedSetSchemas[type], { sets: [EMPTY_SET], restSeconds: null });
 
   // The sets of another type have other fields, so what was written is not valid any more.
   function chooseType(chosenType: ExerciseType) {

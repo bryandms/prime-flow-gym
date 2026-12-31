@@ -42,6 +42,7 @@ const firstSet = {
   duration_seconds: null,
   weight: 22.5,
   weight_unit: 'lb',
+  is_to_failure: false,
   deleted_at: null,
   ...dates,
 };
@@ -86,6 +87,7 @@ const completedSet = {
   planned_duration_seconds: null,
   planned_weight: 22.5,
   weight_unit: 'lb',
+  is_to_failure: false,
   reps: 11,
   duration_seconds: null,
   weight: 25,
@@ -138,6 +140,10 @@ const timedChanges = {
   workout_exercises: [timedWorkoutExercise],
   workout_sets: [loggedTime, pendingTime],
 };
+
+const setToFailure = { ...firstSet, reps: null, is_to_failure: true };
+const loggedToFailure = { ...completedSet, planned_reps: null, reps: 9, is_to_failure: true };
+const pendingToFailure = { ...pendingSet, planned_reps: null, is_to_failure: true };
 
 /** What the apps from before each set had its own unit upload. */
 const changesWithUnitPerExercise = {
@@ -248,7 +254,7 @@ it('returns every row of the user, beyond 1_000', async () => {
     planned_sets: manySets,
   });
 
-  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v7(0) AS reply');
+  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v8(0) AS reply');
 
   // One value in one row, which the row limit of Supabase cannot cut.
   expect(replies).toHaveLength(1);
@@ -1289,6 +1295,154 @@ it('accepts changes from the previous app', async () => {
   expect(workoutSets).toContainEqual(expect.objectContaining({ id: completedSet.id, reps: 9 }));
 });
 
+it('saves and returns sets to failure', async () => {
+  await pushChanges(users.owner, {
+    ...changesWithWorkout,
+    planned_sets: [setToFailure, secondSet],
+    workout_sets: [loggedToFailure, pendingToFailure],
+  });
+
+  const { planned_sets: plannedSets, workout_sets: workoutSets } = await pullChanges(
+    users.owner,
+    0,
+  );
+  expect(plannedSets).toHaveLength(2);
+  expect(plannedSets).toEqual(
+    expect.arrayContaining([
+      { ...setToFailure, ...serverDates },
+      { ...secondSet, ...serverDates },
+    ]),
+  );
+  expect(workoutSets).toHaveLength(2);
+  expect(workoutSets).toEqual(
+    expect.arrayContaining([
+      { ...loggedToFailure, ...serverDates, completed_at: '2026-01-01T10:05:00+00:00' },
+      { ...pendingToFailure, ...serverDates },
+    ]),
+  );
+});
+
+it('keeps the newest mark, and a deletion always wins', async () => {
+  const newestDate = '2026-01-03T00:00:00.000Z';
+  const olderDate = '2026-01-02T00:00:00.000Z';
+  await pushChanges(users.owner, changes);
+
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [
+      { ...setToFailure, updated_at: newestDate },
+      { ...secondSet, reps: null, is_to_failure: true, updated_at: olderDate },
+    ],
+  });
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [
+      { ...firstSet, updated_at: olderDate },
+      { ...secondSet, reps: 6, updated_at: newestDate },
+    ],
+  });
+  expect(await readMarks()).toEqual([
+    { is_to_failure: true, reps: null, is_deleted: false },
+    { is_to_failure: false, reps: 6, is_deleted: false },
+  ]);
+
+  // Its date is older than the one of the saved row: a deletion does not depend on it.
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...firstSet, updated_at: olderDate, deleted_at: olderDate }],
+  });
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...setToFailure, updated_at: '2026-01-04T00:00:00.000Z' }],
+  });
+  expect(await readMarks()).toEqual([
+    { is_to_failure: false, reps: 12, is_deleted: true },
+    { is_to_failure: false, reps: 6, is_deleted: false },
+  ]);
+});
+
+it('rejects a planned set to failure with reps or time, and one without the mark or a target', async () => {
+  const invalidPlans = [
+    { ...setToFailure, reps: 12 },
+    { ...setToFailure, duration_seconds: 60 },
+    { ...setToFailure, is_to_failure: false },
+    { ...setToFailure, is_to_failure: null },
+  ];
+  for (const invalidPlan of invalidPlans) {
+    await expect(
+      pushChanges(users.owner, { ...changes, planned_sets: [invalidPlan] }),
+    ).rejects.toThrow('constraint');
+  }
+
+  const invalidSets = [
+    { ...loggedToFailure, planned_reps: 12 },
+    { ...loggedToFailure, planned_duration_seconds: 60 },
+    { ...loggedToFailure, is_to_failure: false },
+    { ...loggedToFailure, reps: null },
+    { ...pendingToFailure, reps: 9 },
+  ];
+  for (const invalidSet of invalidSets) {
+    await expect(
+      pushChanges(users.owner, { ...changesWithWorkout, workout_sets: [invalidSet] }),
+    ).rejects.toThrow('check constraint');
+  }
+  expect(await runSql('SELECT id FROM gym.routines')).toEqual([]);
+
+  // Also when it changes a set that was valid.
+  await pushChanges(users.owner, { ...changes, planned_sets: [setToFailure] });
+  await expect(
+    pushChanges(users.owner, {
+      ...noChanges,
+      planned_sets: [{ ...setToFailure, reps: 12, updated_at: '2026-01-02T00:00:00.000Z' }],
+    }),
+  ).rejects.toThrow('check constraint');
+});
+
+it('accepts uploads from the previous app, but not its downloads', async () => {
+  const newestDate = '2026-01-03T00:00:00.000Z';
+  const sets = [firstSet, secondSet].map(withoutMark);
+  const pushAsPreviousApp = (batch: Changes) =>
+    runAsUser(users.owner, 'SELECT gym.push_changes_v7(changes => $1)', [JSON.stringify(batch)]);
+
+  await pushAsPreviousApp({
+    ...changesWithWorkout,
+    planned_sets: sets,
+    workout_sets: [completedSet, pendingSet].map(withoutMark),
+  });
+  const { workout_sets: workoutSets } = await pullChanges(users.owner, 0);
+  expect(workoutSets.map((set) => set.is_to_failure)).toEqual([false, false]);
+  expect(await readMarks()).toEqual([
+    { is_to_failure: false, reps: 12, is_deleted: false },
+    { is_to_failure: false, reps: 10, is_deleted: false },
+  ]);
+
+  // It does not know that they are to failure now. Its newest version wins whole, and so does its
+  // deletion.
+  const mark = { reps: null, is_to_failure: true, updated_at: '2026-01-02T00:00:00.000Z' };
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [
+      { ...firstSet, ...mark },
+      { ...secondSet, ...mark },
+    ],
+  });
+  await pushAsPreviousApp({
+    ...noChanges,
+    planned_sets: [
+      { ...sets[0], reps: 8, updated_at: newestDate },
+      { ...sets[1], updated_at: newestDate, deleted_at: newestDate },
+    ],
+  });
+  expect(await readMarks()).toEqual([
+    { is_to_failure: false, reps: 8, is_deleted: false },
+    { is_to_failure: false, reps: 10, is_deleted: true },
+  ]);
+
+  await expect(
+    runAsUser(users.owner, 'SELECT gym.pull_changes_v7(previous_cursor => 0)'),
+  ).rejects.toThrow('does not exist');
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -1311,9 +1465,21 @@ function readTimes() {
   `);
 }
 
+function readMarks() {
+  return runSql(`
+    SELECT is_to_failure, reps, deleted_at IS NOT NULL AS is_deleted
+    FROM gym.planned_sets ORDER BY position
+  `);
+}
+
+/** As the app from before the sets to failure writes it. */
+function withoutMark({ is_to_failure: _isToFailure, ...set }: { is_to_failure: boolean }) {
+  return set;
+}
+
 /** As the apps from before timed exercises write and read it. */
 function withoutTypes(row: object) {
-  const newColumns = ['type', 'duration_seconds', 'planned_duration_seconds'];
+  const newColumns = ['type', 'duration_seconds', 'planned_duration_seconds', 'is_to_failure'];
   return Object.fromEntries(Object.entries(row).filter(([column]) => !newColumns.includes(column)));
 }
 
@@ -1322,7 +1488,7 @@ function correct(set: object, result: object, date: string) {
 }
 
 function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v7(changes => $1)', [JSON.stringify(batch)]);
+  return runAsUser(userId, 'SELECT gym.push_changes_v8(changes => $1)', [JSON.stringify(batch)]);
 }
 
 function pushRest(change: object) {
@@ -1353,7 +1519,7 @@ type Download = typeof changesWithWorkout & { cursor: number };
 async function pullChanges(userId: string, previousCursor: number) {
   const [{ reply }] = await runAsUser(
     userId,
-    'SELECT gym.pull_changes_v7(previous_cursor => $1) AS reply',
+    'SELECT gym.pull_changes_v8(previous_cursor => $1) AS reply',
     [previousCursor],
   );
   return reply as Download;

@@ -1103,6 +1103,7 @@ function backUpExercise() {
     position: 1,
     reps: 12,
     duration_seconds: null,
+    is_to_failure: false,
     weight: 20,
     weight_unit: 'kg',
     ...dates,

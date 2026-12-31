@@ -10,6 +10,7 @@ import {
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import { returnToVersionWithoutRest } from '../test-support/previous-versions';
+import { readWorkoutSets } from '../test-support/read-workout-sets';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
 import {
   account,
@@ -872,6 +873,7 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
         position: 1,
         planned_reps: 12,
         planned_duration_seconds: null,
+        is_to_failure: false,
         planned_weight: 20,
         weight_unit: 'kg',
         reps: 11,
@@ -888,6 +890,7 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
         position: 2,
         planned_reps: 10,
         planned_duration_seconds: null,
+        is_to_failure: false,
         planned_weight: 25,
         weight_unit: 'kg',
       },
@@ -899,6 +902,7 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
         position: 1,
         planned_reps: 15,
         planned_duration_seconds: null,
+        is_to_failure: false,
         planned_weight: null,
         weight_unit: 'kg',
       },
@@ -1682,6 +1686,7 @@ function backUpWorkoutElsewhere() {
     ...dates,
     planned_reps: 8,
     planned_duration_seconds: null,
+    is_to_failure: false,
     duration_seconds: null,
     planned_weight: 40,
     weight_unit: 'kg',
@@ -1738,9 +1743,7 @@ function backUpFinishedVersion() {
   serverWorkoutExercises.push(
     ...(readFromDatabase('SELECT * FROM workout_exercises') as typeof serverWorkoutExercises),
   );
-  const sets = readFromDatabase(
-    'SELECT * FROM workout_sets ORDER BY position',
-  ) as typeof serverWorkoutSets;
+  const sets = readWorkoutSets();
   const result = { reps: 9, weight: 42.5, completed_at: '2026-12-27T18:10:00.000Z' };
   serverWorkoutSets.push(...sets.map((set) => ({ ...set, ...result })));
 }

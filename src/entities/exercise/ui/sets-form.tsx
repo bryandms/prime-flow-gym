@@ -97,8 +97,9 @@ export function SetsForm({
 
   function addSet() {
     const emptySet = { ...EMPTY_SET, weightUnit: unitWithoutSets };
-    const { reps, duration, weight, weightUnit } = getValues('sets').at(-1) ?? emptySet;
-    append({ reps, duration: tidyDuration(duration), weight, weightUnit });
+    const { reps, duration, isToFailure, weight, weightUnit } =
+      getValues('sets').at(-1) ?? emptySet;
+    append({ reps, duration: tidyDuration(duration), isToFailure, weight, weightUnit });
   }
 
   function removeSet(index: number) {
@@ -114,8 +115,10 @@ export function SetsForm({
   }
 
   function equalizeSets() {
-    const [{ reps, duration, weight, weightUnit }, ...otherSets] = getValues('sets');
+    const [{ reps, duration, isToFailure, weight, weightUnit }, ...otherSets] = getValues('sets');
     otherSets.forEach((_set, index) => {
+      // Before the reps and the time, because whether they are valid depends on it.
+      setValue(`sets.${index + 1}.isToFailure`, isToFailure);
       setValue(`sets.${index + 1}.reps`, reps, { shouldValidate: isSubmitted });
       setValue(`sets.${index + 1}.duration`, tidyDuration(duration), {
         shouldValidate: isSubmitted,
@@ -151,6 +154,7 @@ export function SetsForm({
                 type={type}
                 index={index}
                 showsUnit={!hasSameUnit}
+                canBeToFailure
                 onEdit={editUnlessSaving}
                 onRemove={() => editUnlessSaving(() => removeSet(index))}
               />

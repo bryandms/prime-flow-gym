@@ -7,12 +7,14 @@ export type LastResult = SetValues & {
   setId: string;
 };
 
+type LastResultRow = Omit<LastResult, 'isToFailure'> & { isToFailure: number };
+
 /** What was done in each set, in the last finished workout with at least one set of the exercise. */
-export function listLastResults(database: SQLiteDatabase, workoutExerciseId: string) {
-  return database.getAllAsync<LastResult>(
+export async function listLastResults(database: SQLiteDatabase, workoutExerciseId: string) {
+  const rows = await database.getAllAsync<LastResultRow>(
     `SELECT open_sets.id AS setId, last_sets.reps,
-       last_sets.duration_seconds AS duration, last_sets.weight,
-       last_sets.weight_unit AS weightUnit
+       last_sets.duration_seconds AS duration, last_sets.is_to_failure AS isToFailure,
+       last_sets.weight, last_sets.weight_unit AS weightUnit
      FROM workout_sets AS open_sets
      JOIN workout_sets AS last_sets ON last_sets.position = open_sets.position
      WHERE open_sets.workout_exercise_id = $workoutExerciseId
@@ -36,4 +38,5 @@ export function listLastResults(database: SQLiteDatabase, workoutExerciseId: str
        )`,
     { $workoutExerciseId: workoutExerciseId },
   );
+  return rows.map((row) => ({ ...row, isToFailure: row.isToFailure === 1 }));
 }

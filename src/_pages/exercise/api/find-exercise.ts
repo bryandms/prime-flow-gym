@@ -26,6 +26,8 @@ type ExerciseRow = Pick<
   isRoutineDeleted: number;
 };
 
+type SetRow = Omit<SavedSet, 'isToFailure'> & { isToFailure: number };
+
 export async function findExercise(
   database: SQLiteDatabase,
   routineExerciseId: string,
@@ -45,8 +47,9 @@ export async function findExercise(
   if (!exercise) throw new Error('The exercise does not exist.');
 
   // Two devices can give the same position to different sets, so the id decides.
-  const sets = await database.getAllAsync<SavedSet>(
-    `SELECT id, reps, duration_seconds AS duration, weight, weight_unit AS weightUnit
+  const sets = await database.getAllAsync<SetRow>(
+    `SELECT id, reps, duration_seconds AS duration, is_to_failure AS isToFailure, weight,
+       weight_unit AS weightUnit
      FROM planned_sets
      WHERE routine_exercise_id = ? AND deleted_at IS NULL
      ORDER BY position, id`,
@@ -55,7 +58,7 @@ export async function findExercise(
   return {
     ...exercise,
     id: routineExerciseId,
-    sets,
+    sets: sets.map((set) => ({ ...set, isToFailure: set.isToFailure === 1 })),
     isRemoved: exercise.isRemoved === 1,
     isRoutineDeleted: exercise.isRoutineDeleted === 1,
   };

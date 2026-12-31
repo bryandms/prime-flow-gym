@@ -3,7 +3,13 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { EMPTY_SET, SetsForm, useSetsForm, type SetsValues } from '@/entities/exercise';
+import {
+  EMPTY_SET,
+  SetsForm,
+  plannedSetSchemas,
+  useSetsForm,
+  type SetsValues,
+} from '@/entities/exercise';
 import { DeletedRoutineMessage } from '@/entities/routine';
 import type { ExerciseType } from '@/shared/exercise-type';
 import { EmptyMessage, LoadError, ScreenHeader, colors, spacing } from '@/shared/ui';
@@ -58,7 +64,7 @@ type ReusedSetsProps = {
 function ReusedSets({ name, type, place, onSaveError }: ReusedSetsProps) {
   const router = useRouter();
   const database = useSQLiteContext();
-  const setsForm = useSetsForm(type, { sets: [EMPTY_SET], restSeconds: null });
+  const setsForm = useSetsForm(plannedSetSchemas[type], { sets: [EMPTY_SET], restSeconds: null });
 
   async function save(values: SetsValues) {
     try {

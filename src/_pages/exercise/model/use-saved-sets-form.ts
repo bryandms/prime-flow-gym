@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 
-import { useSetsForm } from '@/entities/exercise';
+import { plannedSetSchemas, useSetsForm } from '@/entities/exercise';
 
 import type { SavedExercise } from '../api/find-exercise';
 import { hidesSavedWeights, listWeights, mergeSets } from './merge-sets';
@@ -13,7 +13,7 @@ import { toSetsInput } from './to-sets-input';
  * and `version` is how many times the form was replaced.
  */
 export function useSavedSetsForm(exercise: SavedExercise) {
-  const form = useSetsForm(exercise.type, toSetsInput(exercise));
+  const form = useSetsForm(plannedSetSchemas[exercise.type], toSetsInput(exercise));
   const loadedExercise = useRef(exercise);
   const unwrittenWeights = useRef(listWeights(toSetsInput(exercise)));
   const [version, setVersion] = useState(0);

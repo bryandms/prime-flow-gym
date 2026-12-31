@@ -4,7 +4,11 @@ import type { Workout, WorkoutExercise, WorkoutSet } from './find-workout';
 
 export type WorkoutRow = Omit<Workout, 'exercises'>;
 type ExerciseRow = Omit<WorkoutExercise, 'sets'> & { workoutId: string };
-type SetRow = Omit<WorkoutSet, 'isExtra'> & { workoutExerciseId: string; isExtra: number };
+type SetRow = Omit<WorkoutSet, 'isToFailure' | 'isExtra'> & {
+  workoutExerciseId: string;
+  isToFailure: number;
+  isExtra: number;
+};
 
 /** Reads the exercises and sets of all the workouts at once, so a long list stays fast. */
 export async function addExercises<Row extends WorkoutRow>(
@@ -22,7 +26,7 @@ export async function addExercises<Row extends WorkoutRow>(
   const sets = await database.getAllAsync<SetRow>(
     `SELECT workout_sets.id, workout_exercise_id AS workoutExerciseId,
        planned_reps AS plannedReps, planned_duration_seconds AS plannedDuration,
-       planned_weight AS plannedWeight, weight_unit AS weightUnit,
+       is_to_failure AS isToFailure, planned_weight AS plannedWeight, weight_unit AS weightUnit,
        reps, duration_seconds AS duration, weight, completed_at AS completedAt, is_extra AS isExtra
      FROM workout_sets
      JOIN workout_exercises ON workout_exercises.id = workout_sets.workout_exercise_id
@@ -32,7 +36,11 @@ export async function addExercises<Row extends WorkoutRow>(
   );
 
   const setsByExercise = groupBy(
-    sets.map((set) => ({ ...set, isExtra: set.isExtra === 1 })),
+    sets.map((set) => ({
+      ...set,
+      isToFailure: set.isToFailure === 1,
+      isExtra: set.isExtra === 1,
+    })),
     ({ workoutExerciseId }) => workoutExerciseId,
   );
   const exercisesByWorkout = groupBy(

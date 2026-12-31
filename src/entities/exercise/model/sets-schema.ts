@@ -24,14 +24,16 @@ export type SetInput = {
   savedId?: string;
   reps: string;
   duration: string;
+  /** Without reps or time until it is done. Never in cardio. */
+  isToFailure: boolean;
   weight: string;
   weightUnit: WeightUnit;
 };
 
-export type SetValues = Pick<SetInput, 'savedId' | 'weightUnit'> & {
-  /** Null in an exercise measured in time. */
+export type SetValues = Pick<SetInput, 'savedId' | 'isToFailure' | 'weightUnit'> & {
+  /** Null in an exercise measured in time, and when planning a set to failure. */
   reps: number | null;
-  /** In seconds. Null in an exercise measured in reps. */
+  /** In seconds. Null in an exercise measured in reps, and when planning a set to failure. */
   duration: number | null;
   weight: number | null;
 };
@@ -57,33 +59,62 @@ const weightSchema = z
 
 const unusedSchema = z.string().transform(() => null);
 
-const commonFields = { savedId: z.string().optional(), weightUnit: z.enum(WEIGHT_UNITS) };
-
-/** The set of an exercise of each type. */
-export const setSchemas: Record<ExerciseType, z.ZodType<SetValues, SetInput>> = {
-  reps: z.object({
-    ...commonFields,
-    reps: repsSchema,
-    duration: unusedSchema,
-    weight: weightSchema,
-  }),
-  time: z.object({
-    ...commonFields,
-    reps: unusedSchema,
-    duration: durationSchema,
-    weight: weightSchema,
-  }),
-  cardio: z.object({
-    ...commonFields,
-    reps: unusedSchema,
-    duration: durationSchema,
-    weight: unusedSchema,
-  }),
+const commonFields = {
+  savedId: z.string().optional(),
+  isToFailure: z.boolean(),
+  weightUnit: z.enum(WEIGHT_UNITS),
 };
 
-export function createSetsSchema(type: ExerciseType) {
+const repsSetSchema = z.object({
+  ...commonFields,
+  reps: repsSchema,
+  duration: unusedSchema,
+  weight: weightSchema,
+});
+
+const timeSetSchema = z.object({
+  ...commonFields,
+  reps: unusedSchema,
+  duration: durationSchema,
+  weight: weightSchema,
+});
+
+const cardioSetSchema = z.object({
+  ...commonFields,
+  reps: unusedSchema,
+  duration: durationSchema,
+  weight: unusedSchema,
+});
+
+const setToFailureSchema = z.object({
+  ...commonFields,
+  isToFailure: z.literal(true),
+  reps: unusedSchema,
+  duration: unusedSchema,
+  weight: weightSchema,
+});
+
+const withTarget = { isToFailure: z.literal(false) };
+
+export type SetSchema = z.ZodType<SetValues, SetInput>;
+
+/** What was done in a set of each type, which always has a result. */
+export const doneSetSchemas: Record<ExerciseType, SetSchema> = {
+  reps: repsSetSchema,
+  time: timeSetSchema,
+  cardio: cardioSetSchema,
+};
+
+/** What is planned for a set of each type. */
+export const plannedSetSchemas: Record<ExerciseType, SetSchema> = {
+  reps: z.discriminatedUnion('isToFailure', [repsSetSchema.extend(withTarget), setToFailureSchema]),
+  time: z.discriminatedUnion('isToFailure', [timeSetSchema.extend(withTarget), setToFailureSchema]),
+  cardio: cardioSetSchema,
+};
+
+export function createSetsSchema(setSchema: SetSchema) {
   return z.object({
-    sets: z.array(setSchemas[type]).min(1, 'Agrega al menos una serie.'),
+    sets: z.array(setSchema).min(1, 'Agrega al menos una serie.'),
     /** Only when configuring an exercise. Null means without rest. */
     restSeconds: z.number().int().min(MIN_REST).max(MAX_REST).nullable().default(null),
   });
@@ -92,4 +123,10 @@ export function createSetsSchema(type: ExerciseType) {
 export type SetsInput = z.input<ReturnType<typeof createSetsSchema>>;
 export type SetsValues = z.output<ReturnType<typeof createSetsSchema>>;
 
-export const EMPTY_SET: SetInput = { reps: '', duration: '', weight: '', weightUnit: 'kg' };
+export const EMPTY_SET: SetInput = {
+  reps: '',
+  duration: '',
+  isToFailure: false,
+  weight: '',
+  weightUnit: 'kg',
+};

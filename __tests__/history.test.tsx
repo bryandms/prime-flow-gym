@@ -555,6 +555,7 @@ function backUpWorkoutElsewhere({ routineName, finishedAt }: SavedWorkout) {
     position: 1,
     planned_reps: 8,
     planned_duration_seconds: null,
+    is_to_failure: false,
     planned_weight: null,
     weight_unit: 'kg',
     reps: 8,

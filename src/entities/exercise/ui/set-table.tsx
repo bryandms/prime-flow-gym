@@ -11,17 +11,40 @@ const RESULT_LABELS: Record<Exclude<ExerciseType, 'cardio'>, string> = {
 
 type SetTableHeaderProps = {
   type: Exclude<ExerciseType, 'cardio'>;
-  /** When each set has a button at the end. */
+  /** When each set has a switch and a button at the end. */
   hasActions?: boolean;
 };
 
 export function SetTableHeader({ type, hasActions = true }: SetTableHeaderProps) {
+  // Next to the switch, a larger system font would break "Repeticiones" inside the word.
+  const maxFontSizeMultiplier = hasActions ? 1 : undefined;
+
   return (
     <View style={[styles.row, styles.header]}>
       <View style={styles.position} />
-      <Text style={[styles.value, styles.columnLabel]}>{RESULT_LABELS[type]}</Text>
-      <Text style={[styles.value, styles.columnLabel]}>Peso (opcional)</Text>
-      {hasActions && <View style={styles.action} />}
+      <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={[styles.value, styles.columnLabel]}
+      >
+        {RESULT_LABELS[type]}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={[styles.value, styles.columnLabel]}
+      >
+        Peso (opcional)
+      </Text>
+      {hasActions && (
+        <>
+          <Text
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
+            style={[styles.mark, styles.columnLabel]}
+          >
+            Al fallo
+          </Text>
+          <View style={styles.action} />
+        </>
+      )}
     </View>
   );
 }
@@ -31,25 +54,29 @@ type SetRowProps = {
   /** The reps or the time. */
   result: ReactNode;
   weight: ReactNode;
+  /** Whether it is to failure. */
+  mark?: ReactNode;
   action?: ReactNode;
 };
 
-export function SetRow({ position, result, weight, action }: SetRowProps) {
+export function SetRow({ position, result, weight, mark, action }: SetRowProps) {
   return (
     <View style={styles.row}>
       <Text style={[styles.position, styles.positionLabel]}>{position}</Text>
       <View style={styles.value}>{result}</View>
       <View style={styles.value}>{weight}</View>
+      {mark && <View style={styles.mark}>{mark}</View>}
       {action && <View style={styles.action}>{action}</View>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // On a phone 360 wide, the longest word of the labels fits in one line. Those with two words wrap.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.small,
+    gap: spacing.extraSmall,
   },
   header: {
     alignItems: 'flex-end',
@@ -67,9 +94,13 @@ const styles = StyleSheet.create({
   value: {
     flex: 1,
   },
+  mark: {
+    alignItems: 'center',
+    width: 52,
+  },
   action: {
     alignItems: 'center',
-    width: 48,
+    width: 44,
   },
   columnLabel: {
     color: colors.mutedText,

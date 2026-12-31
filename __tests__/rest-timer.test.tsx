@@ -8,6 +8,7 @@ import {
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import { returnToVersionWithoutRest } from '../test-support/previous-versions';
+import { readWorkoutSets } from '../test-support/read-workout-sets';
 import { startSignedIn } from '../test-support/secure-store';
 import {
   serverPlannedSets,
@@ -650,7 +651,7 @@ function finishElsewhere() {
   serverWorkoutExercises.push(
     ...(readFromDatabase('SELECT * FROM workout_exercises') as typeof serverWorkoutExercises),
   );
-  const sets = readFromDatabase('SELECT * FROM workout_sets') as typeof serverWorkoutSets;
+  const sets = readWorkoutSets();
   const result = { reps: 9, completed_at: new Date().toISOString() };
   serverWorkoutSets.push(...sets.map((set) => ({ ...set, ...result })));
 }

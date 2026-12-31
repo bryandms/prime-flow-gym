@@ -1723,7 +1723,12 @@ function backUpExercisesInKilograms() {
     { id: '3', exercise_id: '2', position: 1, ...exerciseRow },
     { id: '7', exercise_id: '6', position: 2, ...exerciseRow },
   );
-  const setRow = { duration_seconds: null, weight_unit: 'kg', ...activeRow };
+  const setRow = {
+    duration_seconds: null,
+    is_to_failure: false,
+    weight_unit: 'kg',
+    ...activeRow,
+  };
   serverPlannedSets.push(
     { id: '4', routine_exercise_id: '3', position: 1, reps: 12, weight: 22.5, ...setRow },
     { id: '5', routine_exercise_id: '3', position: 2, reps: 10, weight: null, ...setRow },
@@ -1750,6 +1755,7 @@ function backUpExercise(routineId: string) {
     position: 1,
     reps: 12,
     duration_seconds: null,
+    is_to_failure: false,
     weight: 20,
     weight_unit: 'kg',
     deleted_at: null,

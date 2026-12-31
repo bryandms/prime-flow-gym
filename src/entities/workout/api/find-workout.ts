@@ -8,10 +8,11 @@ import { STOPWATCH_COLUMNS, toStopwatch, type Stopwatch, type StopwatchRow } fro
 
 export type WorkoutSet = {
   id: string;
-  /** Null in an exercise measured in time, like `reps`. */
+  /** Null in an exercise measured in time, like `reps`, and in a set to failure. */
   plannedReps: number | null;
-  /** In seconds. Null in an exercise measured in reps, like `duration`. */
+  /** In seconds. Null in an exercise measured in reps, like `duration`, and in a set to failure. */
   plannedDuration: number | null;
+  isToFailure: boolean;
   plannedWeight: number | null;
   weightUnit: WeightUnit;
   /** Null until the set is completed. The weight can also be null then. */
