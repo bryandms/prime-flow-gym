@@ -5,3 +5,4 @@ export {
   isToday,
   nameWeekday,
 } from './describe-date';
+export { formatTime, splitTime } from './format-time';
