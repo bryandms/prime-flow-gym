@@ -7,6 +7,11 @@ type OptionSelectorProps<Value extends string> = {
   options: readonly { value: Value; label: string }[];
   /** Undefined when none is selected. */
   value: Value | undefined;
+  /**
+   * The options grow to fill the row. Next to another element of the same row, they would leave no
+   * room for it.
+   */
+  fillsRow?: boolean;
   onChange: (value: Value) => void;
 };
 
@@ -14,6 +19,7 @@ export function OptionSelector<Value extends string>({
   label,
   options,
   value,
+  fillsRow = false,
   onChange,
 }: OptionSelectorProps<Value>) {
   return (
@@ -29,6 +35,7 @@ export function OptionSelector<Value extends string>({
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [
               styles.option,
+              fillsRow && styles.growingOption,
               isSelected && styles.selectedOption,
               pressed && styles.pressed,
             ]}
@@ -51,14 +58,15 @@ const styles = StyleSheet.create({
     borderRadius: radii.small,
     backgroundColor: colors.surface,
   },
-  // Fills the row when the selector is wider than its options.
   option: {
-    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 44,
     minHeight: 44,
     borderRadius: radii.tiny,
+  },
+  growingOption: {
+    flexGrow: 1,
   },
   selectedOption: {
     backgroundColor: colors.text,

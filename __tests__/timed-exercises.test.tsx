@@ -565,6 +565,25 @@ it('shows a long time smaller only when it shares the row with the weight', asyn
   expect(timeInput()).toHaveStyle(regularSize);
 });
 
+it('keeps the unit selector compact, and fills the row with the types', async () => {
+  const growing = { flexGrow: 1 };
+  await openNewRoutine();
+  await openNewExercise('Plancha', 'Tiempo');
+  for (const unit of ['kg', 'lb']) {
+    expect(screen.getByRole('radio', { name: unit })).not.toHaveStyle(growing);
+  }
+
+  await changeType('Repeticiones');
+  for (const unit of ['kg', 'lb']) {
+    expect(screen.getByRole('radio', { name: unit })).not.toHaveStyle(growing);
+  }
+
+  await press('Volver');
+  for (const type of ['Repeticiones', 'Tiempo', 'Cardio']) {
+    expect(screen.getByRole('radio', { name: type })).toHaveStyle(growing);
+  }
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */

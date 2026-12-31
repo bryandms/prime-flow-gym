@@ -65,7 +65,13 @@ export function NewExerciseScreen() {
           />
           <View style={styles.type}>
             <Text style={styles.typeLabel}>Tipo</Text>
-            <OptionSelector label="Tipo" options={TYPES} value={type} onChange={chooseType} />
+            <OptionSelector
+              fillsRow
+              label="Tipo"
+              options={TYPES}
+              value={type}
+              onChange={chooseType}
+            />
           </View>
         </View>
         <Button label="Continuar" onPress={submit} />
