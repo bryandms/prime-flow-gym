@@ -900,6 +900,88 @@ it('keeps a workout deleted when a correction arrives', async () => {
   ]);
 });
 
+it('ignores a workout finished again by a restored device', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  await pushChanges(users.owner, {
+    ...noChanges,
+    workout_sets: [correct(completedSet, { reps: 9 }, '2026-01-03T00:00:00.000Z')],
+  });
+  const { cursor } = await pullChanges(users.owner, 0);
+
+  const laterDate = '2026-01-05T00:00:00.000Z';
+  await pushChanges(users.owner, {
+    ...changesWithWorkout,
+    workouts: [{ ...workout, finished_at: laterDate, updated_at: laterDate }],
+    workout_exercises: [{ ...workoutExercise, name: 'Fondos', updated_at: laterDate }],
+    workout_sets: [
+      { ...completedSet, reps: 5, completed_at: laterDate, updated_at: laterDate },
+      { ...pendingSet, reps: 5, completed_at: laterDate, updated_at: laterDate },
+    ],
+  });
+
+  expect(await pullChanges(users.owner, cursor)).toEqual({ ...noChanges, cursor });
+});
+
+it('does not let a user correct or delete workouts of another', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  const laterDate = '2026-01-03T00:00:00.000Z';
+  const strangerRoutine = { ...routine, id: '10000000-0000-4000-8000-00000000000a' };
+  const strangerExercise = { ...exercise, id: '10000000-0000-4000-8000-00000000000b' };
+  const strangerWorkout = {
+    ...workout,
+    id: '10000000-0000-4000-8000-000000000021',
+    routine_id: strangerRoutine.id,
+  };
+  const strangerWorkoutExercise = {
+    ...workoutExercise,
+    id: '10000000-0000-4000-8000-000000000022',
+    workout_id: strangerWorkout.id,
+    exercise_id: strangerExercise.id,
+  };
+  const correction = correct(completedSet, { reps: 1 }, laterDate);
+
+  // Their own parents pass the references, so only row level security can stop them.
+  await expect(
+    pushChanges(users.stranger, {
+      ...noChanges,
+      routines: [strangerRoutine],
+      workouts: [{ ...workout, routine_id: strangerRoutine.id, deleted_at: laterDate }],
+    }),
+  ).rejects.toThrow('row-level security');
+  await expect(
+    pushChanges(users.stranger, {
+      ...noChanges,
+      routines: [strangerRoutine],
+      exercises: [strangerExercise],
+      workouts: [strangerWorkout],
+      workout_exercises: [strangerWorkoutExercise],
+      workout_sets: [{ ...correction, workout_exercise_id: strangerWorkoutExercise.id }],
+    }),
+  ).rejects.toThrow('row-level security');
+  // Without reading any column, so the rule for reading does not hide the rows.
+  await runAsUser(users.stranger, 'UPDATE gym.workouts SET deleted_at = now()');
+  await runAsUser(users.stranger, 'UPDATE gym.workout_sets SET reps = 1');
+  for (const change of [
+    `workouts SET user_id = '${users.stranger}'`,
+    `workouts SET routine_name = 'Otra'`,
+    `workout_exercises SET name = 'Otro'`,
+    `workout_sets SET user_id = '${users.stranger}'`,
+    `workout_sets SET planned_reps = 1`,
+  ]) {
+    await expect(runAsUser(users.owner, `UPDATE gym.${change}`)).rejects.toThrow(
+      'permission denied',
+    );
+  }
+
+  expect(await runSql('SELECT id, deleted_at FROM gym.workouts')).toEqual([
+    { id: workout.id, deleted_at: null },
+  ]);
+  expect(await runSql('SELECT id, reps FROM gym.workout_sets ORDER BY id')).toEqual([
+    { id: completedSet.id, reps: 11 },
+    { id: pendingSet.id, reps: null },
+  ]);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
