@@ -9,7 +9,9 @@ import {
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import {
+  answerPermissionRequest,
   changeChannel,
+  countPermissionRequests,
   countPlayedSounds,
   delayAlarms,
   listScheduledAlerts,
@@ -645,6 +647,49 @@ it('stops the stopwatch when the workout was finished on another device', async 
   expect(serverWorkoutSets.map(({ duration_seconds }) => duration_seconds)).toEqual([50, 50, null]);
 });
 
+it('asks for the notification permission when the first stopwatch starts', async () => {
+  startWithNotifications({ isAllowed: false });
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100' }, { time: '100' }] },
+    { name: 'Lateral', sets: [{ time: '30' }, { time: '30' }], rest: '1:30' },
+  ]);
+  await openExercise('Plancha');
+  expect(countPermissionRequests()).toBe(0);
+  await press('Iniciar serie 1');
+  expect(countPermissionRequests()).toBe(1);
+  // The stopwatch does not wait for the answer.
+  expect(screen.getByText('0:59')).toBeOnTheScreen();
+  await answer('dismissed');
+  expect(listScheduledAlerts()).toEqual([]);
+  await wait(60);
+  expect(setLabels()[0]).toBe('Serie 1, 1:00, Hecha');
+  expect(countPlayedSounds()).toBe(0);
+  await press('Volver');
+
+  // It asks again until the user answers once, also when a rest starts after the set.
+  await openExercise('Lateral');
+  await press('Iniciar serie 1');
+  expect(countPermissionRequests()).toBe(2);
+  await answer('dismissed');
+  await press('Terminar y guardar 0:01');
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(countPermissionRequests()).toBe(3);
+  await answer('dismissed');
+  await press('Saltar descanso');
+  await press('Iniciar serie 2');
+  expect(countPermissionRequests()).toBe(4);
+  await answer('accepted');
+  expectSounds([
+    { title: 'Serie terminada', body: 'Lateral', secondsLeft: 29 },
+    { title: 'Descanso terminado', body: 'Lateral', secondsLeft: 119 },
+  ]);
+  await press('Terminar y guardar 0:01');
+  await press('Volver');
+  await openExercise('Plancha');
+  await press('Iniciar serie 2');
+  expect(countPermissionRequests()).toBe(4);
+});
+
 type SetValues = { time: string; weight?: string };
 type ExerciseValues = {
   name: string;
@@ -666,6 +711,10 @@ async function openWorkout(exercises: ExerciseValues[]) {
   await press('Volver');
   await press('Iniciar Rutina A');
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+async function answer(...[value]: Parameters<typeof answerPermissionRequest>) {
+  await act(async () => answerPermissionRequest(value));
 }
 
 function expectSounds(alerts: { title: string; body: string; secondsLeft?: number }[]) {
