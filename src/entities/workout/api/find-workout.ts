@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { ExerciseType } from '@/shared/exercise-type';
 import type { WeightUnit } from '@/shared/weight';
 
+import type { IncidentReason } from '../model/incident';
 import { addExercises, type WorkoutRow } from './add-exercises';
 import {
   STOPWATCH_COLUMNS,
@@ -29,11 +30,16 @@ export type WorkoutSet = {
   isExtra: boolean;
 };
 
+/** Why an exercise was skipped. */
+export type Incident = { reason: IncidentReason; notes: string | null };
+
 export type WorkoutExercise = {
   id: string;
   name: string;
   type: ExerciseType;
   sets: WorkoutSet[];
+  /** Null unless the exercise was skipped. It can have completed sets too. */
+  incident: Incident | null;
 };
 
 export type Workout = {

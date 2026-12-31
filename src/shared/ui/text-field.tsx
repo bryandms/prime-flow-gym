@@ -15,7 +15,11 @@ export function TextField({ label, errorMessage, ...inputProps }: TextFieldProps
       <TextInput
         {...inputProps}
         accessibilityLabel={label}
-        style={[styles.input, errorMessage !== undefined && styles.inputWithError]}
+        style={[
+          styles.input,
+          inputProps.multiline && styles.multilineInput,
+          errorMessage !== undefined && styles.inputWithError,
+        ]}
       />
       {errorMessage !== undefined && (
         <ErrorMessage message={errorMessage} style={styles.errorMessage} />
@@ -43,6 +47,14 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: fontSizes.input,
     fontWeight: '700',
+  },
+  multilineInput: {
+    minHeight: 84,
+    paddingVertical: spacing.medium,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+    fontWeight: '400',
+    textAlignVertical: 'top',
   },
   inputWithError: {
     borderColor: colors.error,

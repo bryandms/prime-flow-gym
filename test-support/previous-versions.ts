@@ -1,7 +1,16 @@
 import { runOnDatabase } from './node-sqlite';
 
+/** Leaves the device as the version without skipped exercises did. */
+export function returnToVersionWithoutIncidents() {
+  runOnDatabase(`
+    DROP TABLE workout_incidents;
+    PRAGMA user_version = 17;
+  `);
+}
+
 /** Leaves the device as the version without sets to failure did. */
 export function returnToVersionWithoutFailure() {
+  returnToVersionWithoutIncidents();
   runOnDatabase(`
     ALTER TABLE planned_sets DROP COLUMN is_to_failure;
     ALTER TABLE workout_sets DROP COLUMN is_to_failure;

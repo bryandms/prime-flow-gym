@@ -1,8 +1,10 @@
 import type { WorkoutExercise } from '../api/find-workout';
 
-export type ExerciseStatus = 'pending' | 'inProgress' | 'done';
+export type ExerciseStatus = 'pending' | 'inProgress' | 'done' | 'skipped';
 
 export function findExerciseStatus(exercise: WorkoutExercise): ExerciseStatus {
+  if (exercise.incident) return 'skipped';
+
   const completedCount = countCompletedSets(exercise);
   if (completedCount === 0) return 'pending';
   return completedCount === exercise.sets.length ? 'done' : 'inProgress';
@@ -14,6 +16,10 @@ export function countCompletedSets({ sets }: WorkoutExercise) {
 
 export function countDoneExercises(exercises: WorkoutExercise[]) {
   return exercises.filter((exercise) => findExerciseStatus(exercise) === 'done').length;
+}
+
+export function countSkippedExercises(exercises: WorkoutExercise[]) {
+  return exercises.filter((exercise) => findExerciseStatus(exercise) === 'skipped').length;
 }
 
 /** The one with that set. */

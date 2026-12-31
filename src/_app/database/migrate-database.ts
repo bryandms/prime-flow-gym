@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 17;
+const DATABASE_VERSION = 18;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -45,6 +45,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
     if (currentVersion < 15) await addExerciseTypes(database);
     if (currentVersion < 16) await addStopwatch(database);
     if (currentVersion < 17) await addFailureMark(database);
+    if (currentVersion < 18) await createWorkoutIncidents(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -321,5 +322,20 @@ function addFailureMark(database: SQLiteDatabase) {
   return database.execAsync(`
     ALTER TABLE planned_sets ADD COLUMN is_to_failure INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE workout_sets ADD COLUMN is_to_failure INTEGER NOT NULL DEFAULT 0;
+  `);
+}
+
+// Each exercise has one at most, with the id of its workout exercise. Two devices can skip the same one,
+// and with different ids neither could save the row of the other.
+function createWorkoutIncidents(database: SQLiteDatabase) {
+  return database.execAsync(`
+    CREATE TABLE workout_incidents (
+      id TEXT PRIMARY KEY NOT NULL,
+      workout_exercise_id TEXT NOT NULL UNIQUE REFERENCES workout_exercises (id),
+      reason TEXT NOT NULL,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
   `);
 }

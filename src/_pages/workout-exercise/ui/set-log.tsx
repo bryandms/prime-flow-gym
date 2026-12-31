@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-
 import {
   PlatesBar,
   countDoneExercises,
+  describeIncident,
   findExerciseOfSet,
   type SavedWorkout,
   type WorkoutExercise,
@@ -27,13 +28,15 @@ import { LastResultLabel } from './last-result-label';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
 import { SetStopwatch } from './set-stopwatch';
+import { SkipExercise } from './skip-exercise';
 
 type SetLogProps = SetLogOptions & { workout: SavedWorkout; exercise: WorkoutExercise };
 
 export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const router = useRouter();
   const isKeyboardOpen = useIsKeyboardOpen();
-  const { name, type, sets } = exercise;
+  const { name, type, sets, incident } = exercise;
+  const isSkipped = incident !== null;
   const isInProgress = workout.finishedAt === null;
   const doneCount = countDoneExercises(workout.exercises);
   const restTimer = useRestTimer({ workoutId: workout.id, onChanged: options.onSaved });
@@ -66,8 +69,8 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const { rest, stopwatch } = workout;
   const restingExercise = workout.exercises.find(({ id }) => id === rest?.exerciseId);
   const isRestingHere = restingExercise?.id === exercise.id;
-  const showsRestPanel = isRestingHere && !isSetChosen;
-  const currentSet = currentIndex === -1 ? undefined : sets[currentIndex];
+  const showsRestPanel = isRestingHere && !isSetChosen && !isSkipped;
+  const currentSet = currentIndex === -1 || isSkipped ? undefined : sets[currentIndex];
   const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
   const canUseStopwatch = type !== 'reps' && !isCompleted;
   const lastResults = useLastResults(exercise);
@@ -152,18 +155,32 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             {name}
           </Text>
         </View>
+        {isInProgress && !isSkipped && (
+          <SkipExercise
+            exercise={exercise}
+            pressButton={pressButton}
+            onSkipped={() => router.back()}
+          />
+        )}
+        {incident && (
+          <View>
+            <Text style={styles.reason}>{describeIncident(incident)}</Text>
+            {incident.notes !== null && <Text style={styles.notes}>{incident.notes}</Text>}
+          </View>
+        )}
         <View>
           {sets.map((set, index) => (
             <SetRow
               key={set.id}
               position={index + 1}
               set={set}
-              isCurrent={!showsRestPanel && index === currentIndex}
+              isCurrent={!showsRestPanel && set === currentSet}
               canCorrect={isInProgress}
+              isSkipped={isSkipped}
               onPress={() => pressButton(() => chooseSet(index))}
             />
           ))}
-          {isInProgress && type !== 'cardio' && (
+          {isInProgress && !isSkipped && type !== 'cardio' && (
             <>
               {failedAction === 'add' && (
                 <ErrorMessage
@@ -287,6 +304,17 @@ const styles = StyleSheet.create({
   },
   error: {
     textAlign: 'center',
+  },
+  reason: {
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+    fontWeight: '700',
+  },
+  notes: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
   },
   title: {
     color: colors.text,

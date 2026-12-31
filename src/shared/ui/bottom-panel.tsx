@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fonts, fontSizes, radii, spacing } from './theme';
@@ -23,7 +23,10 @@ export function BottomPanel({ title, children, onClose }: BottomPanelProps) {
       statusBarTranslucent
       transparent
     >
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={[styles.backdrop, { paddingTop: insets.top }]}
+      >
         <View
           accessibilityViewIsModal
           style={[styles.panel, { paddingBottom: spacing.extraLarge + insets.bottom }]}
@@ -33,7 +36,7 @@ export function BottomPanel({ title, children, onClose }: BottomPanelProps) {
           </Text>
           {children}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -45,6 +48,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backdrop,
   },
   panel: {
+    // On a small screen with the keyboard open, its content can scroll.
+    flexShrink: 1,
     gap: spacing.large,
     paddingHorizontal: spacing.extraLarge,
     paddingTop: spacing.huge,
