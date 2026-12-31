@@ -11,7 +11,7 @@ import { usePressPause } from '@/shared/ui';
 import { addSet } from '../api/add-set';
 import { removeSet } from '../api/remove-set';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
-import { toLoggedSetInput, toSetsInput } from './to-sets-input';
+import { toExtraSetInput, toLoggedSetInput, toSetsInput } from './to-sets-input';
 
 /** What can fail. Correcting a set or marking it as not done also saves it. */
 type SetAction = 'save' | 'add' | 'remove';
@@ -125,7 +125,7 @@ export function useSetLog(
   function addExtraSet() {
     return runSave('add', async () => {
       const id = await addSet(database, exerciseId);
-      append(toLoggedSetInput(sets[sets.length - 1]));
+      append(toExtraSetInput(sets[sets.length - 1]));
       await onSaved();
       setChosenSetId(id);
     });

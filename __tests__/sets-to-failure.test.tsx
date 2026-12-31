@@ -1,10 +1,16 @@
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
-import { startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
-import { account, serverPlannedSets, startSupabaseServer } from '../test-support/supabase-server';
+import {
+  account,
+  loseConnection,
+  serverPlannedSets,
+  serverWorkoutSets,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 /** What the row of a set shows in place of its reps or time. */
 const TO_FAILURE = 'Al fallo';
@@ -203,6 +209,154 @@ it('does not offer the mark for cardio', async () => {
   expectNoMark();
 });
 
+it('logs the reps or time reached, also after reopening the app', async () => {
+  await openNewRoutine();
+  await openNewExercise('Fondos', 'Repeticiones');
+  await writeSets([
+    ['12', '20'],
+    [TO_FAILURE, '30'],
+    [TO_FAILURE, ''],
+  ]);
+  await press('Más descanso');
+  await press('Listo');
+  await addExercise('Plancha', 'Tiempo', [[TO_FAILURE, '5']]);
+  const recoverConnection = await goOffline();
+  await startWorkout();
+
+  await openExercise('Fondos');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps × 20 kg, Ahora',
+    'Serie 2, Al fallo × 30 kg, Pendiente',
+    'Serie 3, Al fallo, Pendiente',
+  ]);
+  await press('Completar serie 1');
+  await press('Saltar descanso');
+  expect(repsInput()).toHaveDisplayValue('');
+  expect(loggedWeightInput()).toHaveDisplayValue('30');
+  await fireEvent.changeText(repsInput(), '9');
+  await press('Completar serie 2');
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  await press('Saltar descanso');
+
+  await reopenWorkout();
+  await openExercise('Fondos');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps × 20 kg, Hecha',
+    'Serie 2, 9 reps × 30 kg, Hecha',
+    'Serie 3, Al fallo, Ahora',
+  ]);
+  await fireEvent.changeText(repsInput(), '15');
+  await press('Completar serie 3');
+  expect(screen.getByText('1 de 2 ejercicios completados')).toBeOnTheScreen();
+  await press('Volver');
+
+  await openExercise('Plancha');
+  expect(setLabels()).toEqual(['Serie 1, Al fallo × 5 kg, Ahora']);
+  expect(timeInput()).toHaveDisplayValue('');
+  expect(screen.queryByRole('button', { name: /^Iniciar serie/ })).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Registrar sin cronómetro' })).not.toBeOnTheScreen();
+  await fireEvent.changeText(timeInput(), '52');
+  await press('Completar serie 1');
+  expect(setLabels()).toEqual(['Serie 1, 0:52 × 5 kg, Hecha']);
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  expect(screen.getByLabelText('2 ejercicios completados')).toBeOnTheScreen();
+  expect(screen.getByLabelText('4 series realizadas')).toBeOnTheScreen();
+
+  await recoverConnection();
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(4));
+  const planToFailure = {
+    planned_reps: null,
+    planned_duration_seconds: null,
+    is_to_failure: true,
+  };
+  expect(serverWorkoutSets).toEqual([
+    expect.objectContaining({ planned_reps: 12, is_to_failure: false, reps: 12, weight: 20 }),
+    expect.objectContaining({ ...planToFailure, planned_weight: 30, reps: 9, weight: 30 }),
+    expect.objectContaining({ ...planToFailure, planned_weight: null, reps: 15, weight: null }),
+    expect.objectContaining({ ...planToFailure, reps: null, duration_seconds: 52, weight: 5 }),
+  ]);
+});
+
+it('does not complete a set to failure without a result', async () => {
+  await openNewRoutine();
+  await addExercise('Fondos', 'Repeticiones', [[TO_FAILURE, '30']]);
+  await addExercise('Plancha', 'Tiempo', [[TO_FAILURE, '']]);
+  await startWorkout();
+
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  expect(screen.getByText(INVALID_REPS)).toBeOnTheScreen();
+  expect(setLabels()).toEqual(['Serie 1, Al fallo × 30 kg, Ahora']);
+  await press('Volver');
+
+  await openExercise('Plancha');
+  await press('Completar serie 1');
+  expect(screen.getByText(INVALID_TIME)).toBeOnTheScreen();
+  expect(setLabels()).toEqual(['Serie 1, Al fallo, Ahora']);
+});
+
+it('adds an extra set to failure after another one', async () => {
+  await openNewRoutine();
+  await addExercise('Fondos', 'Repeticiones', [[TO_FAILURE, '30']]);
+  await startWorkout();
+  await openExercise('Fondos');
+  await press('Agregar serie');
+  expect(setLabels()).toEqual([
+    'Serie 1, Al fallo × 30 kg, Pendiente',
+    'Serie 2, Al fallo × 30 kg, Ahora',
+  ]);
+  expect(repsInput()).toHaveDisplayValue('');
+  await fireEvent.changeText(repsInput(), '9');
+  await fireEvent.changeText(loggedWeightInput(), '32,5');
+  await press('Completar serie 2');
+
+  await press('Agregar serie');
+  const labels = [
+    'Serie 1, Al fallo × 30 kg, Pendiente',
+    'Serie 2, 9 reps × 32,5 kg, Hecha',
+    'Serie 3, Al fallo × 32,5 kg, Ahora',
+  ];
+  expect(setLabels()).toEqual(labels);
+  expect(repsInput()).toHaveDisplayValue('');
+  expect(loggedWeightInput()).toHaveDisplayValue('32,5');
+  await press('Completar serie 3');
+  expect(screen.getByText(INVALID_REPS)).toBeOnTheScreen();
+
+  await fireEvent.changeText(repsInput(), '7');
+  await press('Completar serie 3');
+  await press('Volver');
+  await finishWithPendingSets();
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(3));
+  expect(serverWorkoutSets).toContainEqual(
+    expect.objectContaining({ is_to_failure: true, planned_reps: null, planned_weight: 32.5 }),
+  );
+});
+
+it('does not change a workout already started', async () => {
+  await openNewRoutine();
+  await addExercise('Fondos', 'Repeticiones', [
+    ['12', '20'],
+    [TO_FAILURE, '30'],
+  ]);
+  await startWorkout();
+  await press('Volver');
+  await openEditor();
+  await openExercise('Fondos, 2 series');
+  await mark(1);
+  await mark(2, false);
+  await fireEvent.changeText(resultInput(2), '8');
+  await press('Listo');
+
+  await reopenWorkout();
+  await openExercise('Fondos');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps × 20 kg, Ahora',
+    'Serie 2, Al fallo × 30 kg, Pendiente',
+  ]);
+});
+
 /** Leaves the editor of the routine open. */
 async function openNewRoutine() {
   await renderRouter('./app', { initialUrl: '/' });
@@ -221,6 +375,40 @@ async function reopenEditor() {
   await screen.unmount();
   await renderRouter('./app', { initialUrl: '/' });
   await openEditor();
+}
+
+/** From the editor of the routine. */
+async function startWorkout() {
+  await press('Volver');
+  await press('Iniciar Rutina A');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+async function reopenWorkout() {
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Continuar entrenamiento');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+/** From the list of exercises, and returns to the routines. */
+async function finishWithPendingSets() {
+  await press('Finalizar entrenamiento');
+  // The panel that asks repeats the label of the button that opened it.
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  await press('Listo');
+}
+
+/** Returns how to recover the connection. */
+async function goOffline() {
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+  };
 }
 
 async function returnToApp() {
@@ -300,6 +488,23 @@ function resultLabel(position: number) {
 
 function weightInput(position: number) {
   return screen.getByLabelText(new RegExp(`^Peso en (kg|lb), serie ${position}$`));
+}
+
+/** The position, values and status of each set of the open workout, from top to bottom. */
+function setLabels() {
+  return screen.getAllByLabelText(/^Serie \d+, /).map((set) => set.props.accessibilityLabel);
+}
+
+function repsInput() {
+  return screen.getByLabelText('Repeticiones, toca para escribir');
+}
+
+function timeInput() {
+  return screen.getByLabelText('Tiempo, toca para escribir');
+}
+
+function loggedWeightInput() {
+  return screen.getByLabelText('Peso en kg, toca para escribir');
 }
 
 /** The label can include what the row says after the name. */

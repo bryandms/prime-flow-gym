@@ -15,6 +15,7 @@ type PlannedExercise = {
 type PlannedSet = {
   reps: number | null;
   duration: number | null;
+  isToFailure: number;
   weight: number | null;
   weightUnit: WeightUnit;
 };
@@ -89,19 +90,21 @@ async function copyExercise(
     },
   );
   const plannedSets = await listPlannedSets(database, exercise.id);
-  for (const [index, { reps, duration, weight, weightUnit }] of plannedSets.entries()) {
+  for (const [index, plannedSet] of plannedSets.entries()) {
+    const { reps, duration, isToFailure, weight, weightUnit } = plannedSet;
     await database.runAsync(
       `INSERT INTO workout_sets
-         (id, workout_exercise_id, position, planned_reps, planned_duration_seconds, planned_weight,
-          weight_unit, created_at, updated_at)
-       VALUES ($id, $workoutExerciseId, $position, $reps, $duration, $weight, $weightUnit,
-         $now, $now)`,
+         (id, workout_exercise_id, position, planned_reps, planned_duration_seconds, is_to_failure,
+          planned_weight, weight_unit, created_at, updated_at)
+       VALUES ($id, $workoutExerciseId, $position, $reps, $duration, $isToFailure, $weight,
+         $weightUnit, $now, $now)`,
       {
         $id: randomUUID(),
         $workoutExerciseId: workoutExerciseId,
         $position: index + 1,
         $reps: reps,
         $duration: duration,
+        $isToFailure: isToFailure,
         $weight: weight,
         $weightUnit: weightUnit,
         $now: now,
@@ -112,7 +115,8 @@ async function copyExercise(
 
 function listPlannedSets(database: SQLiteDatabase, routineExerciseId: string) {
   return database.getAllAsync<PlannedSet>(
-    `SELECT reps, duration_seconds AS duration, weight, weight_unit AS weightUnit
+    `SELECT reps, duration_seconds AS duration, is_to_failure AS isToFailure, weight,
+       weight_unit AS weightUnit
      FROM planned_sets
      WHERE routine_exercise_id = ? AND deleted_at IS NULL
      ORDER BY position, id`,

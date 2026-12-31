@@ -69,7 +69,8 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const showsRestPanel = isRestingHere && !isSetChosen;
   const currentSet = currentIndex === -1 ? undefined : sets[currentIndex];
   const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
-  const canUseStopwatch = type !== 'reps' && !isCompleted;
+  // It counts down, so it needs a target.
+  const canUseStopwatch = type !== 'reps' && !isCompleted && !currentSet?.isToFailure;
   const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
 
