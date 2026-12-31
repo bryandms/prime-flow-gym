@@ -17,7 +17,12 @@ import {
   startWithNotifications,
 } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
-import { serverWorkoutSets, startSupabaseServer } from '../test-support/supabase-server';
+import {
+  serverWorkoutExercises,
+  serverWorkoutSets,
+  serverWorkouts,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -612,6 +617,34 @@ it('saves the time done when finishing the workout, and nothing when discarding 
   expect(savedResults()).toHaveLength(4);
 });
 
+it('stops the stopwatch when the workout was finished on another device', async () => {
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' },
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }] },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  expect(listScheduledAlerts()).toHaveLength(2);
+
+  finishElsewhere();
+  await act(async () => leaveApp());
+  await act(async () => returnToApp());
+  await wait(1);
+  const finishedSets = ['Serie 1, 0:50, Hecha', 'Serie 2, 0:50, Hecha'];
+  expect(setLabels()).toEqual(finishedSets);
+  expect(screen.queryByText('de 1:00')).not.toBeOnTheScreen();
+  expect(listScheduledAlerts()).toEqual([]);
+  await press('Volver');
+  expect(screen.queryByText('Cronómetro')).not.toBeOnTheScreen();
+
+  // Its end changes nothing.
+  await wait(300);
+  expect(countPlayedSounds()).toBe(0);
+  await openExercise('Plancha');
+  expect(setLabels()).toEqual(finishedSets);
+  expect(serverWorkoutSets.map(({ duration_seconds }) => duration_seconds)).toEqual([50, 50, null]);
+});
+
 type SetValues = { time: string; weight?: string };
 type ExerciseValues = {
   name: string;
@@ -648,6 +681,25 @@ function savedResults() {
 async function confirm(name: string) {
   await fireEvent.press(screen.getAllByRole('button', { name }).at(-1)!);
   await wait(1);
+}
+
+/** This device was restored: another one finished its open workout, with every set done. */
+function finishElsewhere() {
+  const [workout] = readFromDatabase('SELECT * FROM workouts') as typeof serverWorkouts;
+  const finishedAt = new Date().toISOString();
+  serverWorkouts.push({ ...workout, finished_at: finishedAt });
+  serverWorkoutExercises.push(
+    ...(readFromDatabase('SELECT * FROM workout_exercises') as typeof serverWorkoutExercises),
+  );
+  const sets = readFromDatabase('SELECT * FROM workout_sets') as typeof serverWorkoutSets;
+  serverWorkoutSets.push(
+    ...sets.map((set) => ({
+      ...set,
+      reps: set.planned_reps,
+      duration_seconds: set.planned_duration_seconds === null ? null : 50,
+      completed_at: finishedAt,
+    })),
+  );
 }
 
 async function closeApp() {
