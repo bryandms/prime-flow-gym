@@ -40,7 +40,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const stopwatchControls = useStopwatch({
     workoutId: workout.id,
     workout,
-    onChanged: options.onSaved,
+    onChanged: loadChangedStopwatch,
   });
   const {
     form,
@@ -73,6 +73,13 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
 
+  /** The buttons change with the stopwatch, and at its end even without a press. */
+  async function loadChangedStopwatch() {
+    await options.onSaved();
+    pausePresses();
+    pauseAfterSkip.pausePresses();
+  }
+
   function skipRest() {
     pausePresses();
     pauseAfterSkip.pausePresses();
@@ -100,6 +107,8 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
         <StopwatchError controls={stopwatchControls} />
         <StopwatchButtons
           stopwatch={stopwatch}
+          onPause={() => pressButton(stopwatchControls.pause)}
+          onResume={() => pressButton(stopwatchControls.resume)}
           onFinish={() => pressButton(stopwatchControls.finish)}
         />
       </View>

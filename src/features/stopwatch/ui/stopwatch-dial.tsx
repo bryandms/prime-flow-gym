@@ -10,7 +10,7 @@ import { DIAL_SIZE, StopwatchRing } from './stopwatch-ring';
 const HOUR = 3_600;
 
 export function StopwatchDial({ stopwatch }: { stopwatch: Stopwatch }) {
-  const { target } = stopwatch;
+  const { target, endsAt } = stopwatch;
   const secondsLeft = useClockValue(() => countSecondsLeft(stopwatch));
 
   return (
@@ -20,6 +20,7 @@ export function StopwatchDial({ stopwatch }: { stopwatch: Stopwatch }) {
         {formatTime(secondsLeft)}
       </Text>
       <Text style={styles.target}>{`de ${formatTime(target)}`}</Text>
+      {endsAt === null && <Text style={styles.pause}>En pausa</Text>}
     </View>
   );
 }
@@ -41,6 +42,12 @@ const styles = StyleSheet.create({
   },
   longTime: {
     fontSize: fontSizes.display,
+  },
+  pause: {
+    color: colors.lightAccent,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+    fontWeight: '700',
   },
   target: {
     color: colors.mutedText,

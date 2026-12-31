@@ -6,6 +6,8 @@ import { countSecondsLeft, type SavedWorkout, type Stopwatch } from '@/entities/
 import { useClockValue } from '@/shared/date';
 
 import { finishEndedStopwatch, finishStopwatch } from '../api/finish-stopwatch';
+import { pauseStopwatch } from '../api/pause-stopwatch';
+import { resumeStopwatch } from '../api/resume-stopwatch';
 import { startStopwatch } from '../api/start-stopwatch';
 
 type StopwatchOptions = {
@@ -60,6 +62,8 @@ export function useStopwatch({ workoutId, workout, onChanged }: StopwatchOptions
     failure: lastFailure?.endsAt === endsAt ? lastFailure.action : undefined,
     start: (timedSet: TimedSet) =>
       run('change', () => startStopwatch(database, { workoutId, ...timedSet })),
+    pause: () => run('change', () => pauseStopwatch(database, workoutId)),
+    resume: () => run('change', () => resumeStopwatch(database, workoutId)),
     finish: () => run('save', () => finishStopwatch(database, workoutId)),
   };
 }

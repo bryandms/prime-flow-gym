@@ -14,7 +14,7 @@ export function StopwatchBar({ stopwatch, exerciseName, onOpen }: StopwatchBarPr
 
   return (
     <TimerBar
-      label="Cronómetro"
+      label={stopwatch.endsAt === null ? 'En pausa' : 'Cronómetro'}
       description={exerciseName}
       time={formatTime(secondsLeft)}
       buttonLabel="Ver"

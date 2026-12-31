@@ -36,6 +36,10 @@ it('counts down from the target and saves the set at the end', async () => {
   expect(screen.queryByText('de 1:00')).not.toBeOnTheScreen();
   expect(setLabels()).toEqual(['Serie 1, 1:00 × 10 kg, Hecha', 'Serie 2, 0:45, Ahora']);
 
+  // The buttons ignore presses for a moment, because they change by themselves.
+  await tap('Iniciar serie 2');
+  await wait(1);
+  expect(setLabels()[1]).toBe('Serie 2, 0:45, Ahora');
   await press('Iniciar serie 2');
   expect(screen.getByText('Serie 2 de 2')).toBeOnTheScreen();
   expect(screen.getByText('Serie 1: 1:00 × 10 kg completada')).toBeOnTheScreen();
@@ -59,7 +63,7 @@ it('saves the weight and the target written before starting', async () => {
   await fireEvent.changeText(weightInput(), '12,5');
   await press('Iniciar serie 1');
   expect(screen.getByText('de 1:30')).toBeOnTheScreen();
-  await wait(89);
+  await wait(90);
   expect(setLabels()).toEqual(['Serie 1, 1:30 × 12,5 kg, Hecha', 'Serie 2, 0:45, Ahora']);
 
   // What was planned does not change.
@@ -100,7 +104,7 @@ it('corrects the time saved by the stopwatch', async () => {
   await openWorkout([{ name: 'Plancha', sets: [{ time: '100', weight: '10' }, { time: '45' }] }]);
   await openExercise('Plancha');
   await press('Iniciar serie 1');
-  await wait(59);
+  await wait(60);
 
   await chooseSet(1);
   expect(timeInput()).toHaveDisplayValue('1:00');
@@ -162,7 +166,7 @@ it('keeps the stopwatch open when the set cannot be saved', async () => {
   expect(screen.queryByText(changeError)).not.toBeOnTheScreen();
 
   const acceptSets = rejectChanges('completed_at ON workout_sets');
-  await wait(60);
+  await wait(61);
   expect(screen.getByText(saveError)).toBeOnTheScreen();
   expect(screen.getByText('0:00')).toBeOnTheScreen();
   expect(screen.getByText('Serie 1 de 2')).toBeOnTheScreen();
@@ -175,6 +179,7 @@ it('keeps the stopwatch open when the set cannot be saved', async () => {
   expect(screen.getByText(saveError)).toBeOnTheScreen();
   expect(screen.getByText('Cronómetro')).toBeOnTheScreen();
   await openExercise('Fondos');
+  await wait(1);
   expect(screen.getByText(saveError)).toBeOnTheScreen();
   await press('Ver');
   expect(screen.getByText(saveError)).toBeOnTheScreen();
@@ -183,6 +188,45 @@ it('keeps the stopwatch open when the set cannot be saved', async () => {
   await press('Terminar y guardar 1:00');
   expect(screen.queryByText(saveError)).not.toBeOnTheScreen();
   expect(setLabels()).toEqual(['Serie 1, 1:00, Hecha', 'Serie 2, 0:45, Pendiente']);
+});
+
+it('pauses and resumes without counting the pause', async () => {
+  const changeError = 'No se pudo cambiar el cronómetro. Inténtalo de nuevo.';
+  await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] }]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await wait(20);
+  expect(screen.getByText('0:39')).toBeOnTheScreen();
+  expect(screen.queryByText('En pausa')).not.toBeOnTheScreen();
+
+  await press('Pausar');
+  expect(screen.getByText('En pausa')).toBeOnTheScreen();
+  await wait(300);
+  expect(screen.getByText('0:39')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Terminar y guardar 0:21' })).toBeOnTheScreen();
+  await press('Volver');
+  expect(screen.getByText('En pausa')).toBeOnTheScreen();
+  expect(screen.queryByText('Cronómetro')).not.toBeOnTheScreen();
+  expect(screen.getByText('0:39')).toBeOnTheScreen();
+  await press('Ver');
+
+  const acceptChanges = rejectChanges('stopwatch_ends_at ON workouts');
+  await press('Reanudar');
+  expect(screen.getByText(changeError)).toBeOnTheScreen();
+  expect(screen.getByText('En pausa')).toBeOnTheScreen();
+  acceptChanges();
+  // The second press of a double press falls on the button that takes its place.
+  await tap('Reanudar');
+  await tap('Pausar');
+  await wait(1);
+  expect(screen.queryByText(changeError)).not.toBeOnTheScreen();
+  expect(screen.queryByText('En pausa')).not.toBeOnTheScreen();
+  expect(screen.getByText('0:38')).toBeOnTheScreen();
+
+  await wait(37);
+  expect(screen.getByText('0:01')).toBeOnTheScreen();
+  await wait(1);
+  expect(setLabels()).toEqual(['Serie 1, 1:00, Hecha', 'Serie 2, 0:45, Ahora']);
 });
 
 it('shows the stopwatch in the list and in other exercises', async () => {
@@ -309,6 +353,11 @@ function timeInput() {
 
 function weightInput() {
   return screen.getByLabelText('Peso en kg, toca para escribir');
+}
+
+/** Without waiting for the time when the buttons ignore presses. */
+async function tap(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name }));
 }
 
 /** Lets a save end, and also the time when the buttons ignore presses after it. */
