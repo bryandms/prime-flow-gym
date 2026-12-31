@@ -14,7 +14,15 @@ export function startInForeground() {
 }
 
 export function leaveAndReturnToApp() {
+  leaveApp();
+  returnToApp();
+}
+
+export function leaveApp() {
   changeAppState('background');
+}
+
+export function returnToApp() {
   changeAppState('active');
 }
 

@@ -2,6 +2,7 @@ import {
   AndroidImportance,
   SchedulableTriggerInputTypes,
   cancelAllScheduledNotificationsAsync,
+  dismissAllNotificationsAsync,
   scheduleNotificationAsync,
   setNotificationChannelAsync,
 } from 'expo-notifications';
@@ -26,8 +27,13 @@ export function updateRestAlert(database: SQLiteDatabase) {
 
 async function replaceAlert(database: SQLiteDatabase) {
   const rest = await findRunningRest(database);
-  // Without the id of the alert: these are the only ones of the app.
+  // These calls do not need the id of the alert, because the app has no other notifications.
   await cancelAllScheduledNotificationsAsync();
+  // The notification of a rest that ended stays until the user continues.
+  const hasEnded = rest !== null && Date.parse(rest.endsAt) <= Date.now();
+  if (hasEnded) return;
+
+  await dismissAllNotificationsAsync();
   if (rest) await scheduleAlert(rest);
 }
 

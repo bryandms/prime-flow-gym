@@ -60,6 +60,10 @@ export async function cancelAllScheduledNotificationsAsync() {
   scheduledAlerts.clear();
 }
 
+export async function dismissAllNotificationsAsync() {
+  shownNotifications.clear();
+}
+
 export function startWithNotifications() {
   cancelAllScheduledNotificationsAsync();
   channels.clear();
