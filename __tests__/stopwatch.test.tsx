@@ -22,6 +22,7 @@ import { returnToVersionWithoutStopwatch } from '../test-support/previous-versio
 import { startSignedIn } from '../test-support/secure-store';
 import {
   loseConnection,
+  serverRoutines,
   serverWorkoutExercises,
   serverWorkoutSets,
   serverWorkouts,
@@ -387,6 +388,35 @@ it('saves the set in the list of routines, on returning offline or with the app 
   expect(screen.getByLabelText('Progreso: 1 de 3 ejercicios resueltos')).toBeOnTheScreen();
   await wait(28);
   expect(screen.getByLabelText('Progreso: 2 de 3 ejercicios resueltos')).toBeOnTheScreen();
+});
+
+it('keeps the notification when the connection returns in the background', async () => {
+  const setAlert = expect.objectContaining({ title: 'Serie terminada' });
+  await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] }]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await press('Volver');
+  await press('Volver');
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+  await act(async () => leaveApp());
+  await wait(60);
+  expect(listShownNotifications()).toEqual([setAlert]);
+
+  // The download brings a change, so the list loads again.
+  const updatedAt = new Date().toISOString();
+  Object.assign(serverRoutines[0], { name: 'Rutina B', updated_at: updatedAt });
+  recoverRequests();
+  await act(async () => reconnectNetwork());
+  expect(await screen.findByText('Rutina B')).toBeOnTheScreen();
+  await wait(1);
+  expect(listShownNotifications()).toEqual([setAlert]);
+  expect(savedResults()[0]).toEqual({ duration_seconds: null, weight: null });
+
+  await act(async () => returnToApp());
+  await wait(1);
+  expect(listShownNotifications()).toEqual([]);
+  expect(savedResults()[0]).toEqual({ duration_seconds: 60, weight: null });
 });
 
 it('shows the stopwatch in the list and in other exercises', async () => {
