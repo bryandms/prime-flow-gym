@@ -2,9 +2,11 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
 import { account, startSupabaseServer } from '../test-support/supabase-server';
+
+const INVALID_TIME = 'Escribe un tiempo entre 0:01 y 9:59:59.';
 
 type SetValues = { time: string; weight?: string };
 
@@ -97,6 +99,21 @@ it('writes the time from its digits', async () => {
   expectOnlyDuration('1:30');
 });
 
+it('does not save an invalid time', async () => {
+  await openNewRoutine();
+  await openNewExercise('Plancha', 'Tiempo');
+  await expectInvalidTimesRejected('Tiempo, serie 1');
+
+  await changeType('Cardio');
+  await expectInvalidTimesRejected('Duración (min:s)');
+
+  await fireEvent.changeText(screen.getByLabelText('Duración (min:s)'), '95959');
+  expect(screen.queryByText(INVALID_TIME)).not.toBeOnTheScreen();
+  await press('Listo');
+  await openExercise('Plancha, 1 serie');
+  expectOnlyDuration('9:59:59');
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -175,6 +192,16 @@ function plannedSets() {
       time.props.value,
       screen.getByLabelText(`Peso en kg, serie ${index + 1}`).props.value,
     ]);
+}
+
+async function expectInvalidTimesRejected(label: string) {
+  for (const time of ['', '000', '100000', '99999']) {
+    await fireEvent.changeText(screen.getByLabelText(label), '1');
+    await fireEvent.changeText(screen.getByLabelText(label), time);
+    await press('Listo');
+    expect(screen.getByText(INVALID_TIME)).toBeOnTheScreen();
+    expect(readFromDatabase('SELECT id FROM exercises')).toEqual([]);
+  }
 }
 
 async function expectTimeWrittenFromDigits(label: string) {

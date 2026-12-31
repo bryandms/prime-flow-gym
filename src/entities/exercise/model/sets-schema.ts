@@ -9,10 +9,13 @@ export const MAX_REPS = 999;
 export const MAX_WEIGHT = 999.99;
 
 /** In seconds, like the limits of the server. */
+export const MIN_DURATION = 1;
+export const MAX_DURATION = 35_999;
 export const MIN_REST = 15;
 export const MAX_REST = 600;
 
 const REPS_MESSAGE = 'Escribe repeticiones entre 1 y 999.';
+const DURATION_MESSAGE = 'Escribe un tiempo entre 0:01 y 9:59:59.';
 const WEIGHT_MESSAGE = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
 
 /** The text of the fields of a set. Those that its exercise does not use stay empty. */
@@ -40,7 +43,10 @@ const repsSchema = z
   .transform(Number)
   .pipe(z.number().min(1, REPS_MESSAGE).max(MAX_REPS, REPS_MESSAGE));
 
-const durationSchema = z.string().transform(parseDuration);
+const durationSchema = z
+  .string()
+  .transform(parseDuration)
+  .pipe(z.number().min(MIN_DURATION, DURATION_MESSAGE).max(MAX_DURATION, DURATION_MESSAGE));
 
 const weightSchema = z
   .string()
