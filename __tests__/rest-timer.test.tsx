@@ -411,6 +411,38 @@ it('keeps the set completed when its rest cannot be saved or changed', async () 
   ).toBeOnTheScreen();
 });
 
+it('keeps routines and a workout in progress when updating from the previous version', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 3 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await screen.unmount();
+  returnToVersionWithoutRest();
+  // The previous version did not upload the rest time either.
+  Object.assign(serverRoutineExercises[0], { rest_seconds: null });
+
+  await reopenWorkout();
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  await openExercise('Press de banca');
+  await press('Completar serie 2');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps, Hecha',
+    'Serie 2, 12 reps, Hecha',
+    'Serie 3, 12 reps, Ahora',
+  ]);
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  await press('Volver');
+  await press('Volver');
+
+  await openEditor();
+  await openExercise('Press de banca');
+  expect(screen.getByLabelText('Repeticiones, serie 3')).toHaveProp('value', '12');
+  expect(shownRest()).toBe('Sin descanso');
+  await press('Más descanso');
+  await press('Listo');
+  await openExercise('Press de banca');
+  expect(shownRest()).toBe('1:30');
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
