@@ -80,6 +80,13 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     pauseAfterSkip.pausePresses();
   }
 
+  /** Until it is saved, the list would still show the previous stopwatch. */
+  async function changeStopwatch(change: () => Promise<boolean>) {
+    options.onSavingChange(true);
+    await change();
+    options.onSavingChange(false);
+  }
+
   function skipRest() {
     pausePresses();
     pauseAfterSkip.pausePresses();
@@ -121,9 +128,9 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
         <StopwatchError controls={stopwatchControls} />
         <StopwatchButtons
           stopwatch={stopwatch}
-          onPause={() => pressButton(stopwatchControls.pause)}
-          onResume={() => pressButton(stopwatchControls.resume)}
-          onFinish={() => pressButton(stopwatchControls.finish)}
+          onPause={() => pressButton(() => changeStopwatch(stopwatchControls.pause))}
+          onResume={() => pressButton(() => changeStopwatch(stopwatchControls.resume))}
+          onFinish={() => pressButton(() => changeStopwatch(stopwatchControls.finish))}
         />
       </View>
     );
