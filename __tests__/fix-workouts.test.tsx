@@ -385,6 +385,44 @@ it('discards the workout after confirming and allows another one', async () => {
   expect(readFromDatabase('SELECT id FROM workout_sets')).toHaveLength(2);
 });
 
+it('keeps the workout when the discard is cancelled or fails', async () => {
+  const question = '¿Descartar este entrenamiento?';
+  const discardError = 'No se pudo descartar el entrenamiento. Inténtalo de nuevo.';
+  const label = 'Press de banca, 1 de 2 series, En curso';
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await press('Volver');
+
+  await press('Descartar entrenamiento');
+  await press('Seguir entrenando');
+  expect(screen.queryByText(question)).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+
+  // The last row to be deleted, so the previous ones must return too.
+  runOnDatabase(`
+    CREATE TRIGGER reject_discard BEFORE DELETE ON workouts
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+  await press('Descartar entrenamiento');
+  await confirm('Descartar entrenamiento');
+  expect(await screen.findByText(discardError)).toBeOnTheScreen();
+  await press('Seguir entrenando');
+  await press('Descartar entrenamiento');
+  expect(screen.queryByText(discardError)).not.toBeOnTheScreen();
+  await press('Seguir entrenando');
+  await reopenWorkout();
+  expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+
+  await press('Descartar entrenamiento');
+  await confirm('Descartar entrenamiento');
+  await screen.findByText(discardError);
+  runOnDatabase('DROP TRIGGER reject_discard');
+  await confirm('Descartar entrenamiento');
+  expect(await screen.findByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');

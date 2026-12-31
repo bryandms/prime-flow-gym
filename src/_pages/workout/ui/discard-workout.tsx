@@ -11,20 +11,29 @@ export function DiscardWorkout({ workoutId }: { workoutId: string }) {
   const database = useSQLiteContext();
   const [isConfirming, setIsConfirming] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+
+  function askForConfirmation() {
+    setHasFailed(false);
+    setIsConfirming(true);
+  }
 
   async function discardAndReturn() {
     setIsDiscarding(true);
-    await discardWorkout(database, workoutId);
+    setHasFailed(false);
+    try {
+      await discardWorkout(database, workoutId);
+    } catch {
+      setIsDiscarding(false);
+      setHasFailed(true);
+      return;
+    }
     router.dismissTo('/');
   }
 
   return (
     <>
-      <Button
-        label="Descartar entrenamiento"
-        variant="plain"
-        onPress={() => setIsConfirming(true)}
-      />
+      <Button label="Descartar entrenamiento" variant="plain" onPress={askForConfirmation} />
       {isConfirming && (
         <ConfirmationPanel
           title="¿Descartar este entrenamiento?"
@@ -32,6 +41,9 @@ export function DiscardWorkout({ workoutId }: { workoutId: string }) {
           confirmLabel="Descartar entrenamiento"
           cancelLabel="Seguir entrenando"
           isRunning={isDiscarding}
+          errorMessage={
+            hasFailed ? 'No se pudo descartar el entrenamiento. Inténtalo de nuevo.' : undefined
+          }
           onConfirm={discardAndReturn}
           onCancel={() => setIsConfirming(false)}
         />
