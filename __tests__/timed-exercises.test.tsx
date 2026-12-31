@@ -523,6 +523,25 @@ it('shows a newer time in an open correction, but keeps the written one', async 
   ]);
 });
 
+it('tidies the time copied to a new set', async () => {
+  await openNewRoutine();
+  await openNewExercise('Plancha', 'Tiempo');
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 1'), '90');
+  await press('Agregar serie');
+  expect(screen.getByLabelText('Tiempo, serie 2')).toHaveDisplayValue('1:30');
+});
+
+it('tidies the time copied to every set', async () => {
+  await openNewRoutine();
+  await openNewExercise('Plancha', 'Tiempo');
+  await press('Agregar serie');
+  await press('Agregar serie');
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 1'), '90');
+  await press('Igualar todas');
+  expect(screen.getByLabelText('Tiempo, serie 2')).toHaveDisplayValue('1:30');
+  expect(screen.getByLabelText('Tiempo, serie 3')).toHaveDisplayValue('1:30');
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */

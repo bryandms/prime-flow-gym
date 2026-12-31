@@ -7,6 +7,7 @@ import type { ExerciseType } from '@/shared/exercise-type';
 import { Button, ErrorMessage, Snackbar, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 import type { WeightUnit } from '@/shared/weight';
 
+import { tidyDuration } from '../model/duration-text';
 import { EMPTY_SET, type SetsInput, type SetsValues } from '../model/sets-schema';
 import type { SetsFormState } from '../model/use-sets-form';
 import { CardioFields } from './cardio-fields';
@@ -97,7 +98,7 @@ export function SetsForm({
   function addSet() {
     const emptySet = { ...EMPTY_SET, weightUnit: unitWithoutSets };
     const { reps, duration, weight, weightUnit } = getValues('sets').at(-1) ?? emptySet;
-    append({ reps, duration, weight, weightUnit });
+    append({ reps, duration: tidyDuration(duration), weight, weightUnit });
   }
 
   function removeSet(index: number) {
@@ -116,7 +117,9 @@ export function SetsForm({
     const [{ reps, duration, weight, weightUnit }, ...otherSets] = getValues('sets');
     otherSets.forEach((_set, index) => {
       setValue(`sets.${index + 1}.reps`, reps, { shouldValidate: isSubmitted });
-      setValue(`sets.${index + 1}.duration`, duration, { shouldValidate: isSubmitted });
+      setValue(`sets.${index + 1}.duration`, tidyDuration(duration), {
+        shouldValidate: isSubmitted,
+      });
       setValue(`sets.${index + 1}.weight`, weight, { shouldValidate: isSubmitted });
       setValue(`sets.${index + 1}.weightUnit`, weightUnit);
     });
