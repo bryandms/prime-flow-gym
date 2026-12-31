@@ -13,6 +13,7 @@ import {
   lastUpload,
   listUploads,
   loseConnection,
+  serverWorkoutExercises,
   serverWorkoutSets,
   serverWorkouts,
   startSupabaseServer,
@@ -293,8 +294,8 @@ it('uploads an offline correction and deletion once', async () => {
   await doWorkout([benchPress]);
   jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
   await doWorkout([benchPress]);
+  // This phone has not downloaded them yet, so the next download brings them without the changes.
   await waitFor(() => expect(serverWorkouts).toHaveLength(2));
-  await returnToApp();
   const [correctedWorkout, deletedWorkout] = serverWorkouts.map((workout) => ({ ...workout }));
 
   const recoverConnection = await goOffline();
@@ -334,6 +335,47 @@ it('uploads an offline correction and deletion once', async () => {
   await fireEvent.press(screen.getByRole('button', { name: /^Rutina A, lunes 28 / }));
   await screen.findByRole('header', { name: 'Rutina A' });
   expect(exerciseResults()).toEqual([['Press de banca', '8 × 22,5 kg, 1 serie sin hacer']]);
+});
+
+it('shows corrections and deletions from another device', async () => {
+  await openAppWithRoutine([benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await doWorkout([benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
+  await doWorkout([benchPress]);
+  await returnToApp();
+  await openHistory();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, lunes 28 / }));
+  await screen.findByRole('header', { name: 'Rutina A' });
+
+  correctElsewhere(1, { reps: 9, weight: 22.5 }, new Date(2026, 11, 29, 11, 0, 0));
+  deleteElsewhere(serverWorkouts[1]);
+  await returnToApp();
+
+  await screen.findByText('9 × 22,5 kg, 10 × 25 kg');
+  await press('Volver');
+  expect(await screen.findAllByRole('button', { name: /^Rutina A, / })).toHaveLength(1);
+
+  const recoverConnection = await goOffline();
+  jest.setSystemTime(new Date(2026, 11, 29, 13, 0, 0));
+  await openPastWorkout();
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '7' });
+  await writeSet(2, { reps: '6' });
+  await saveCorrection();
+  correctElsewhere(1, { reps: 5, weight: 50 }, new Date(2026, 11, 29, 12, 0, 0));
+  correctElsewhere(
+    2,
+    { reps: null, weight: null, completed_at: null },
+    new Date(2026, 11, 29, 14, 0, 0),
+  );
+  await recoverConnection();
+
+  expect(await screen.findByText('7 × 22,5 kg, 1 serie sin hacer')).toBeOnTheScreen();
+  expect(setsOfFirstWorkout()).toEqual([
+    expect.objectContaining({ position: 1, reps: 7, weight: 22.5 }),
+    expect.objectContaining({ position: 2, reps: null, weight: null, completed_at: null }),
+  ]);
 });
 
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
@@ -455,6 +497,33 @@ async function goOffline() {
 async function returnToApp() {
   await act(async () => leaveAndReturnToApp());
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+/** The sets on the server of the first workout, by position. */
+function setsOfFirstWorkout() {
+  const { id } = serverWorkoutExercises.find(
+    ({ workout_id: workoutId }) => workoutId === serverWorkouts[0].id,
+  )!;
+  return serverWorkoutSets
+    .filter(({ workout_exercise_id: exerciseId }) => exerciseId === id)
+    .sort((first, second) => first.position - second.position);
+}
+
+type Result = Partial<(typeof serverWorkoutSets)[number]>;
+
+/** Another device corrects a set of the first workout. */
+function correctElsewhere(position: number, result: Result, date: Date) {
+  const correctedAt = date.toISOString();
+  Object.assign(setsOfFirstWorkout()[position - 1], {
+    ...result,
+    corrected_at: correctedAt,
+    updated_at: correctedAt,
+  });
+}
+
+function deleteElsewhere(workout: (typeof serverWorkouts)[number]) {
+  const deletedAt = new Date().toISOString();
+  Object.assign(workout, { deleted_at: deletedAt, updated_at: deletedAt });
 }
 
 function repsInput(position: number) {

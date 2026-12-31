@@ -51,12 +51,12 @@ export const SYNCED_TABLES: SyncedTable[] = [
       'updated_at',
       'deleted_at',
     ],
-    isServerAlwaysRight: true,
+    serverWins: 'unlessDeleted',
   },
   {
     name: 'workout_exercises',
     columns: ['id', 'workout_id', 'exercise_id', 'name', 'position', 'created_at', 'updated_at'],
-    isServerAlwaysRight: true,
+    serverWins: 'always',
   },
   {
     name: 'workout_sets',
@@ -74,6 +74,6 @@ export const SYNCED_TABLES: SyncedTable[] = [
       'created_at',
       'updated_at',
     ],
-    isServerAlwaysRight: true,
+    serverWins: 'unlessCorrected',
   },
 ];

@@ -96,16 +96,35 @@ async function saveRows(database: SQLiteDatabase, { table, rows }: DownloadedRow
 // of gym.push_changes_v5, and without one the server is right even if its date is older: that is how
 // it corrects a phone whose clock was ahead.
 // The server and the phone write dates differently, so they are not compared as text.
-function conflictRule({ name, columns, editableColumns, isServerAlwaysRight }: SyncedTable) {
-  if (isServerAlwaysRight) return `DO UPDATE SET ${listNewValues(columns)}`;
+function conflictRule({ name, columns, editableColumns, serverWins }: SyncedTable) {
+  if (serverWins) {
+    return `DO UPDATE SET ${listNewValues(columns)} WHERE ${serverWinsCondition(name)[serverWins]}`;
+  }
   if (!editableColumns) return 'DO NOTHING';
 
   return `DO UPDATE SET ${listNewValues(editableColumns)}
     WHERE ${name}.deleted_at IS NULL AND (
       excluded.deleted_at IS NOT NULL
       OR julianday(excluded.updated_at) > julianday(${name}.updated_at)
-      OR NOT EXISTS (SELECT 1 FROM outbox WHERE table_name = '${name}' AND row_id = ${name}.id)
+      OR ${isUploaded(name)}
     )`;
+}
+
+function serverWinsCondition(name: string) {
+  return {
+    always: 'true',
+    unlessDeleted: `${name}.deleted_at IS NULL`,
+    unlessCorrected: `(
+      ${name}.corrected_at IS NULL
+      OR julianday(excluded.corrected_at) > julianday(${name}.corrected_at)
+      OR ${isUploaded(name)}
+    )`,
+  };
+}
+
+/** SQL that is true when the phone has no change of the row to upload. */
+function isUploaded(name: string) {
+  return `NOT EXISTS (SELECT 1 FROM outbox WHERE table_name = '${name}' AND row_id = ${name}.id)`;
 }
 
 function listNewValues(columns: string[]) {
