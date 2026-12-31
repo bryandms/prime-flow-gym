@@ -79,7 +79,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 
 - List past workouts with their date and routine.
 - Detail: exercises, sets, weights, reps, durations, skipped exercises with reasons, and total duration.
-- Finished workouts can be edited to fix mistakes, or deleted. This never changes the routine.
+- Finished workouts can be deleted, or corrected to fix mistakes: the reps and weight of each set, or whether it was done. The unit cannot be changed. This never changes the routine.
 - Later changes to a routine never alter past workouts.
 
 ## 10. Offline and sync
@@ -88,7 +88,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - Pending changes sync when the connection returns, without duplicates.
 - Changes made on another device appear when opening the app, when returning to it and when the connection returns, also on the screen that is open, without losing what the user is writing.
 - If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps, weight and unit.
-- If the open routine or exercise was deleted on another device, the screen says so.
+- If the open routine, exercise or past workout was deleted on another device, the screen says so.
 - Workouts sync when finished. A workout in progress exists only on its device.
 
 ## 11. Experience
