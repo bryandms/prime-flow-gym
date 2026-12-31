@@ -32,9 +32,10 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     chooseSet,
     saveCurrentSet,
     markCurrentSetAsNotDone,
+    addExtraSet,
   } = useSetLog(exercise, options);
   const isCorrecting = sets[currentIndex] && sets[currentIndex].completedAt !== null;
-  const lastResults = useLastResults(exercise.id);
+  const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === sets[currentIndex]?.id);
 
   return (
@@ -63,6 +64,14 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               onPress={() => editUnlessSaving(() => chooseSet(index))}
             />
           ))}
+          <View style={styles.addButton}>
+            <Button
+              label="Agregar serie"
+              icon="plus"
+              variant="link"
+              onPress={() => pressButton(addExtraSet)}
+            />
+          </View>
         </View>
       </ScrollView>
       {currentIndex === -1 ? (
@@ -110,6 +119,10 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: spacing.medium,
+  },
+  addButton: {
+    alignItems: 'flex-start',
+    paddingHorizontal: spacing.small,
   },
   doneCount: {
     color: colors.mutedText,

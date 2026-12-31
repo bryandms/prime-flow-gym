@@ -152,6 +152,53 @@ it('keeps the values when the correction cannot be saved', async () => {
   expect(screen.queryByText(saveError)).not.toBeOnTheScreen();
 });
 
+it('adds a set with the values of the last one', async () => {
+  await openAppWithRoutine([benchPress, flyes]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await chooseSet(2);
+  await writeSet({ reps: '8', weight: '27,5' });
+  await press('Completar serie 2');
+  expect(screen.getByText('1 de 2 ejercicios completados')).toBeOnTheScreen();
+
+  await press('Agregar serie');
+
+  await waitFor(() =>
+    expect(setLabels()).toEqual([
+      'Serie 1, 12 reps × 20 kg, Hecha',
+      'Serie 2, 8 reps × 27,5 kg, Hecha',
+      'Serie 3, 8 reps × 27,5 kg, Ahora',
+    ]),
+  );
+  expect(shownValues()).toEqual({ reps: '8', weight: '27,5' });
+  expect(screen.getByText('0 de 2 ejercicios completados')).toBeOnTheScreen();
+  await press('Agregar serie');
+  await writeSet({ reps: '6' });
+  await press('Completar serie 4');
+  const labels = [
+    'Serie 1, 12 reps × 20 kg, Hecha',
+    'Serie 2, 8 reps × 27,5 kg, Hecha',
+    'Serie 3, 8 reps × 27,5 kg, Ahora',
+    'Serie 4, 6 reps × 27,5 kg, Hecha',
+  ];
+  await waitFor(() => expect(setLabels()).toEqual(labels));
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual(labels);
+  expect(shownValues()).toEqual({ reps: '8', weight: '27,5' });
+
+  await press('Completar serie 3');
+  await press('Elegir otro ejercicio');
+  await finishWorkout();
+  await press('Listo');
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Agregar serie');
+  expect(setLabels()).toHaveLength(3);
+  expect(await screen.findByText('Última vez: 8 reps × 27,5 kg')).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -190,6 +237,19 @@ async function reopenWorkout() {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Continuar entrenamiento');
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+/** From the list of exercises, with some pending. */
+async function finishWorkout() {
+  await press('Finalizar entrenamiento');
+  await confirm('Finalizar entrenamiento');
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+}
+
+/** The panel can repeat the label of the button that opened it, and is the last one on the screen. */
+async function confirm(name: string) {
+  await fireEvent.press(screen.getAllByRole('button', { name }).at(-1)!);
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
 }
 
 async function openExercise(name: string) {

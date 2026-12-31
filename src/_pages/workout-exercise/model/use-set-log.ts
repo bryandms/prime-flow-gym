@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { setSchema, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 
+import { addSet } from '../api/add-set';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
 import { toSetInput, toSetsInput } from './to-sets-input';
 
@@ -22,7 +23,7 @@ export type SetLogOptions = {
  * completed set always opens with what was logged.
  */
 export function useSetLog(
-  { sets }: WorkoutExercise,
+  { id: exerciseId, sets }: WorkoutExercise,
   { isSaving, onSavingChange, onSaved }: SetLogOptions,
 ) {
   const database = useSQLiteContext();
@@ -83,6 +84,16 @@ export function useSetLog(
     });
   }
 
+  /** The new set becomes the open one. */
+  function addExtraSet() {
+    return runSave(async () => {
+      const id = await addSet(database, exerciseId);
+      form.setValue(`sets.${sets.length}`, toSetInput(sets[sets.length - 1]));
+      await onSaved();
+      setChosenSetId(id);
+    });
+  }
+
   async function runSave(save: () => Promise<void>) {
     onSavingChange(true);
     setHasSaveFailed(false);
@@ -105,5 +116,6 @@ export function useSetLog(
     chooseSet,
     saveCurrentSet,
     markCurrentSetAsNotDone,
+    addExtraSet,
   };
 }
