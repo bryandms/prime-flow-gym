@@ -127,6 +127,25 @@ it('starts the rest when a set is completed', async () => {
   expect(screen.getByText('1:19')).toBeOnTheScreen();
 });
 
+it('does not change the rest of a workout already started', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await press('Volver');
+  await openEditor();
+  await openExercise('Press de banca');
+  await press('Más descanso');
+  await press('Listo');
+  await openExercise('Press de banca');
+  expect(shownRest()).toBe('1:45');
+  await press('Volver');
+  await press('Volver');
+
+  await press('Continuar entrenamiento');
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
