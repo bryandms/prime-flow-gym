@@ -4,7 +4,7 @@ import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-na
 import type { ExerciseType } from '@/shared/exercise-type';
 import { ErrorMessage, IconButton, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
-import { writeDuration } from '../model/duration-text';
+import { tidyDuration, writeDuration } from '../model/duration-text';
 import { findResultField } from '../model/result-field';
 import type { SetsInput } from '../model/sets-schema';
 import { SetRow } from './set-table';
@@ -37,6 +37,11 @@ export function SetFields<Values>({
   const resultError = result.fieldState.error;
   const weightError = weight.fieldState.error;
 
+  function tidyResult() {
+    if (isTimed) onEdit(() => result.field.onChange(tidyDuration(result.field.value)));
+    result.field.onBlur();
+  }
+
   return (
     <View style={styles.set}>
       <SetRow
@@ -46,7 +51,7 @@ export function SetFields<Values>({
             accessibilityLabel={`${isTimed ? 'Tiempo' : 'Repeticiones'}, serie ${position}`}
             hasError={resultError !== undefined}
             keyboardType="number-pad"
-            onBlur={result.field.onBlur}
+            onBlur={tidyResult}
             onChangeText={(text) =>
               onEdit(() => result.field.onChange(isTimed ? writeDuration(text) : text))
             }

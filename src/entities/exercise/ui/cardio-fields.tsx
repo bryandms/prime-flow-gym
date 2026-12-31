@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { TextField, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-import { writeDuration } from '../model/duration-text';
+import { tidyDuration, writeDuration } from '../model/duration-text';
 import type { SetsInput, SetsValues } from '../model/sets-schema';
 
 type CardioFieldsProps = {
@@ -15,13 +15,18 @@ type CardioFieldsProps = {
 export function CardioFields({ control, onEdit }: CardioFieldsProps) {
   const { field, fieldState } = useController({ control, name: 'sets.0.duration' });
 
+  function tidy() {
+    onEdit(() => field.onChange(tidyDuration(field.value)));
+    field.onBlur();
+  }
+
   return (
     <View style={styles.fields}>
       <TextField
         label="Duración (min:s)"
         errorMessage={fieldState.error?.message}
         keyboardType="number-pad"
-        onBlur={field.onBlur}
+        onBlur={tidy}
         onChangeText={(text) => onEdit(() => field.onChange(writeDuration(text)))}
         value={field.value}
       />

@@ -85,6 +85,18 @@ it('shows only the fields of the chosen type', async () => {
   expect(screen.queryByRole('radio', { name: 'Tiempo' })).not.toBeOnTheScreen();
 });
 
+it('writes the time from its digits', async () => {
+  await openNewRoutine();
+  await openNewExercise('Plancha', 'Tiempo');
+  await expectTimeWrittenFromDigits('Tiempo, serie 1');
+
+  await changeType('Cardio');
+  await expectTimeWrittenFromDigits('Duración (min:s)');
+  await press('Listo');
+  await openExercise('Plancha, 1 serie');
+  expectOnlyDuration('1:30');
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -163,6 +175,28 @@ function plannedSets() {
       time.props.value,
       screen.getByLabelText(`Peso en kg, serie ${index + 1}`).props.value,
     ]);
+}
+
+async function expectTimeWrittenFromDigits(label: string) {
+  const field = screen.getByLabelText(label);
+  await typeKeys(field, '130');
+  expect(field).toHaveDisplayValue('1:30');
+  await fireEvent.changeText(field, '1:3');
+  expect(field).toHaveDisplayValue('0:13');
+  await fireEvent.changeText(field, '');
+  await typeKeys(field, '10509');
+  await fireEvent(field, 'blur');
+  expect(field).toHaveDisplayValue('1:05:09');
+
+  await fireEvent.changeText(field, '');
+  await typeKeys(field, '90');
+  await fireEvent(field, 'blur');
+  expect(field).toHaveDisplayValue('1:30');
+}
+
+/** Each key adds to what the field shows, as the keyboard does. */
+async function typeKeys(field: ReturnType<typeof screen.getByLabelText>, keys: string) {
+  for (const key of keys) await fireEvent.changeText(field, `${field.props.value}${key}`);
 }
 
 function expectOnlyDuration(duration: string) {

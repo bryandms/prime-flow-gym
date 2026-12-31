@@ -21,3 +21,8 @@ export function parseDuration(text: string) {
   const [, hours = 0, minutes = 0, seconds = 0] = TIME_PARTS.exec(text) ?? [];
   return Number(hours) * 3_600 + Number(minutes) * 60 + Number(seconds);
 }
+
+/** The same time with its seconds and minutes below 60: "0:90" becomes "1:30". */
+export function tidyDuration(text: string) {
+  return text === '' ? '' : formatDuration(parseDuration(text));
+}
