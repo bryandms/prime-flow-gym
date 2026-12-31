@@ -22,6 +22,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const router = useRouter();
   const isKeyboardOpen = useIsKeyboardOpen();
   const { name, sets } = exercise;
+  const isInProgress = workout.finishedAt === null;
   const doneCount = countDoneExercises(workout.exercises);
   const {
     form,
@@ -63,23 +64,28 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               position={index + 1}
               set={set}
               isCurrent={index === currentIndex}
+              canCorrect={isInProgress}
               onPress={() => editUnlessSaving(() => chooseSet(index))}
             />
           ))}
-          {failedAction === 'add' && (
-            <ErrorMessage
-              message="No se pudo agregar la serie. Inténtalo de nuevo."
-              style={styles.error}
-            />
+          {isInProgress && (
+            <>
+              {failedAction === 'add' && (
+                <ErrorMessage
+                  message="No se pudo agregar la serie. Inténtalo de nuevo."
+                  style={styles.error}
+                />
+              )}
+              <View style={styles.addButton}>
+                <Button
+                  label="Agregar serie"
+                  icon="plus"
+                  variant="link"
+                  onPress={() => pressButton(addExtraSet)}
+                />
+              </View>
+            </>
           )}
-          <View style={styles.addButton}>
-            <Button
-              label="Agregar serie"
-              icon="plus"
-              variant="link"
-              onPress={() => pressButton(addExtraSet)}
-            />
-          </View>
         </View>
       </ScrollView>
       {!currentSet ? (
@@ -117,7 +123,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               onPress={() => pressButton(markCurrentSetAsNotDone)}
             />
           )}
-          {!isCompleted && currentSet.isExtra && (
+          {isInProgress && !isCompleted && currentSet.isExtra && (
             <Button
               label="Quitar serie"
               variant="plain"

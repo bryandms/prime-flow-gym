@@ -511,6 +511,32 @@ it('shows that the open workout was deleted elsewhere', async () => {
   expect(await screen.findByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
 });
 
+it('does not offer changes in a workout that is already finished', async () => {
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await press('Descartar entrenamiento');
+  await press('Seguir entrenando');
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await press('Agregar serie');
+  await chooseSet(1);
+
+  finishElsewhere();
+  await returnToApp();
+
+  await waitFor(() => expect(setLabels()[0]).toBe('Serie 1, 9 reps × 42,5 kg, Hecha'));
+  await chooseSet(1);
+  expect(screen.queryByRole('button', { name: 'Guardar corrección' })).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Marcar como no hecha' })).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Agregar serie' })).not.toBeOnTheScreen();
+  // The server does not know the extra set, which is still pending on this device.
+  expect(setLabels()[2]).toBe('Serie 3, 10 reps × 25 kg, Ahora');
+  expect(screen.queryByRole('button', { name: 'Quitar serie' })).not.toBeOnTheScreen();
+  await press('Volver');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  expect(screen.queryByRole('button', { name: 'Descartar entrenamiento' })).not.toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');

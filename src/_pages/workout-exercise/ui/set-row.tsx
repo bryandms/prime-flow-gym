@@ -11,18 +11,23 @@ type SetRowProps = {
   position: number;
   set: WorkoutSet;
   isCurrent: boolean;
+  /** A pending set can always be opened. */
+  canCorrect: boolean;
   onPress: () => void;
 };
 
-export function SetRow({ position, set, isCurrent, onPress }: SetRowProps) {
+export function SetRow({ position, set, isCurrent, canCorrect, onPress }: SetRowProps) {
   const values = describeValues(findSetValues(set));
   const isCompleted = set.completedAt !== null;
+  const isDisabled = isCompleted && !canCorrect;
   const status = isCompleted ? 'Hecha' : isCurrent ? 'Ahora' : 'Pendiente';
 
   return (
     <Pressable
       accessibilityLabel={`Serie ${position}, ${values}, ${status}`}
       accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled }}
+      disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,

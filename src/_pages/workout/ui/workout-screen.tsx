@@ -68,7 +68,7 @@ export function WorkoutScreen() {
                 />
               ))}
             </View>
-            <DiscardWorkout workoutId={workout.id} />
+            {workout.finishedAt === null && <DiscardWorkout workoutId={workout.id} />}
           </ScrollView>
           <FinishError workoutFinish={workoutFinish} />
           <Button

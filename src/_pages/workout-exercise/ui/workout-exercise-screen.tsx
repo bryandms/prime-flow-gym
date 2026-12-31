@@ -58,6 +58,8 @@ export function WorkoutExerciseScreen() {
       {workout?.deletedAt && <DeletedWorkoutMessage />}
       {availableWorkout && exercise && (
         <SetLog
+          // Starts again if another device finished it, because its sets cannot change any more.
+          key={availableWorkout.finishedAt}
           workout={availableWorkout}
           exercise={exercise}
           isSaving={isSavingSet}
