@@ -1241,6 +1241,39 @@ it('does not change a set of a finished workout', async () => {
   expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
 });
 
+it('updates an open workout when its finished version is downloaded', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  backUpFinishedVersion();
+  await returnToApp();
+
+  await waitFor(() =>
+    expect(setLabels()).toEqual([
+      'Serie 1, 9 reps × 42,5 kg, Hecha',
+      'Serie 2, 9 reps × 42,5 kg, Hecha',
+    ]),
+  );
+  expect(screen.queryByRole('button', { name: /^Completar serie/ })).not.toBeOnTheScreen();
+});
+
+it('keeps the value being written in a set when a download arrives', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(), '9');
+  await fireEvent.changeText(weightInput(), '22,5');
+
+  backUpWorkoutElsewhere();
+  await returnToApp();
+
+  expect(readFromDatabase("SELECT id FROM workouts WHERE id = '10'")).toHaveLength(1);
+  expect(setValues()).toEqual({ reps: '9', weight: '22,5', weightUnit: 'kg' });
+  await completeSet(1);
+  await waitFor(() => expect(setLabels()[0]).toBe('Serie 1, 9 reps × 22,5 kg, Hecha'));
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
