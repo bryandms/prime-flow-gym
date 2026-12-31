@@ -96,6 +96,27 @@ it('starts the rest when the stopwatch ends', async () => {
   expect(screen.queryByText(/^Descanso/)).not.toBeOnTheScreen();
 });
 
+it('corrects the time saved by the stopwatch', async () => {
+  await openWorkout([{ name: 'Plancha', sets: [{ time: '100', weight: '10' }, { time: '45' }] }]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await wait(59);
+
+  await chooseSet(1);
+  expect(timeInput()).toHaveDisplayValue('1:00');
+  expect(weightInput()).toHaveDisplayValue('10');
+  expect(screen.queryByRole('button', { name: /^Iniciar serie/ })).not.toBeOnTheScreen();
+  await fireEvent.changeText(timeInput(), '52');
+  await press('Guardar corrección');
+  expect(setLabels()).toEqual(['Serie 1, 0:52 × 10 kg, Hecha', 'Serie 2, 0:45, Ahora']);
+
+  await chooseSet(1);
+  await press('Marcar como no hecha');
+  expect(setLabels()[0]).toBe('Serie 1, 1:00 × 10 kg, Ahora');
+  await press('Iniciar serie 1');
+  expect(screen.getByText('0:51')).toBeOnTheScreen();
+});
+
 it('shows the stopwatch in the list and in other exercises', async () => {
   await openWorkout([
     { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
