@@ -66,13 +66,22 @@ Durations are required and always shown as minutes and seconds (`min:s`), from 0
 - At 0:00 the screen says that the rest ended, until the user continues or completes another set.
 - At 0:00 the phone sounds once, also without internet, with the app closed or with the phone locked. It is the default notification sound, so it respects silent mode and Do Not Disturb. Outside the app a notification appears too, with the name of the exercise, until the user continues or completes another set. With the app open there is only the sound.
 - Removing time until 0:00 does not sound, because the user ends the rest by hand.
-- The permission for notifications is asked for when the first rest starts, and again at the next one only if the question was left without an answer. Without it, the rest works the same without sound, and no message is shown. It can be allowed later in the Android settings.
+- The permission for notifications is asked for when the first stopwatch or rest starts, and again at the next one only if the question was left without an answer. Without it, both work the same without sound, and no message is shown. It can be allowed later in the Android settings.
 - It stays correct in the background, after reopening the app, and when switching to another exercise.
 
 ## 6. Exercise stopwatch
 
-- Counts down when there is a target duration, and up when there is none.
-- Saves the time done automatically at the end. It can be corrected later.
+- For the sets of time and cardio exercises. They can also be logged by hand, without it.
+- Counts down from the time in the field when starting, which does not change what was planned. Counting up when there is no target duration comes later.
+- At 0:00 the set is completed by itself with that time and its weight, and its rest starts. It can be corrected later.
+- It can be paused, resumed and finished early. Then only the time done is saved, without the pauses, and at least one second.
+- Starting it ends the rest that was running.
+- Only one at a time, running or paused. Meanwhile, the sets of other exercises can be logged by hand, with their rest. At 0:00 the rest of the set of the stopwatch replaces it.
+- It stays correct in the background, with the phone locked, after reopening the app and in other exercises. The list and the other exercises show it, with a button to open it.
+- If it ends with the app closed, the set is saved on returning with the real time of its end, and its rest counts from then.
+- At 0:00 the phone sounds once, like at the end of the rest, also without internet or with the app closed. Outside the app there is a notification with the name of the exercise, until the user returns.
+- Finishing the workout saves the time done. Discarding it saves nothing.
+- One started by mistake is finished, and its set marked as not done.
 
 ## 7. Incidents
 
