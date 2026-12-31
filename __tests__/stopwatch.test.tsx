@@ -828,6 +828,31 @@ it('counts up in a set to failure and saves the time reached', async () => {
   expect(screen.queryByText('al fallo')).not.toBeOnTheScreen();
 });
 
+it('starts a set to failure without a time, but not with an invalid weight', async () => {
+  const weightError = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
+  await openWorkout([{ name: 'Plancha', sets: [{ weight: '10' }, {}] }]);
+  await openExercise('Plancha');
+  await fireEvent.changeText(weightInput(), '1000');
+  await press('Iniciar serie 1');
+  expect(screen.getByText(weightError)).toBeOnTheScreen();
+  expect(screen.queryByText(/^Escribe un tiempo/)).not.toBeOnTheScreen();
+  expect(setLabels()[0]).toBe('Serie 1, Al fallo × 10 kg, Ahora');
+
+  await fireEvent.changeText(weightInput(), '12,5');
+  await press('Iniciar serie 1');
+  expect(screen.getByText('0:01')).toBeOnTheScreen();
+  await press('Terminar y guardar 0:01');
+  expect(setLabels()).toEqual(['Serie 1, 0:01 × 12,5 kg, Hecha', 'Serie 2, Al fallo, Ahora']);
+
+  // A time in the field does not matter, and neither does the weight when it is empty.
+  await fireEvent.changeText(timeInput(), '52');
+  await press('Iniciar serie 2');
+  expect(screen.getByText('0:01')).toBeOnTheScreen();
+  await wait(60);
+  await press('Terminar y guardar 1:01');
+  expect(setLabels()[1]).toBe('Serie 2, 1:01, Hecha');
+});
+
 it('keeps workouts and pending changes when updating from the previous version', async () => {
   await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
   const recoverRequests = loseConnection();
