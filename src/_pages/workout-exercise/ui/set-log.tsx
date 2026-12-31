@@ -11,6 +11,7 @@ import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/share
 
 import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
 import { useLastResults } from '../model/use-last-results';
+import { useRestTimer } from '../model/use-rest-timer';
 import { useSetLog, type SetLogOptions } from '../model/use-set-log';
 import { LastResultLabel } from './last-result-label';
 import { RestPanel } from './rest-panel';
@@ -32,6 +33,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     failedAction,
     editUnlessSaving,
     pressButton,
+    pauseButtons,
     chooseSet,
     saveCurrentSet,
     markCurrentSetAsNotDone,
@@ -40,8 +42,14 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   } = useSetLog(exercise, options);
   const currentSet = currentIndex === -1 ? undefined : sets[currentIndex];
   const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
+  const restTimer = useRestTimer({ workoutId: workout.id, onChanged: options.onSaved });
   const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
+
+  function skipRest() {
+    pauseButtons();
+    restTimer.skip();
+  }
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
@@ -91,7 +99,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
         </View>
       </ScrollView>
       {rest ? (
-        <RestPanel rest={rest} />
+        <RestPanel rest={rest} onSkip={() => pressButton(skipRest)} />
       ) : !currentSet ? (
         <Button label="Elegir otro ejercicio" onPress={() => pressButton(() => router.back())} />
       ) : (

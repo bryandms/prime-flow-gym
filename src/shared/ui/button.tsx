@@ -71,6 +71,14 @@ const variants = {
     },
     label: { color: colors.text, fontSize: fontSizes.body },
   },
+  onAccent: {
+    button: {
+      minHeight: 48,
+      paddingHorizontal: spacing.medium,
+      backgroundColor: colors.textOnAccent,
+    },
+    label: { color: colors.text, fontSize: fontSizes.body },
+  },
   plain: {
     button: { minHeight: 48 },
     label: { color: colors.text, fontSize: fontSizes.body },

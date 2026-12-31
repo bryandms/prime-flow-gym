@@ -55,6 +55,11 @@ export function useSetLog(
     if (!isSaving && timeSinceSave >= PAUSE_AFTER_SAVING) action();
   }
 
+  /** For a button that another one replaces without saving a set. */
+  function pauseButtons() {
+    lastSaveTime.current = performance.now();
+  }
+
   function chooseSet(index: number) {
     const { id, completedAt } = sets[index];
     const isAnotherSet = index !== currentIndex;
@@ -117,7 +122,7 @@ export function useSetLog(
     setFailedAction(undefined);
     try {
       await save();
-      lastSaveTime.current = performance.now();
+      pauseButtons();
     } catch {
       setFailedAction(action);
     } finally {
@@ -131,6 +136,7 @@ export function useSetLog(
     failedAction,
     editUnlessSaving,
     pressButton,
+    pauseButtons,
     chooseSet,
     saveCurrentSet,
     markCurrentSetAsNotDone,

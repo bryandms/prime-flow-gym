@@ -146,6 +146,29 @@ it('does not change the rest of a workout already started', async () => {
   expect(screen.getByText('1:29')).toBeOnTheScreen();
 });
 
+it('skips the rest', async () => {
+  const labels = ['Serie 1, 12 reps, Hecha', 'Serie 2, 12 reps, Ahora'];
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await tap('Completar serie 1');
+  // The second press of a double press falls on what takes the place of the button.
+  await tap('Saltar descanso');
+  await wait(1);
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+
+  await tap('Saltar descanso');
+  await tap('Completar serie 2');
+  await wait(1);
+
+  expect(setLabels()).toEqual(labels);
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Completar serie 2' })).toBeOnTheScreen();
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual(labels);
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
@@ -183,6 +206,13 @@ async function reopenEditor() {
   await openEditor();
 }
 
+async function reopenWorkout() {
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Continuar entrenamiento');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
 /** Leaves its sets open, with one of 12 reps. */
 async function openNewExercise(name: string) {
   await press('Agregar ejercicio');
@@ -201,6 +231,11 @@ async function openExercise(name: string) {
 /** The rest time of the open exercise of the routine. */
 function shownRest() {
   return screen.getByText(/^(\d+:\d{2}|Sin descanso)$/).props.children;
+}
+
+/** Without waiting for the time when the buttons ignore presses. */
+async function tap(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name }));
 }
 
 /** Lets a save end, and also the time when the buttons ignore presses after it. */
