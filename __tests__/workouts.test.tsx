@@ -1302,6 +1302,24 @@ it('shows what was done last time in the same set', async () => {
   expect(screen.queryByText(/^Última vez/)).not.toBeOnTheScreen();
 });
 
+it('skips workouts where the exercise was not done', async () => {
+  await openAppWithRoutine('Rutina A', [flyes]);
+  await startWorkout('Rutina A');
+  await openExercise('Aperturas');
+  await completeSet(1, { reps: '13' });
+  await returnToExercises();
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  await press('Listo');
+
+  await startWorkout('Rutina A');
+  await openExercise('Aperturas');
+
+  expect(await screen.findByText('Última vez: 13 reps')).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';

@@ -10,7 +10,7 @@ export type LastResult = {
   weightUnit: WeightUnit;
 };
 
-/** What was done in each set the last time that the exercise was in a finished workout. */
+/** What was done in each set of the last finished workout with the exercise done, even if only in part. */
 export function listLastResults(database: SQLiteDatabase, workoutExerciseId: string) {
   return database.getAllAsync<LastResult>(
     `SELECT open_sets.id AS setId, last_sets.reps, last_sets.weight,
@@ -27,6 +27,11 @@ export function listLastResults(database: SQLiteDatabase, workoutExerciseId: str
          WHERE open_exercise.id = $workoutExerciseId
            AND workouts.id <> open_exercise.workout_id
            AND workouts.finished_at IS NOT NULL
+           AND EXISTS (
+             SELECT 1 FROM workout_sets
+             WHERE workout_sets.workout_exercise_id = past_exercises.id
+               AND workout_sets.completed_at IS NOT NULL
+           )
          ORDER BY julianday(workouts.finished_at) DESC, workouts.id DESC, past_exercises.position
          LIMIT 1
        )`,
