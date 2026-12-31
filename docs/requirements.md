@@ -42,9 +42,14 @@ Types and what each set configures:
 
 The type is chosen when creating the exercise and never changes after saving it. Changing it before saving starts the sets again.
 
-Durations are required and always shown as minutes and seconds (`min:s`), from 0:01 to 9:59:59. The user writes only digits: `130` is 1:30. `90` becomes 1:30 when leaving the field.
+Durations are required, except when planning a set to failure, and always shown as minutes and seconds (`min:s`), from 0:01 to 9:59:59. The user writes only digits: `130` is 1:30. `90` becomes 1:30 when leaving the field.
 
-**To failure** is marked per set, for reps or time, and the result reached is recorded.
+**To failure** is marked per set, for reps or time, never for cardio, and the result reached is recorded.
+
+- A set to failure is planned without reps or time. Its weight stays optional. Removing the mark asks for them again.
+- "Agregar serie" copies the mark of the last set, and "Igualar todas" the one of the first.
+- It is shown as "Al fallo × 30 kg", or "Al fallo" without weight, until it is done.
+- The mark cannot be changed during a workout or in the history.
 
 - Sets are configured individually. Example: 12 reps × 20 kg, 10 reps × 25 kg, to failure × 25 kg.
 - All sets can also be given the same values.
@@ -56,9 +61,9 @@ Durations are required and always shown as minutes and seconds (`min:s`), from 0
 - Start by picking an available routine.
 - See all its exercises with their status, and do them **in any order**. An exercise can be left unfinished and resumed later.
 - See instructions, video, planned sets and overall progress.
-- Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached.
+- Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached: the field starts empty, because a value already there could be saved by mistake, and the set cannot be completed without it.
 - Mark sets and exercises as completed.
-- Edit or delete a logged set, and add extra sets, except to cardio. Deleting a logged set leaves it pending. Only extra sets can be removed, and only when they are not done.
+- Edit or delete a logged set, and add extra sets, except to cardio. An extra set after one to failure is to failure too. Deleting a logged set leaves it pending. Only extra sets can be removed, and only when they are not done.
 - Finish the workout even with pending exercises.
 - Discard a workout in progress, for example one started by mistake.
 - Only one workout can be in progress. It must be finished or discarded before starting another.
@@ -79,7 +84,7 @@ Durations are required and always shown as minutes and seconds (`min:s`), from 0
 ## 6. Exercise stopwatch
 
 - For the sets of time and cardio exercises. They can also be logged by hand, without it.
-- Counts down from the time in the field when starting, which does not change what was planned. Counting up when there is no target duration comes later.
+- Counts down from the time in the field when starting, which does not change what was planned. A set to failure has no target, so it is only logged by hand. Counting up for them comes later.
 - At 0:00 the set is completed by itself with that time and its weight, and its rest starts. It can be corrected later.
 - It can be paused, resumed and finished early. Then only the time done is saved, without the pauses, and at least one second.
 - Starting it ends the rest that was running.
@@ -103,7 +108,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 ## 9. History
 
 - List past workouts with their date and routine.
-- Detail: exercises, sets, weights, reps, durations, skipped exercises with reasons, and total duration.
+- Detail: exercises, sets, weights, reps, durations, skipped exercises with reasons, and total duration. Sets to failure say so: "fallo: 9 × 30 kg". As the last time of an exercise, "9 reps × 30 kg, al fallo".
 - Finished workouts can be deleted, or corrected to fix mistakes: the reps or time and the weight of each set, or whether it was done. The unit cannot be changed. This never changes the routine.
 - Later changes to a routine never alter past workouts.
 
@@ -112,7 +117,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - Every action works without internet and is saved on the device immediately.
 - Pending changes sync when the connection returns, without duplicates.
 - Changes made on another device appear when opening the app, when returning to it and when the connection returns, also on the screen that is open, without losing what the user is writing.
-- If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps or time, weight and unit.
+- If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps or time, or its mark of to failure, its weight and its unit.
 - If the open routine, exercise or past workout was deleted on another device, the screen says so.
 - Workouts sync when finished. A workout in progress exists only on its device.
 
