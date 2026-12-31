@@ -16,7 +16,15 @@ export function useNewDraft(routineId: string) {
   const [name, setName] = useState('');
   const [type, setType] = useState<ExerciseType>('reps');
   const setsForm = useSetsForm(type, { sets: [EMPTY_SET], restSeconds: null });
-  return { routineId, routineName, isRoutineDeleted, name, setName, type, setType, setsForm };
+
+  // The sets of another type have other fields, so what was written is not valid any more.
+  function chooseType(chosenType: ExerciseType) {
+    if (chosenType === type) return;
+    setType(chosenType);
+    setsForm.reset({ sets: [EMPTY_SET], restSeconds: setsForm.getValues('restSeconds') });
+  }
+
+  return { routineId, routineName, isRoutineDeleted, name, setName, type, chooseType, setsForm };
 }
 
 /** If it cannot be loaded, the exercise can still be added: the name is only a title. */

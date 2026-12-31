@@ -27,7 +27,7 @@ const TYPES: { value: ExerciseType; label: string }[] = [
 
 export function NewExerciseScreen() {
   const router = useRouter();
-  const { routineId, setName, type, setType, setsForm } = useExerciseDraft();
+  const { routineId, setName, type, chooseType, setsForm } = useExerciseDraft();
   const { control, handleSubmit } = useForm({
     resolver: zodResolver(nameSchema),
     defaultValues: { name: '' },
@@ -65,7 +65,7 @@ export function NewExerciseScreen() {
           />
           <View style={styles.type}>
             <Text style={styles.typeLabel}>Tipo</Text>
-            <OptionSelector label="Tipo" options={TYPES} value={type} onChange={setType} />
+            <OptionSelector label="Tipo" options={TYPES} value={type} onChange={chooseType} />
           </View>
         </View>
         <Button label="Continuar" onPress={submit} />

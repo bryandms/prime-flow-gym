@@ -62,6 +62,29 @@ it('adds a cardio exercise with a single set and no weight', async () => {
   expectOnlyDuration('20:00');
 });
 
+it('shows only the fields of the chosen type', async () => {
+  await openNewRoutine();
+  await openNewExercise('Remo', 'Tiempo');
+  expect(fieldLabels()).toEqual(['Tiempo, serie 1', 'Peso en kg, serie 1']);
+  await writePlannedSets([{ time: '100', weight: '10' }, { time: '45' }]);
+  await press('Más descanso');
+
+  await changeType('Cardio');
+  expect(fieldLabels()).toEqual(['Duración (min:s)']);
+  expect(screen.getByLabelText('Duración (min:s)')).toHaveDisplayValue('');
+  expect(screen.getByText('1:30')).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Duración (min:s)'), '2000');
+
+  await changeType('Repeticiones');
+  expect(fieldLabels()).toEqual(['Repeticiones, serie 1', 'Peso en kg, serie 1']);
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '12');
+  await press('Listo');
+
+  await openExercise('Remo, 1 serie');
+  expect(fieldLabels()).toEqual(['Repeticiones, serie 1', 'Peso en kg, serie 1']);
+  expect(screen.queryByRole('radio', { name: 'Tiempo' })).not.toBeOnTheScreen();
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -104,8 +127,22 @@ async function openNewExercise(name: string, type: TypeLabel) {
   await screen.findByRole('header', { name });
 }
 
+/** From the sets of a new exercise, which it opens again. */
+async function changeType(type: TypeLabel) {
+  await press('Volver');
+  await chooseType(type);
+  await press('Continuar');
+}
+
 async function chooseType(type: TypeLabel) {
   await fireEvent.press(screen.getByRole('radio', { name: type }));
+}
+
+function fieldLabels() {
+  return screen
+    .getAllByLabelText(/, serie \d+$|^Duración/)
+    .filter(({ props }) => props.onChangeText)
+    .map(({ props }) => props.accessibilityLabel);
 }
 
 /** The screen opens with its first set. */
