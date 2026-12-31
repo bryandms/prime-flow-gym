@@ -2,7 +2,11 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 
 import { startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
-import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import {
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import { startSupabaseServer } from '../test-support/supabase-server';
 
@@ -87,6 +91,65 @@ it('marks a completed set as not done', async () => {
   expect(setLabels()).toEqual(pendingLabels);
   await press('Completar serie 1');
   await waitFor(() => expect(setLabels()[0]).toBe('Serie 1, 12 reps × 20 kg, Hecha'));
+});
+
+it('does not save a correction with invalid reps or weight', async () => {
+  const repsError = 'Escribe repeticiones entre 1 y 999.';
+  const weightError = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await chooseSet(1);
+
+  for (const reps of ['', '0', '1000', '8,5']) {
+    await writeSet({ reps });
+    await press('Guardar corrección');
+    expect(await screen.findByText(repsError)).toBeOnTheScreen();
+  }
+  await writeSet({ reps: '11' });
+  for (const weight of ['0', '1000', '20,555', 'veinte']) {
+    await writeSet({ weight });
+    await press('Guardar corrección');
+    expect(await screen.findByText(weightError)).toBeOnTheScreen();
+  }
+  expect(setLabels()[0]).toBe('Serie 1, 12 reps × 20 kg, Hecha');
+
+  await chooseSet(2);
+  await chooseSet(1);
+  expect(shownValues()).toEqual({ reps: '12', weight: '20' });
+  expect(screen.queryByText(weightError)).not.toBeOnTheScreen();
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  expect(setLabels()[0]).toBe('Serie 1, 12 reps × 20 kg, Hecha');
+});
+
+it('keeps the values when the correction cannot be saved', async () => {
+  const saveError = 'No se pudo guardar la serie. Inténtalo de nuevo.';
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await chooseSet(1);
+  await writeSet({ reps: '11', weight: '22,5' });
+  runOnDatabase(`
+    CREATE TRIGGER reject_sets BEFORE UPDATE ON workout_sets
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  for (const action of ['Guardar corrección', 'Marcar como no hecha']) {
+    await press(action);
+    expect(await screen.findByText(saveError)).toBeOnTheScreen();
+    expect(shownValues()).toEqual({ reps: '11', weight: '22,5' });
+    expect(setLabels()[0]).toBe('Serie 1, 12 reps × 20 kg, Hecha');
+    await chooseSet(1);
+    expect(screen.queryByText(saveError)).not.toBeOnTheScreen();
+  }
+
+  runOnDatabase('DROP TRIGGER reject_sets');
+  await press('Guardar corrección');
+  await waitFor(() => expect(setLabels()[0]).toBe('Serie 1, 11 reps × 22,5 kg, Hecha'));
+  expect(screen.queryByText(saveError)).not.toBeOnTheScreen();
 });
 
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
