@@ -1368,6 +1368,28 @@ it('keeps the unit used last time', async () => {
   expect(setValues()).toEqual({ reps: '12', weight: '20', weightUnit: 'kg' });
 });
 
+it('shows the date in the summary of a workout from another day', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  expect(screen.getByText('Duración total, hoy lunes 28')).toBeOnTheScreen();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  const summary: Href = `/workouts/${serverWorkouts[0].id}/summary`;
+  await press('Listo');
+
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
+  await openLink(summary);
+  expect(await screen.findByText('Duración total, lunes 28 de diciembre')).toBeOnTheScreen();
+  await press('Listo');
+
+  jest.setSystemTime(new Date(2027, 11, 28, 10, 0, 0));
+  await openLink(summary);
+  expect(
+    await screen.findByText('Duración total, lunes 28 de diciembre de 2026'),
+  ).toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';

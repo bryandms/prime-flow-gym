@@ -1,1 +1,7 @@
-export { abbreviateWeekday, describeDay, describeMonth } from './describe-date';
+export {
+  abbreviateWeekday,
+  describeDay,
+  describeMonth,
+  isToday,
+  nameWeekday,
+} from './describe-date';

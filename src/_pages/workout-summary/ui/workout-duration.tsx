@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatDuration, type Workout } from '@/entities/workout';
+import { describeDay, isToday, nameWeekday } from '@/shared/date';
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 type WorkoutDurationProps = { workout: Workout; finishedAt: Date };
@@ -17,16 +18,14 @@ export function WorkoutDuration({ workout, finishedAt }: WorkoutDurationProps) {
       <Text adjustsFontSizeToFit numberOfLines={1} style={styles.duration}>
         {formatDuration(workout, finishedAt)}
       </Text>
-      <Text style={styles.date}>{`Duración total, hoy ${describeDay(finishedAt)}`}</Text>
+      <Text style={styles.date}>{`Duración total, ${describeDate(finishedAt)}`}</Text>
     </View>
   );
 }
 
-function describeDay(date: Date) {
-  return `${WEEKDAYS[date.getDay()]} ${date.getDate()}`;
+function describeDate(date: Date) {
+  return isToday(date) ? `hoy ${nameWeekday(date)} ${date.getDate()}` : describeDay(date);
 }
-
-const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 const styles = StyleSheet.create({
   banner: {

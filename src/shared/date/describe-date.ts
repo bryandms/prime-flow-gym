@@ -19,7 +19,7 @@ const MONTHS = [
 
 /** For example, "lunes 28 de diciembre", with the year at the end when it is not the current one. */
 export function describeDay(date: Date) {
-  const day = `${WEEKDAYS[date.getDay()]} ${date.getDate()} de ${MONTHS[date.getMonth()]}`;
+  const day = `${nameWeekday(date)} ${date.getDate()} de ${MONTHS[date.getMonth()]}`;
   const year = date.getFullYear();
   return year === new Date().getFullYear() ? day : `${day} de ${year}`;
 }
@@ -31,5 +31,14 @@ export function describeMonth(date: Date) {
 
 /** For example, "lun". */
 export function abbreviateWeekday(date: Date) {
-  return WEEKDAYS[date.getDay()].slice(0, 3);
+  return nameWeekday(date).slice(0, 3);
+}
+
+/** For example, "lunes". */
+export function nameWeekday(date: Date) {
+  return WEEKDAYS[date.getDay()];
+}
+
+export function isToday(date: Date) {
+  return date.toDateString() === new Date().toDateString();
 }
