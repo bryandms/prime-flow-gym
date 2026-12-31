@@ -106,6 +106,14 @@ const pendingSet = {
   completed_at: null,
 };
 
+const incident = {
+  id: workoutExercise.id,
+  workout_exercise_id: workoutExercise.id,
+  reason: 'out_of_service',
+  notes: 'Vuelve el lunes',
+  ...dates,
+};
+
 const changesWithWorkout = {
   ...changes,
   workouts: [workout],
@@ -145,6 +153,8 @@ const setToFailure = { ...firstSet, reps: null, is_to_failure: true };
 const loggedToFailure = { ...completedSet, planned_reps: null, reps: 9, is_to_failure: true };
 const pendingToFailure = { ...pendingSet, planned_reps: null, is_to_failure: true };
 
+const changesWithIncident = { ...changesWithWorkout, workout_incidents: [incident] };
+
 /** What the apps from before each set had its own unit upload. */
 const changesWithUnitPerExercise = {
   ...changes,
@@ -159,6 +169,7 @@ const noChanges = {
   workouts: [],
   workout_exercises: [],
   workout_sets: [],
+  workout_incidents: [],
 };
 
 /** Postgres writes the dates of the rows above in another way. */
@@ -167,7 +178,7 @@ const serverDates = {
   updated_at: '2026-01-01T00:00:00+00:00',
 };
 
-type Changes = { [Table in keyof typeof changesWithWorkout]?: object[] };
+type Changes = { [Table in keyof typeof changesWithIncident]?: object[] };
 
 beforeAll(startPostgres, 60_000);
 afterAll(stopPostgres);
@@ -254,7 +265,7 @@ it('returns every row of the user, beyond 1_000', async () => {
     planned_sets: manySets,
   });
 
-  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v8(0) AS reply');
+  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v9(0) AS reply');
 
   // One value in one row, which the row limit of Supabase cannot cut.
   expect(replies).toHaveLength(1);
@@ -1443,6 +1454,111 @@ it('accepts uploads from the previous app, but not its downloads', async () => {
   ).rejects.toThrow('does not exist');
 });
 
+it('saves and returns incidents', async () => {
+  const otherExercise = { ...workoutExercise, id: '00000000-0000-4000-8000-000000000061' };
+  const incidentWithoutNotes = {
+    ...incident,
+    id: otherExercise.id,
+    workout_exercise_id: otherExercise.id,
+    reason: 'other',
+    notes: null,
+  };
+  await pushChanges(users.owner, {
+    ...changesWithWorkout,
+    workout_exercises: [workoutExercise, otherExercise],
+    workout_incidents: [incident, incidentWithoutNotes],
+  });
+
+  const { workout_incidents: incidents, cursor } = await pullChanges(users.owner, 0);
+  expect(incidents).toHaveLength(2);
+  expect(incidents).toEqual(
+    expect.arrayContaining([
+      { ...incident, ...serverDates },
+      { ...incidentWithoutNotes, ...serverDates },
+    ]),
+  );
+  expect(await pullChanges(users.owner, cursor)).toEqual({ ...noChanges, cursor });
+});
+
+it('rejects an incident of another user or with an unknown reason', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  await expect(
+    pushChanges(users.stranger, { ...noChanges, workout_incidents: [incident] }),
+  ).rejects.toThrow('foreign key');
+  await expect(
+    runAsUser(
+      users.stranger,
+      `INSERT INTO gym.workout_incidents
+       SELECT (jsonb_populate_record(null::gym.workout_incidents, $1)).*`,
+      [JSON.stringify({ ...incident, user_id: users.owner })],
+    ),
+  ).rejects.toThrow('row-level security');
+  expect(await runSql('SELECT id FROM gym.workout_incidents')).toEqual([]);
+
+  await runSql('TRUNCATE gym.routines, gym.exercises CASCADE');
+  const invalidIncidents = [
+    { ...incident, reason: 'unknown' },
+    { ...incident, reason: null },
+    { ...incident, notes: 'a'.repeat(501) },
+  ];
+  for (const invalidIncident of invalidIncidents) {
+    await expect(
+      pushChanges(users.owner, { ...changesWithIncident, workout_incidents: [invalidIncident] }),
+    ).rejects.toThrow('constraint');
+  }
+  expect(await runSql('SELECT id FROM gym.routines')).toEqual([]);
+
+  await pushChanges(users.owner, changesWithIncident);
+  expect(await runAsUser(users.stranger, 'SELECT id FROM gym.workout_incidents')).toEqual([]);
+  expect(await pullChanges(users.stranger, 0)).toEqual({ ...noChanges, cursor: 0 });
+});
+
+it('accepts the same incident twice', async () => {
+  await pushChanges(users.owner, changesWithIncident);
+  await pushChanges(users.owner, changesWithIncident);
+  // A restored device skipped the same exercise again before finishing the workout.
+  await pushChanges(users.owner, {
+    ...changesWithIncident,
+    workout_incidents: [{ ...incident, reason: 'other', notes: null }],
+  });
+  const { workout_incidents: incidents } = await pullChanges(users.owner, 0);
+  expect(incidents).toEqual([{ ...incident, ...serverDates }]);
+
+  // The saved workout has the exercise done, so the restored device cannot skip it.
+  await runSql('TRUNCATE gym.routines, gym.exercises CASCADE');
+  await pushChanges(users.owner, changesWithWorkout);
+  await pushChanges(users.owner, changesWithIncident);
+  expect((await pullChanges(users.owner, 0)).workout_incidents).toEqual([]);
+});
+
+it('keeps accepting the previous app', async () => {
+  const pushAsPreviousApp = (batch: Changes) =>
+    runAsUser(users.owner, 'SELECT gym.push_changes_v8(changes => $1)', [JSON.stringify(batch)]);
+
+  await pushAsPreviousApp(changesWithWorkout);
+  expect(await pullChanges(users.owner, 0)).toMatchObject({
+    workout_exercises: [{ id: workoutExercise.id }],
+    workout_incidents: [],
+  });
+
+  await runSql('TRUNCATE gym.routines, gym.exercises CASCADE');
+  await pushChanges(users.owner, changesWithIncident);
+  const correction = correct(completedSet, { reps: 9 }, '2026-01-02T00:00:00.000Z');
+  await pushAsPreviousApp({ ...noChanges, workout_sets: [correction] });
+  const [{ reply }] = await runAsUser(
+    users.owner,
+    'SELECT gym.pull_changes_v8(previous_cursor => 0) AS reply',
+  );
+  expect(reply).toMatchObject({
+    workout_exercises: [{ id: workoutExercise.id }],
+    workout_sets: expect.arrayContaining([
+      expect.objectContaining({ id: completedSet.id, reps: 9 }),
+    ]),
+  });
+  expect(reply).not.toHaveProperty('workout_incidents');
+  expect((await pullChanges(users.owner, 0)).workout_incidents).toHaveLength(1);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -1488,7 +1604,7 @@ function correct(set: object, result: object, date: string) {
 }
 
 function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v8(changes => $1)', [JSON.stringify(batch)]);
+  return runAsUser(userId, 'SELECT gym.push_changes_v9(changes => $1)', [JSON.stringify(batch)]);
 }
 
 function pushRest(change: object) {
@@ -1514,12 +1630,12 @@ function pushChangesWithUnitPerExercise(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes_v2(changes => $1)', [JSON.stringify(batch)]);
 }
 
-type Download = typeof changesWithWorkout & { cursor: number };
+type Download = typeof changesWithIncident & { cursor: number };
 
 async function pullChanges(userId: string, previousCursor: number) {
   const [{ reply }] = await runAsUser(
     userId,
-    'SELECT gym.pull_changes_v8(previous_cursor => $1) AS reply',
+    'SELECT gym.pull_changes_v9(previous_cursor => $1) AS reply',
     [previousCursor],
   );
   return reply as Download;
