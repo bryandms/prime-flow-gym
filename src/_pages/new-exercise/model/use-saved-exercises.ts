@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 
-import { useDownloadCount } from '@/shared/sync';
+import { isDataRecovered, useDownloadCount, useRecovery } from '@/shared/sync';
 
 import { listSavedExercises, type SavedExercise } from '../api/list-saved-exercises';
 
@@ -10,24 +10,33 @@ export function useSavedExercises(routineId: string) {
   const database = useSQLiteContext();
   const isFocused = useIsFocused();
   const downloadCount = useDownloadCount();
+  const { isRecovering, hasRecoveryError, showRecovery, loadAndRecover } = useRecovery();
   const [exercises, setExercises] = useState<SavedExercise[]>();
   const [hasLoadError, setHasLoadError] = useState(false);
 
-  const loadExercises = useCallback(
-    () =>
-      listSavedExercises(database, routineId).then(
-        (savedExercises) => {
-          setExercises(savedExercises);
-          setHasLoadError(false);
-        },
-        () => setHasLoadError(true),
-      ),
-    [database, routineId],
-  );
+  const loadExercises = useCallback(async () => {
+    try {
+      const savedExercises = await listSavedExercises(database, routineId);
+      const isRecovered = await isDataRecovered(database);
+      setExercises(savedExercises);
+      showRecovery(isRecovered);
+      setHasLoadError(false);
+      return isRecovered;
+    } catch {
+      setHasLoadError(true);
+      return false;
+    }
+  }, [database, routineId, showRecovery]);
 
   useEffect(() => {
-    if (isFocused) loadExercises();
-  }, [isFocused, downloadCount, loadExercises]);
+    if (isFocused) loadAndRecover(loadExercises);
+  }, [isFocused, downloadCount, loadExercises, loadAndRecover]);
 
-  return { exercises, hasLoadError, loadExercises };
+  return {
+    exercises,
+    isRecovering,
+    hasRecoveryError,
+    hasLoadError,
+    retryLoading: () => loadAndRecover(loadExercises),
+  };
 }

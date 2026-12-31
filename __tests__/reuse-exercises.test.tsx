@@ -16,6 +16,7 @@ import {
   lastUpload,
   listUploads,
   loseConnection,
+  pauseServer,
   serverExercises,
   serverPlannedSets,
   serverRoutineExercises,
@@ -24,7 +25,17 @@ import {
 } from '../test-support/supabase-server';
 
 const ALREADY_IN_ROUTINE = 'Este ejercicio ya está en la rutina.';
+const NO_EXERCISES = 'Todavía no tienes ejercicios guardados.';
 const NO_MATCHES = 'Ningún ejercicio coincide con la búsqueda.';
+const RECOVERY_PROGRESS = 'Recuperando tus ejercicios…';
+
+const backedUpExercise = {
+  id: '1',
+  name: 'Press de banca',
+  type: 'reps',
+  created_at: '2026-01-01T00:00:00.000Z',
+  updated_at: '2026-01-01T00:00:00.000Z',
+};
 
 type SetValues = { reps: string; weight?: string };
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
@@ -278,7 +289,7 @@ it('says when there are no saved exercises', async () => {
 
   await openList();
 
-  expect(screen.getByText('Todavía no tienes ejercicios guardados.')).toBeOnTheScreen();
+  expect(screen.getByText(NO_EXERCISES)).toBeOnTheScreen();
   expect(screen.queryByText(NO_MATCHES)).not.toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Crear ejercicio nuevo' })).toBeOnTheScreen();
 });
@@ -416,6 +427,40 @@ it('does not add an exercise that is already in the routine', async () => {
   expect(readFromDatabase('SELECT id FROM routine_exercises')).toHaveLength(2);
   expect(readFromDatabase('SELECT id FROM planned_sets')).toHaveLength(1);
   expect(readFromDatabase('SELECT id FROM outbox')).toEqual([]);
+});
+
+it('shows that the exercises are being recovered', async () => {
+  const finishRecovery = pauseServer();
+  await openApp();
+  await createRoutine('Rutina A');
+  await openList();
+
+  expect(screen.getByText(RECOVERY_PROGRESS)).toBeOnTheScreen();
+  expect(screen.queryByText(NO_EXERCISES)).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Crear ejercicio nuevo' })).toBeOnTheScreen();
+
+  serverExercises.push({ ...backedUpExercise });
+  await act(async () => finishRecovery());
+  await wait(1);
+  expect(listedExercises()).toEqual([['Press de banca', 'Repeticiones']]);
+  expect(screen.queryByText(RECOVERY_PROGRESS)).not.toBeOnTheScreen();
+
+  await screen.unmount();
+  runOnDatabase('DELETE FROM recoveries');
+  const finishSecondRecovery = pauseServer();
+  await openApp();
+  await openEditor('Rutina A');
+  await openList();
+  expect(listedExercises()).toEqual([['Press de banca', 'Repeticiones']]);
+  expect(screen.getByText(RECOVERY_PROGRESS)).toBeOnTheScreen();
+  await search('remo');
+  expect(screen.getByText(NO_MATCHES)).toBeOnTheScreen();
+  expect(screen.getByText(RECOVERY_PROGRESS)).toBeOnTheScreen();
+
+  await act(async () => finishSecondRecovery());
+  await wait(1);
+  expect(screen.getByText(NO_MATCHES)).toBeOnTheScreen();
+  expect(screen.queryByText(RECOVERY_PROGRESS)).not.toBeOnTheScreen();
 });
 
 async function openApp() {
