@@ -30,8 +30,9 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     editUnlessSaving,
     pressMainButton,
     chooseSet,
-    completeCurrentSet,
+    saveCurrentSet,
   } = useSetLog(exercise, options);
+  const isCorrecting = sets[currentIndex] && sets[currentIndex].completedAt !== null;
   const lastResults = useLastResults(exercise.id);
   const lastResult = lastResults.find(({ setId }) => setId === sets[currentIndex]?.id);
 
@@ -84,9 +85,9 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             />
           )}
           <Button
-            label={`Completar serie ${currentIndex + 1}`}
+            label={isCorrecting ? 'Guardar corrección' : `Completar serie ${currentIndex + 1}`}
             isLoading={options.isSaving}
-            onPress={() => pressMainButton(completeCurrentSet)}
+            onPress={() => pressMainButton(saveCurrentSet)}
           />
         </>
       )}

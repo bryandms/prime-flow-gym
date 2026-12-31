@@ -5,8 +5,8 @@ import { useRef, useState } from 'react';
 import { setSchema, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 
-import { completeSet } from '../api/complete-set';
-import { toSetsInput } from './to-sets-input';
+import { saveSet } from '../api/save-set';
+import { toSetInput, toSetsInput } from './to-sets-input';
 
 /** Longer than the time between the two taps of a double tap. */
 const PAUSE_AFTER_SAVING = 500;
@@ -17,23 +17,24 @@ export type SetLogOptions = {
   onSaved: () => Promise<void>;
 };
 
-/** The form keeps what the user wrote in each set, also when they choose another one. */
+/**
+ * The form keeps what the user wrote in each pending set, also when they choose another one. A
+ * completed set always opens with what was logged.
+ */
 export function useSetLog(
   { sets }: WorkoutExercise,
   { isSaving, onSavingChange, onSaved }: SetLogOptions,
 ) {
   const database = useSQLiteContext();
   const form = useSetsForm(toSetsInput(sets));
-  const [chosenIndex, setChosenIndex] = useState<number>();
+  const [chosenSetId, setChosenSetId] = useState<string>();
   const [hasSaveFailed, setHasSaveFailed] = useState(false);
   const lastSaveTime = useRef(-Infinity);
   usePreventRemove(isSaving, () => {});
 
-  const isPending = (index: number) => sets[index].completedAt === null;
+  const chosenIndex = sets.findIndex(({ id }) => id === chosenSetId);
   const currentIndex =
-    chosenIndex !== undefined && isPending(chosenIndex)
-      ? chosenIndex
-      : sets.findIndex(({ completedAt }) => completedAt === null);
+    chosenIndex === -1 ? sets.findIndex(({ completedAt }) => completedAt === null) : chosenIndex;
 
   // What is being saved was already read, so an edit made now would be lost.
   function editUnlessSaving(edit: () => void) {
@@ -47,11 +48,19 @@ export function useSetLog(
   }
 
   function chooseSet(index: number) {
-    setChosenIndex(index);
+    const { id, completedAt } = sets[index];
+    const isAnotherSet = index !== currentIndex;
+    if (isAnotherSet && completedAt !== null) showLoggedValues(index);
+    setChosenSetId(id);
     setHasSaveFailed(false);
   }
 
-  async function completeCurrentSet() {
+  function showLoggedValues(index: number) {
+    form.setValue(`sets.${index}`, toSetInput(sets[index]));
+    form.clearErrors(`sets.${index}`);
+  }
+
+  async function saveCurrentSet() {
     const isValid = await form.trigger([
       `sets.${currentIndex}.reps`,
       `sets.${currentIndex}.weight`,
@@ -62,8 +71,9 @@ export function useSetLog(
     onSavingChange(true);
     setHasSaveFailed(false);
     try {
-      await completeSet(database, { id: sets[currentIndex].id, reps, weight });
+      await saveSet(database, { id: sets[currentIndex].id, reps, weight });
       await onSaved();
+      setChosenSetId(undefined);
       lastSaveTime.current = performance.now();
     } catch {
       setHasSaveFailed(true);
@@ -79,6 +89,6 @@ export function useSetLog(
     editUnlessSaving,
     pressMainButton,
     chooseSet,
-    completeCurrentSet,
+    saveCurrentSet,
   };
 }

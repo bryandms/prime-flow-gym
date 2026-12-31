@@ -309,7 +309,13 @@ it('completes the sets of an exercise in any order', async () => {
   );
 
   await chooseSet(3);
-  expect(setLabels()[0]).toBe('Serie 1, 12 reps, Ahora');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps, Pendiente',
+    'Serie 2, 10 reps, Hecha',
+    'Serie 3, 7 reps, Hecha',
+  ]);
+  expect(setValues()).toMatchObject({ reps: '7' });
+  await chooseSet(1);
   expect(setValues()).toMatchObject({ reps: '11' });
 });
 
