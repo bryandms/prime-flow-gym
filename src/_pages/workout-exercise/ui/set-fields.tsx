@@ -14,6 +14,9 @@ const WEIGHT_STEP = 2.5;
 const TIME_STEP = 5;
 const CARDIO_STEP = 60;
 
+/** From 10:00, a time does not fit next to the weight on a narrow phone. */
+const LONG_TIME_LENGTH = 5;
+
 type SetFieldsProps = {
   form: SetsFormState;
   type: ExerciseType;
@@ -100,6 +103,7 @@ export function SetFields({
               accessibilityLabel="Tiempo, toca para escribir"
               keyboardType="number-pad"
               hasError={durationError !== undefined}
+              hasSmallText={type === 'time' && duration.field.value.length >= LONG_TIME_LENGTH}
               name="tiempo"
               onBlur={() => changeDuration(tidyDuration(duration.field.value))}
               onChangeText={(text) => changeDuration(writeDuration(text))}

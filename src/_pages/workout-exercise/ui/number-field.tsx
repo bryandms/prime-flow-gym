@@ -8,6 +8,8 @@ type NumberFieldProps = Omit<TextInputProps, 'onFocus' | 'style'> & {
   /** What − and + change. */
   name: string;
   hasError: boolean;
+  /** For a value that does not fit in the usual size. */
+  hasSmallText?: boolean;
   onDecrease: () => void;
   onIncrease: () => void;
 };
@@ -16,6 +18,7 @@ export function NumberField({
   unit,
   name,
   hasError,
+  hasSmallText = false,
   onDecrease,
   onIncrease,
   onBlur,
@@ -40,6 +43,7 @@ export function NumberField({
           selectTextOnFocus
           style={[
             styles.input,
+            hasSmallText && styles.smallInput,
             isFocused && styles.focusedInput,
             hasError && styles.inputWithError,
           ]}
@@ -98,6 +102,9 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.heading,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  smallInput: {
+    fontSize: fontSizes.body,
   },
   inputWithError: {
     borderColor: colors.error,

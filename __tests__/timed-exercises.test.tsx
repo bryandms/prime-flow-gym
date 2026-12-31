@@ -1,5 +1,7 @@
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
+import { fontSizes } from '@/shared/ui';
+
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
@@ -540,6 +542,27 @@ it('tidies the time copied to every set', async () => {
   await press('Igualar todas');
   expect(screen.getByLabelText('Tiempo, serie 2')).toHaveDisplayValue('1:30');
   expect(screen.getByLabelText('Tiempo, serie 3')).toHaveDisplayValue('1:30');
+});
+
+it('shows a long time smaller only when it shares the row with the weight', async () => {
+  await openWorkout();
+  await openExercise('Plancha');
+  const regularSize = { fontSize: fontSizes.heading };
+  const smallSize = { fontSize: fontSizes.body };
+  await fireEvent.changeText(timeInput(), '959');
+  expect(timeInput()).toHaveStyle(regularSize);
+  await fireEvent.changeText(timeInput(), '1000');
+  expect(timeInput()).toHaveStyle(smallSize);
+  await fireEvent.changeText(timeInput(), '95959');
+  expect(timeInput()).toHaveStyle(smallSize);
+  const weightInput = screen.getByLabelText('Peso en kg, toca para escribir');
+  await fireEvent.changeText(weightInput, '102,5');
+  expect(weightInput).toHaveStyle(regularSize);
+
+  await press('Volver');
+  await openExercise('Caminadora');
+  expect(timeInput()).toHaveDisplayValue('20:00');
+  expect(timeInput()).toHaveStyle(regularSize);
 });
 
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
