@@ -1,10 +1,22 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
-import { startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
+import {
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import {
+  lastUpload,
+  listUploads,
+  loseConnection,
+  serverExercises,
+  serverPlannedSets,
+  serverRoutineExercises,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 type SetValues = { reps: string; weight?: string };
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
@@ -40,6 +52,127 @@ it('adds a saved exercise to another routine with its own sets and rest', async 
   expect(shownRest()).toBe('1:30');
 });
 
+it('does not change the other routine', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12', weight: '20' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await reuseExercise('Press de banca', [
+    { reps: '8', weight: '40' },
+    { reps: '6', weight: '45' },
+  ]);
+  await press('Volver');
+
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+
+  expect(savedSets()).toEqual([['12', '20']]);
+  expect(shownRest()).toBe('Sin descanso');
+});
+
+it('reuses an exercise offline and backs it up once when the connection returns', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12', weight: '20' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  const recoverConnection = await goOffline();
+
+  await reuseExercise('Press de banca', [{ reps: '8', weight: '40' }]);
+
+  expect(await screen.findByRole('button', { name: 'Press de banca, 1 serie' })).toBeOnTheScreen();
+  expect(serverRoutineExercises).toHaveLength(1);
+
+  await recoverConnection();
+  await wait(1);
+  const uploadCount = listUploads().length;
+  await returnToApp();
+
+  expect(listUploads()).toHaveLength(uploadCount);
+  expect(lastUpload().exercises).toEqual([]);
+  expect(serverExercises).toHaveLength(1);
+  expect(serverRoutineExercises).toEqual([
+    expect.objectContaining({ exercise_id: serverExercises[0].id, rest_seconds: null }),
+    expect.objectContaining({ exercise_id: serverExercises[0].id, rest_seconds: 90 }),
+  ]);
+  expect(serverPlannedSets).toEqual([
+    expect.objectContaining({ reps: 12, weight: 20 }),
+    expect.objectContaining({ reps: 8, weight: 40 }),
+  ]);
+});
+
+it('shows only the fields of the type of the chosen exercise', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12' }]);
+  await createTimedExercise('Plancha', 'Tiempo');
+  await createTimedExercise('Caminadora', 'Cardio');
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await openList();
+
+  await chooseExercise('Press de banca');
+  expect(fieldLabels()).toEqual(['Repeticiones, serie 1', 'Peso en kg, serie 1']);
+  await press('Volver');
+  await chooseExercise('Plancha');
+  expect(fieldLabels()).toEqual(['Tiempo, serie 1', 'Peso en kg, serie 1']);
+  await press('Volver');
+  await chooseExercise('Caminadora');
+  expect(fieldLabels()).toEqual(['Duración (min:s)']);
+  expect(screen.queryByRole('button', { name: 'Agregar serie' })).not.toBeOnTheScreen();
+});
+
+it('starts without the sets written for another exercise', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12' }]);
+  await createExercise('Aperturas', [{ reps: '15' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await openList();
+  await chooseExercise('Press de banca');
+  await writeSets([{ reps: '8', weight: '40' }, { reps: '6' }]);
+  await press('Más descanso');
+  await press('Volver');
+
+  await chooseExercise('Aperturas');
+
+  expect(savedSets()).toEqual([['', '']]);
+  expect(shownRest()).toBe('Sin descanso');
+});
+
+it('saves nothing when saving a reused exercise fails halfway', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await openList();
+  await chooseExercise('Press de banca');
+  await writeSets([{ reps: '8', weight: '40' }, { reps: '6' }]);
+  runOnDatabase(`
+    CREATE TRIGGER reject_second_set BEFORE INSERT ON planned_sets WHEN NEW.position = 2
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await press('Listo');
+
+  expect(
+    screen.getByText('No se pudo guardar el ejercicio. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  expect(savedSets()).toEqual([
+    ['8', '40'],
+    ['6', ''],
+  ]);
+  expect(readFromDatabase('SELECT id FROM routine_exercises')).toHaveLength(1);
+  expect(readFromDatabase('SELECT id FROM planned_sets')).toHaveLength(1);
+  expect(readFromDatabase('SELECT id FROM outbox')).toEqual([]);
+  await reopenApp();
+  await openEditor('Rutina B');
+  expect(screen.queryByText('Press de banca')).not.toBeOnTheScreen();
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -66,6 +199,13 @@ async function openEditor(name: string) {
 async function createExercise(name: string, sets: SetValues[]) {
   await openNewExercise(name, 'Repeticiones');
   await writeSets(sets);
+  await saveSets();
+}
+
+/** From the editor of the routine, and returns to it. With one set of 1:30. */
+async function createTimedExercise(name: string, type: 'Tiempo' | 'Cardio') {
+  await openNewExercise(name, type);
+  await fireEvent.changeText(screen.getByLabelText(/^(Tiempo, serie 1|Duración)/), '130');
   await saveSets();
 }
 
@@ -130,13 +270,41 @@ function savedSets() {
     ]);
 }
 
+function fieldLabels() {
+  return screen
+    .getAllByLabelText(/, serie \d+$|^Duración/)
+    .filter(({ props }) => props.onChangeText)
+    .map(({ props }) => props.accessibilityLabel);
+}
+
 /** The rest time of the open exercise of the routine. */
 function shownRest() {
   return screen.getByText(/^(\d+:\d{2}|Sin descanso)$/).props.children;
 }
 
+/** Returns how to recover the connection. */
+async function goOffline() {
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+  };
+}
+
+/** Lets the sync that starts when returning end. */
+async function returnToApp() {
+  await act(async () => leaveAndReturnToApp());
+  await wait(1);
+}
+
+async function wait(seconds: number) {
+  await act(async () => jest.advanceTimersByTimeAsync(seconds * 1_000));
+}
+
 /** Lets a save end, and also the time when the buttons ignore presses after it. */
 async function press(name: string | RegExp) {
   await fireEvent.press(await screen.findByRole('button', { name }));
-  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  await wait(1);
 }
