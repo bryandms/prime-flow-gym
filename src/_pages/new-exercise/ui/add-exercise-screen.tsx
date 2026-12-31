@@ -1,5 +1,5 @@
-import { FlashList } from '@shopify/flash-list';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,14 +7,14 @@ import { DeletedRoutineMessage } from '@/entities/routine';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { useRoutine } from '../model/use-routine';
-import { useSavedExercises } from '../model/use-saved-exercises';
-import { SavedExerciseRow } from './saved-exercise-row';
+import { SavedExercises } from './saved-exercises';
+import { SearchField } from './search-field';
 
 export function AddExerciseScreen() {
   const { id: routineId } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { routineName, isRoutineDeleted } = useRoutine(routineId);
-  const { exercises } = useSavedExercises();
+  const [searchText, setSearchText] = useState('');
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -26,6 +26,7 @@ export function AddExerciseScreen() {
           <Text accessibilityRole="header" style={styles.title}>
             Agregar ejercicio
           </Text>
+          <SearchField label="Buscar ejercicio" value={searchText} onChangeText={setSearchText} />
           <Button
             label="Crear ejercicio nuevo"
             icon="plus"
@@ -38,22 +39,7 @@ export function AddExerciseScreen() {
             }
           />
           <View style={styles.list}>
-            <FlashList
-              data={exercises}
-              keyExtractor={(exercise) => exercise.id}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item: exercise }) => (
-                <SavedExerciseRow
-                  exercise={exercise}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/routines/[id]/exercises/reuse/[exerciseId]',
-                      params: { id: routineId, exerciseId: exercise.id },
-                    })
-                  }
-                />
-              )}
-            />
+            <SavedExercises routineId={routineId} searchText={searchText} />
           </View>
         </KeyboardAvoidingView>
       )}

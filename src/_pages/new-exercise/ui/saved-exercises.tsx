@@ -1,0 +1,43 @@
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
+
+import type { SavedExercise } from '../api/list-saved-exercises';
+import { searchExercises } from '../model/search-exercises';
+import { useSavedExercises } from '../model/use-saved-exercises';
+import { SavedExerciseRow } from './saved-exercise-row';
+
+type SavedExercisesProps = { routineId: string; searchText: string };
+
+export function SavedExercises({ routineId, searchText }: SavedExercisesProps) {
+  const router = useRouter();
+  const { exercises } = useSavedExercises();
+  const listRef = useRef<FlashListRef<SavedExercise>>(null);
+
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [searchText]);
+
+  if (!exercises) return null;
+
+  return (
+    <FlashList
+      ref={listRef}
+      data={searchExercises(exercises, searchText)}
+      keyExtractor={(exercise) => exercise.id}
+      keyboardShouldPersistTaps="handled"
+      maintainVisibleContentPosition={{ disabled: true }}
+      renderItem={({ item: exercise }) => (
+        <SavedExerciseRow
+          exercise={exercise}
+          onPress={() =>
+            router.push({
+              pathname: '/routines/[id]/exercises/reuse/[exerciseId]',
+              params: { id: routineId, exerciseId: exercise.id },
+            })
+          }
+        />
+      )}
+    />
+  );
+}

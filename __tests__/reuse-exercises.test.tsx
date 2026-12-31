@@ -193,6 +193,21 @@ it('lists the saved exercises in alphabetical order with their type', async () =
   ]);
 });
 
+it('finds an exercise ignoring accents and case', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Elevación de talón', [{ reps: '12' }]);
+  await createExercise('Press de banca', [{ reps: '12' }]);
+  await openList();
+
+  await search('ELEVACION');
+  expect(listedExercises()).toEqual([['Elevación de talón', 'Repeticiones']]);
+  await search(' bánca ');
+  expect(listedExercises()).toEqual([['Press de banca', 'Repeticiones']]);
+  await search('');
+  expect(listedExercises()).toHaveLength(2);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -251,6 +266,10 @@ async function reuseExercise(name: string, sets: SetValues[]) {
 async function openList() {
   await press('Agregar ejercicio');
   await screen.findByRole('header', { name: 'Agregar ejercicio' });
+}
+
+async function search(text: string) {
+  await fireEvent.changeText(screen.getByLabelText('Buscar ejercicio'), text);
 }
 
 /** The texts of each row of the list of saved exercises, from top to bottom. */
