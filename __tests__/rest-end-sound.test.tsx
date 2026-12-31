@@ -1,3 +1,4 @@
+import { AndroidImportance } from 'expo-notifications';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import {
@@ -11,6 +12,7 @@ import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-s
 import {
   answerPermissionRequest,
   breakNotifications,
+  changeChannels,
   countPermissionRequests,
   countPlayedSounds,
   holdScheduling,
@@ -223,6 +225,43 @@ it('plays the sound without a banner while the app is open', async () => {
   await restOutsideApp();
   expect(countPlayedSounds()).toBe(2);
   expect(listShownNotifications()).toHaveLength(1);
+});
+
+it('follows the sound settings of the phone while the app is open', async () => {
+  const { NONE, MIN, LOW, DEFAULT, HIGH } = AndroidImportance;
+  await openWorkout([{ name: 'Press de banca', rest: '0:15', setCount: 9 }]);
+  await openExercise('Press de banca');
+
+  async function countSoundsOfRest(position: number) {
+    const previousCount = countPlayedSounds();
+    await press(`Completar serie ${position}`);
+    await wait(20);
+    await press('Continuar');
+    return countPlayedSounds() - previousCount;
+  }
+
+  expect(await countSoundsOfRest(1)).toBe(1);
+  changeChannels({ importance: NONE });
+  expect(await countSoundsOfRest(2)).toBe(0);
+  changeChannels({ importance: MIN });
+  expect(await countSoundsOfRest(3)).toBe(0);
+  changeChannels({ importance: LOW });
+  expect(await countSoundsOfRest(4)).toBe(0);
+  changeChannels({ importance: DEFAULT });
+  expect(await countSoundsOfRest(5)).toBe(1);
+  changeChannels({ importance: HIGH, sound: null });
+  expect(await countSoundsOfRest(6)).toBe(0);
+  changeChannels({ sound: 'custom' });
+  expect(await countSoundsOfRest(7)).toBe(1);
+
+  // It sounds when the settings cannot be read.
+  changeChannels({ sound: null });
+  await press('Completar serie 8');
+  const previousCount = countPlayedSounds();
+  breakNotifications();
+  await wait(20);
+  expect(countPlayedSounds()).toBe(previousCount + 1);
+  expect(listShownNotifications()).toEqual([]);
 });
 
 it('asks for permission when the first rest starts, and not before', async () => {

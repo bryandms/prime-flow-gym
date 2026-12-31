@@ -3,6 +3,7 @@ import {
   SchedulableTriggerInputTypes,
   cancelAllScheduledNotificationsAsync,
   dismissAllNotificationsAsync,
+  getNotificationChannelAsync,
   getPermissionsAsync,
   requestPermissionsAsync,
   scheduleNotificationAsync,
@@ -15,6 +16,8 @@ import { createTaskQueue, runInTransaction } from '@/shared/database';
 
 const CHANNEL_ID = 'rest-end';
 const ANSWERED_KEY = 'rest-alert-permission-answered';
+// Android only sounds from the default importance up. A blocked channel has none.
+const SILENT_IMPORTANCES = [AndroidImportance.NONE, AndroidImportance.MIN, AndroidImportance.LOW];
 
 type RunningRest = { exerciseName: string; endsAt: string };
 
@@ -44,6 +47,15 @@ async function replaceAlert(database: SQLiteDatabase) {
   // Without permission it would still sound with the app open.
   const { granted } = await getPermissionsAsync();
   if (granted) await scheduleAlert(rest);
+}
+
+/**
+ * Whether the channel sounds, as the user left it in the settings of the phone. True when it cannot
+ * be read.
+ */
+export async function isAlertSoundOn() {
+  const channel = await getNotificationChannelAsync(CHANNEL_ID).catch(() => null);
+  return !channel || (channel.sound !== null && !SILENT_IMPORTANCES.includes(channel.importance));
 }
 
 /**

@@ -46,11 +46,13 @@ let schedulingAllowed = Promise.resolve();
 
 export async function setNotificationChannelAsync(id: string, channel: Channel) {
   // Only the name of an existing one can change. The rest belongs to the user.
-  channels.set(id, { ...channel, ...channels.get(id), name: channel.name });
+  channels.set(id, { sound: 'default', ...channel, ...channels.get(id), name: channel.name });
   return null;
 }
 
+/** Like the library, a channel without sound has null, and a blocked one the importance NONE. */
 export async function getNotificationChannelAsync(id: string) {
+  failIfBroken();
   return channels.get(id) ?? null;
 }
 
@@ -123,7 +125,12 @@ export function startWithNotifications(permission = { isAllowed: true }) {
   schedulingAllowed = Promise.resolve();
 }
 
-/** Makes asking and scheduling fail, until the returned function is called. */
+/** What the user changes in the Android settings of every channel. */
+export function changeChannels(changes: Partial<Pick<Channel, 'importance' | 'sound'>>) {
+  channels.forEach((channel, id) => channels.set(id, { ...channel, ...changes }));
+}
+
+/** Makes asking, scheduling and reading the channel fail, until the returned function is called. */
 export function breakNotifications() {
   isBroken = true;
   return () => {
