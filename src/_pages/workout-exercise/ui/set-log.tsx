@@ -65,6 +65,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const showsRestPanel = isRestingHere && !isSetChosen;
   const currentSet = currentIndex === -1 ? undefined : sets[currentIndex];
   const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
+  const canUseStopwatch = type !== 'reps' && !isCompleted;
   const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
 
@@ -190,18 +191,26 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               style={styles.error}
             />
           )}
-          {type !== 'reps' && isInProgress && !isCompleted && (
+          {canUseStopwatch && (
             <Button
               label={`Iniciar serie ${currentIndex + 1}`}
               isLoading={options.isSaving}
               onPress={() => pressButton(startCurrentSet)}
             />
           )}
-          <Button
-            label={isCompleted ? 'Guardar corrección' : `Completar serie ${currentIndex + 1}`}
-            isLoading={options.isSaving}
-            onPress={() => pressButton(saveCurrentSet)}
-          />
+          {canUseStopwatch ? (
+            <Button
+              label="Registrar sin cronómetro"
+              variant="plain"
+              onPress={() => pressButton(saveCurrentSet)}
+            />
+          ) : (
+            <Button
+              label={isCompleted ? 'Guardar corrección' : `Completar serie ${currentIndex + 1}`}
+              isLoading={options.isSaving}
+              onPress={() => pressButton(saveCurrentSet)}
+            />
+          )}
           {isCompleted && (
             <Button
               label="Marcar como no hecha"

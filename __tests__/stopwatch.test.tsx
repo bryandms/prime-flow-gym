@@ -117,6 +117,32 @@ it('corrects the time saved by the stopwatch', async () => {
   expect(screen.getByText('0:51')).toBeOnTheScreen();
 });
 
+it('logs a set without the stopwatch', async () => {
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100', weight: '10' }, { time: '45' }], rest: '1:30' },
+    { name: 'Caminadora', type: 'Cardio', sets: [{ time: '2000' }] },
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }] },
+  ]);
+  await openExercise('Plancha');
+  expect(screen.queryByRole('button', { name: /^Completar serie/ })).not.toBeOnTheScreen();
+  await fireEvent.changeText(timeInput(), '52');
+  await press('Registrar sin cronómetro');
+  expect(setLabels()).toEqual(['Serie 1, 0:52 × 10 kg, Hecha', 'Serie 2, 0:45, Pendiente']);
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  await press('Volver');
+
+  await openExercise('Caminadora');
+  expect(screen.getByRole('button', { name: 'Iniciar serie 1' })).toBeOnTheScreen();
+  await press('Registrar sin cronómetro');
+  expect(setLabels()).toEqual(['Serie 1, 20:00, Hecha']);
+  await press('Volver');
+
+  await openExercise('Fondos');
+  expect(screen.queryByRole('button', { name: /^Iniciar serie/ })).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Registrar sin cronómetro' })).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Completar serie 1' })).toBeOnTheScreen();
+});
+
 it('shows the stopwatch in the list and in other exercises', async () => {
   await openWorkout([
     { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
