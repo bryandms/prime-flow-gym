@@ -1,5 +1,6 @@
 -- Null means without rest.
-alter table gym.routine_exercises add column rest_seconds integer;
+alter table gym.routine_exercises
+  add column rest_seconds integer check (rest_seconds between 15 and 600);
 
 grant update (rest_seconds) on gym.routine_exercises to authenticated;
 

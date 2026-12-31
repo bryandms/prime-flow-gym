@@ -1079,6 +1079,18 @@ it('keeps the newest rest time, and a deletion always wins', async () => {
   expect(await readRest()).toEqual([{ rest_seconds: 45, is_deleted: true }]);
 });
 
+it('rejects a rest time out of range', async () => {
+  for (const restSeconds of [0, 14, 601]) {
+    await expect(pushRest({ rest_seconds: restSeconds })).rejects.toThrow('check constraint');
+  }
+  expect(await runSql('SELECT id FROM gym.routines')).toEqual([]);
+
+  await pushRest({ rest_seconds: 15 });
+  expect(await readRest()).toEqual([{ rest_seconds: 15, is_deleted: false }]);
+  await pushRest({ rest_seconds: 600, updated_at: '2026-01-02T00:00:00.000Z' });
+  expect(await readRest()).toEqual([{ rest_seconds: 600, is_deleted: false }]);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
