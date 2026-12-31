@@ -30,6 +30,7 @@
   "jest": {
     "preset": "jest-expo",
     "testTimeout": 15000,
+    "workerIdleMemoryLimit": "1GB",
     "setupFiles": [
       "<rootDir>/test-support/setup.ts"
     ],

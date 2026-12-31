@@ -17,13 +17,13 @@ import {
 } from '@/shared/ui';
 
 import { useExerciseDraft } from '../model/exercise-draft';
+import { TYPE_LABELS } from '../model/exercise-types';
 import { nameSchema } from '../model/name-schema';
 
-const TYPES: { value: ExerciseType; label: string }[] = [
-  { value: 'reps', label: 'Repeticiones' },
-  { value: 'time', label: 'Tiempo' },
-  { value: 'cardio', label: 'Cardio' },
-];
+const TYPES = (['reps', 'time', 'cardio'] satisfies ExerciseType[]).map((type) => ({
+  value: type,
+  label: TYPE_LABELS[type],
+}));
 
 export function NewExerciseScreen() {
   const router = useRouter();

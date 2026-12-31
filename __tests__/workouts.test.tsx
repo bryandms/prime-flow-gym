@@ -1532,6 +1532,7 @@ async function openEditor(name: string) {
 
 async function addExercise({ name, weightUnit = 'kg', sets }: ExerciseValues) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Agregar ejercicio' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear ejercicio nuevo' }));
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
   await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
   await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));

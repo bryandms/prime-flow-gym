@@ -689,6 +689,7 @@ async function addCardio(name: string, time: string) {
 /** Leaves its sets open. */
 async function openNewExercise(name: string, type: TypeLabel) {
   await press('Agregar ejercicio');
+  await press('Crear ejercicio nuevo');
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
   await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
   await chooseType(type);

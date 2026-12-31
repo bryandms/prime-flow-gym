@@ -626,6 +626,7 @@ async function reopenWorkout() {
 /** Leaves its sets open, with one of 12 reps. */
 async function openNewExercise(name: string) {
   await press('Agregar ejercicio');
+  await press('Crear ejercicio nuevo');
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
   await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
   await press('Continuar');

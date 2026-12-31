@@ -475,6 +475,7 @@ async function openWorkout(exercises: ExerciseValues[]) {
 
 async function addExercise({ name, rest, setCount }: ExerciseValues) {
   await press('Agregar ejercicio');
+  await press('Crear ejercicio nuevo');
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
   await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
   await press('Continuar');

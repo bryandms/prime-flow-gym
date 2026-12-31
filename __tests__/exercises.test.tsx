@@ -226,6 +226,7 @@ it('accepts a decimal weight with a comma', async () => {
 it('does not continue with a blank name', async () => {
   await openNewRoutine('Rutina A');
   await fireEvent.press(screen.getByRole('button', { name: 'Agregar ejercicio' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear ejercicio nuevo' }));
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
 
   await fireEvent.changeText(screen.getByLabelText('Nombre'), '   ');
@@ -439,8 +440,11 @@ it('discards the exercise when leaving the name', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
   await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Agregar ejercicio' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
   await screen.findByRole('header', { name: 'Editar rutina' });
   await fireEvent.press(await screen.findByRole('button', { name: 'Agregar ejercicio' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear ejercicio nuevo' }));
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
   expect(screen.getByLabelText('Nombre')).toHaveDisplayValue('');
   await fillName('Aperturas');
@@ -1124,7 +1128,10 @@ it('hides the undo message after a few seconds', async () => {
   await removeExercise('Fondos');
   await screen.findByText('Fondos quitado');
   await fireEvent.press(screen.getByRole('button', { name: 'Agregar ejercicio' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear ejercicio nuevo' }));
   await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
+  await screen.findByRole('header', { name: 'Agregar ejercicio' });
   await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
   await screen.findByRole('header', { name: 'Editar rutina' });
   await act(async () => jest.advanceTimersByTimeAsync(100));
@@ -1817,6 +1824,7 @@ async function saveSets() {
 
 async function openSets(exerciseName: string) {
   await fireEvent.press(await screen.findByRole('button', { name: 'Agregar ejercicio' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Crear ejercicio nuevo' }));
   await fillName(exerciseName);
 }
 
