@@ -24,7 +24,7 @@ export type SetLogOptions = {
 };
 
 type SetLogEvents = SetLogOptions & {
-  /** Runs after saving a set and before `onSaved`. */
+  /** Runs before `onSaved`, only when the set was pending. */
   onCompleted: (setId: string) => Promise<void>;
 };
 
@@ -85,10 +85,10 @@ export function useSetLog(
     if (!isValid) return;
 
     const { reps, weight } = setSchema.parse(form.getValues(`sets.${currentIndex}`));
-    const { id } = sets[currentIndex];
+    const { id, completedAt } = sets[currentIndex];
     await runSave('save', async () => {
       await saveSet(database, { id, reps, weight });
-      await onCompleted(id);
+      if (completedAt === null) await onCompleted(id);
       await onSaved();
       setChosenSetId(undefined);
     });

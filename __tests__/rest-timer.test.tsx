@@ -208,6 +208,38 @@ it('keeps the rest when choosing another set or exercise', async () => {
   expect(screen.getAllByText('Press de banca')).toHaveLength(1);
 });
 
+it('does not start a rest without rest time, after a correction or after the last set of the workout', async () => {
+  await openWorkout([
+    { name: 'Press de banca', rest: '1:30', setCount: 1 },
+    { name: 'Aperturas', setCount: 1 },
+    { name: 'Fondos', rest: '1:30', setCount: 1 },
+  ]);
+  await openExercise('Aperturas');
+  await press('Completar serie 1');
+  expect(screen.getByRole('button', { name: 'Elegir otro ejercicio' })).toBeOnTheScreen();
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  await press('Volver');
+
+  // The last set of an exercise, with others pending in the workout.
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  await chooseSet(1);
+  await press('Guardar corrección');
+  expect(screen.getByText('1:28')).toBeOnTheScreen();
+  await press('Saltar descanso');
+  await chooseSet(1);
+  await press('Guardar corrección');
+  expect(screen.getByRole('button', { name: 'Elegir otro ejercicio' })).toBeOnTheScreen();
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  await press('Volver');
+
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  expect(screen.getByRole('button', { name: 'Elegir otro ejercicio' })).toBeOnTheScreen();
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
