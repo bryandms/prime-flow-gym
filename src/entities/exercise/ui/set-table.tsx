@@ -4,13 +4,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { ExerciseType } from '@/shared/exercise-type';
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
-const RESULT_LABELS: Record<ExerciseType, string> = {
+const RESULT_LABELS: Record<Exclude<ExerciseType, 'cardio'>, string> = {
   reps: 'Repeticiones',
   time: 'Tiempo (min:s)',
 };
 
 type SetTableHeaderProps = {
-  type: ExerciseType;
+  type: Exclude<ExerciseType, 'cardio'>;
   /** When each set has a button at the end. */
   hasActions?: boolean;
 };

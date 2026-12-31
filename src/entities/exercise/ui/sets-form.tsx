@@ -9,6 +9,7 @@ import type { WeightUnit } from '@/shared/weight';
 
 import { EMPTY_SET, type SetsInput, type SetsValues } from '../model/sets-schema';
 import type { SetsFormState } from '../model/use-sets-form';
+import { CardioFields } from './cardio-fields';
 import { RestField } from './rest-field';
 import { SetFields } from './set-fields';
 import { SetTableHeader } from './set-table';
@@ -130,42 +131,48 @@ export function SetsForm({
         <Text accessibilityRole="header" style={styles.title}>
           {exerciseName}
         </Text>
-        <WeightUnitSelector
-          value={hasSameUnit ? firstUnit : undefined}
-          onChange={(unit) => editUnlessSaving(() => chooseUnit(unit))}
-        />
-        <SetTableHeader type={type} />
-        {fields.map((field, index) => (
-          <SetFields
-            key={field.id}
-            control={control}
-            type={type}
-            index={index}
-            showsUnit={!hasSameUnit}
-            onEdit={editUnlessSaving}
-            onRemove={() => editUnlessSaving(() => removeSet(index))}
-          />
-        ))}
-        {errors.sets?.root && <ErrorMessage message={errors.sets.root.message} />}
-        <View style={styles.setActions}>
-          <View style={styles.setAction}>
-            <Button
-              label="Agregar serie"
-              icon="plus"
-              variant="secondary"
-              onPress={() => editUnlessSaving(addSet)}
+        {type === 'cardio' ? (
+          <CardioFields control={control} onEdit={editUnlessSaving} />
+        ) : (
+          <>
+            <WeightUnitSelector
+              value={hasSameUnit ? firstUnit : undefined}
+              onChange={(unit) => editUnlessSaving(() => chooseUnit(unit))}
             />
-          </View>
-          {fields.length > 1 && (
-            <View style={styles.setAction}>
-              <Button
-                label="Igualar todas"
-                variant="secondary"
-                onPress={() => editUnlessSaving(equalizeSets)}
+            <SetTableHeader type={type} />
+            {fields.map((field, index) => (
+              <SetFields
+                key={field.id}
+                control={control}
+                type={type}
+                index={index}
+                showsUnit={!hasSameUnit}
+                onEdit={editUnlessSaving}
+                onRemove={() => editUnlessSaving(() => removeSet(index))}
               />
+            ))}
+            {errors.sets?.root && <ErrorMessage message={errors.sets.root.message} />}
+            <View style={styles.setActions}>
+              <View style={styles.setAction}>
+                <Button
+                  label="Agregar serie"
+                  icon="plus"
+                  variant="secondary"
+                  onPress={() => editUnlessSaving(addSet)}
+                />
+              </View>
+              {fields.length > 1 && (
+                <View style={styles.setAction}>
+                  <Button
+                    label="Igualar todas"
+                    variant="secondary"
+                    onPress={() => editUnlessSaving(equalizeSets)}
+                  />
+                </View>
+              )}
             </View>
-          )}
-        </View>
+          </>
+        )}
         <RestField control={control} onEdit={editUnlessSaving} />
       </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}

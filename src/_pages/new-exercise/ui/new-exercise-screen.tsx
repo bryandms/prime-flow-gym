@@ -22,6 +22,7 @@ import { nameSchema } from '../model/name-schema';
 const TYPES: { value: ExerciseType; label: string }[] = [
   { value: 'reps', label: 'Repeticiones' },
   { value: 'time', label: 'Tiempo' },
+  { value: 'cardio', label: 'Cardio' },
 ];
 
 export function NewExerciseScreen() {

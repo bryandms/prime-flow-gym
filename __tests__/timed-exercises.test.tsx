@@ -40,6 +40,28 @@ it('adds a timed exercise with individual sets', async () => {
   expect(plannedSets()).toEqual(savedSets);
 });
 
+it('adds a cardio exercise with a single set and no weight', async () => {
+  await openNewRoutine();
+  await openNewExercise('Caminadora', 'Cardio');
+  expect(screen.getByText('El cardio se hace en una sola serie.')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Agregar serie' })).not.toBeOnTheScreen();
+  expect(screen.queryByText(/^Peso/)).not.toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Duración (min:s)'), '2000');
+  await press('Listo');
+
+  await openExercise('Caminadora, 1 serie');
+  expectOnlyDuration('20:00');
+
+  await reopenEditor();
+  await openExercise('Caminadora, 1 serie');
+  expectOnlyDuration('20:00');
+
+  await signInOnAnotherDevice();
+  await openEditor();
+  await openExercise('Caminadora, 1 serie');
+  expectOnlyDuration('20:00');
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -104,6 +126,11 @@ function plannedSets() {
       time.props.value,
       screen.getByLabelText(`Peso en kg, serie ${index + 1}`).props.value,
     ]);
+}
+
+function expectOnlyDuration(duration: string) {
+  expect(screen.getByLabelText('Duración (min:s)')).toHaveDisplayValue(duration);
+  expect(screen.queryByLabelText(/, serie \d+$/)).not.toBeOnTheScreen();
 }
 
 /** The label can include what the row says after the name. */

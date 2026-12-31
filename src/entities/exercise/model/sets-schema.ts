@@ -67,6 +67,12 @@ export const setSchemas: Record<ExerciseType, z.ZodType<SetValues, SetInput>> = 
     duration: durationSchema,
     weight: weightSchema,
   }),
+  cardio: z.object({
+    ...commonFields,
+    reps: unusedSchema,
+    duration: durationSchema,
+    weight: unusedSchema,
+  }),
 };
 
 export function createSetsSchema(type: ExerciseType) {
