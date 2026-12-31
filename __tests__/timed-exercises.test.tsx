@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
@@ -338,6 +338,40 @@ it('does not change the type or time of a workout already started', async () => 
   expect(timeInput()).toHaveDisplayValue('1:00');
 });
 
+it('shows the times in the history and as last results', async () => {
+  await openWorkout();
+  await openExercise('Plancha');
+  await fireEvent.changeText(timeInput(), '52');
+  await press('Completar serie 1');
+  await press('Volver');
+  await openExercise('Caminadora');
+  await fireEvent.changeText(timeInput(), '1930');
+  await press('Completar serie 1');
+  await press('Volver');
+  await finishWithPendingSets();
+
+  await openPastWorkout();
+  const results = [
+    ['Plancha', '0:52 × 10 kg, 1 serie sin hacer'],
+    ['Caminadora', '19:30'],
+  ];
+  expect(exerciseResults()).toEqual(results);
+
+  await signInOnAnotherDevice();
+  await openPastWorkout();
+  expect(exerciseResults()).toEqual(results);
+  await press('Volver');
+  await press('Entrenar');
+  await press('Iniciar Rutina A');
+  await openExercise('Plancha');
+  expect(screen.getByText('Última vez: 0:52 × 10 kg')).toBeOnTheScreen();
+  await press('Completar serie 1');
+  expect(screen.queryByText(/^Última vez/)).not.toBeOnTheScreen();
+  await press('Volver');
+  await openExercise('Caminadora');
+  expect(screen.getByText('Última vez: 19:30')).toBeOnTheScreen();
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -380,6 +414,21 @@ async function reopenWorkout() {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Continuar entrenamiento');
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+/** From the list of exercises, and returns to the routines. */
+async function finishWithPendingSets() {
+  await press('Finalizar entrenamiento');
+  // The panel that asks repeats the label of the button that opened it.
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  await press('Listo');
+}
+
+async function openPastWorkout() {
+  await press('Historial');
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, / }));
+  await screen.findByRole('header', { name: 'Rutina A' });
 }
 
 /** Returns how to recover the connection. */
@@ -513,6 +562,15 @@ function timeInput() {
 /** The position, values and status of each set, from top to bottom. */
 function setLabels() {
   return screen.getAllByLabelText(/^Serie \d+, /).map((set) => set.props.accessibilityLabel);
+}
+
+/** The name of each exercise of the open workout with what was done, from top to bottom. */
+function exerciseResults() {
+  return screen.getAllByTestId('exercise-result').map((exercise) =>
+    within(exercise)
+      .getAllByText(/./)
+      .map((text) => text.props.children),
+  );
 }
 
 /** The label can include what the row says after the name. */
