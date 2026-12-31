@@ -1014,6 +1014,20 @@ it('saves a set to failure by itself at 9:59:59', async () => {
   expect(screen.getByText('1:30')).toBeOnTheScreen();
 });
 
+it('never shows less than 0:00 in a set to failure when the clock of the phone goes back', async () => {
+  await openOlderWorkout([{ name: 'Plancha', sets: [{}, { time: '45' }] }]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  expect(screen.getByText('0:01')).toBeOnTheScreen();
+
+  jest.setSystemTime(Date.now() - 3_600_000);
+  await wait(1);
+  expect(screen.getByText('0:00')).toBeOnTheScreen();
+  await press('Volver');
+  expect(screen.getByText('Cronómetro')).toBeOnTheScreen();
+  expect(screen.getByText('0:00')).toBeOnTheScreen();
+});
+
 it('keeps workouts and pending changes when updating from the previous version', async () => {
   await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
   const recoverRequests = loseConnection();
