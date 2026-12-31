@@ -75,8 +75,10 @@ async function askUnlessAnswered(database: SQLiteDatabase) {
 
   // Android does not show the question without a channel.
   await createChannel();
-  await requestPermissionsAsync();
-  setItem(ANSWERED_KEY, 'true');
+  // False after a question closed without an answer, although Android does show the next one. Also
+  // false when the user blocked it for good, and then Android shows nothing.
+  const { canAskAgain: hasAnswered } = await requestPermissionsAsync();
+  if (hasAnswered) setItem(ANSWERED_KEY, 'true');
   // The rest can have changed or ended while the question was open.
   await updateRestAlert(database);
 }

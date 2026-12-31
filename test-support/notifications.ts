@@ -22,6 +22,7 @@ type ScheduledAlert = Omit<Alert, 'channel'> & {
   delivery: DateTriggerInput['delivery'];
   timer: ReturnType<typeof setTimeout>;
 };
+type Answer = 'accepted' | 'refused' | 'dismissed';
 type Channel = NotificationChannelInput & { importance: AndroidImportance };
 
 const SHOW_AND_SOUND: NotificationBehavior = {
@@ -40,7 +41,8 @@ let playedSoundCount = 0;
 let lastIdentifier = 0;
 let isAllowed = true;
 let requestCount = 0;
-let answerRequest: ((isAccepted: boolean) => void) | undefined;
+let canAskAgain = true;
+let answerRequest: ((answer: Answer) => void) | undefined;
 let isBroken = false;
 let schedulingAllowed = Promise.resolve();
 
@@ -56,19 +58,25 @@ export async function getNotificationChannelAsync(id: string) {
   return channels.get(id) ?? null;
 }
 
-/** Before asking, Android already says that it is denied. */
+/** Before asking, Android already says that it is denied, and that the app can ask. */
 export async function getPermissionsAsync() {
-  return { granted: isAllowed, status: isAllowed ? 'granted' : 'denied' };
+  return { granted: isAllowed, canAskAgain, status: isAllowed ? 'granted' : 'denied' };
 }
 
-/** The question stays open until the test answers it. Android does not show it without a channel. */
+/**
+ * The question stays open until the test answers it. Android does not show it without a channel.
+ * After a question closed without an answer, the library says that it cannot ask again, but Android
+ * does show the next one.
+ */
 export async function requestPermissionsAsync() {
   failIfBroken();
   if (!isAllowed && channels.size > 0) {
     requestCount++;
-    isAllowed = await new Promise<boolean>((resolve) => {
+    const answer = await new Promise<Answer>((resolve) => {
       answerRequest = resolve;
     });
+    isAllowed = answer === 'accepted';
+    canAskAgain = answer !== 'dismissed';
   }
   return getPermissionsAsync();
 }
@@ -116,6 +124,7 @@ export function setNotificationHandler(handler: Handler) {
 export function startWithNotifications(permission = { isAllowed: true }) {
   isAllowed = permission.isAllowed;
   requestCount = 0;
+  canAskAgain = true;
   isBroken = false;
   answerRequest = undefined;
   cancelAllScheduledNotificationsAsync();
@@ -123,6 +132,11 @@ export function startWithNotifications(permission = { isAllowed: true }) {
   shownNotifications.clear();
   playedSoundCount = 0;
   schedulingAllowed = Promise.resolve();
+}
+
+/** What the user does in the Android settings of the app. */
+export function turnOffNotifications() {
+  isAllowed = false;
 }
 
 /** What the user changes in the Android settings of every channel. */
@@ -164,9 +178,9 @@ export function countPermissionRequests() {
   return requestCount;
 }
 
-export function answerPermissionRequest({ isAccepted }: { isAccepted: boolean }) {
+export function answerPermissionRequest(answer: Answer) {
   if (!answerRequest) throw new Error('The app did not ask for permission.');
-  answerRequest(isAccepted);
+  answerRequest(answer);
 }
 
 export function countPlayedSounds() {

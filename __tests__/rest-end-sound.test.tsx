@@ -19,6 +19,7 @@ import {
   listScheduledAlerts,
   listShownNotifications,
   startWithNotifications,
+  turnOffNotifications,
 } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
 import {
@@ -296,7 +297,7 @@ it('asks for permission when the first rest starts, and not before', async () =>
   await press('+15 s');
   expect(screen.getByText('1:43')).toBeOnTheScreen();
   expect(listScheduledAlerts()).toEqual([]);
-  await answer({ isAccepted: true });
+  await answer('accepted');
   expectOnlySound({ body: 'Press de banca', secondsLeft: 103 });
   await press('Saltar descanso');
   await press('Completar serie 2');
@@ -309,7 +310,7 @@ it('asks for permission when the first rest starts, and not before', async () =>
   await press('Completar serie 3');
   expect(countPermissionRequests()).toBe(1);
   await press('Saltar descanso');
-  await answer({ isAccepted: true });
+  await answer('accepted');
   expect(listScheduledAlerts()).toEqual([]);
 });
 
@@ -333,7 +334,7 @@ it('asks for permission again until the user answers once', async () => {
   await openExercise('Press de banca');
   await completeAndSkip(4);
   expect(countPermissionRequests()).toBe(2);
-  await answer({ isAccepted: false });
+  await answer('refused');
   await completeAndSkip(5);
   expect(countPermissionRequests()).toBe(2);
 
@@ -345,12 +346,34 @@ it('asks for permission again until the user answers once', async () => {
   ]);
 });
 
+it('asks for permission again when the user closed the question without answering', async () => {
+  startWithNotifications({ isAllowed: false });
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 5 }]);
+  await openExercise('Press de banca');
+  await completeAndSkip(1);
+  await answer('dismissed');
+  await completeAndSkip(2);
+  expect(countPermissionRequests()).toBe(2);
+  await answer('dismissed');
+  await press('Completar serie 3');
+  expect(countPermissionRequests()).toBe(3);
+  expect(listScheduledAlerts()).toEqual([]);
+  await answer('accepted');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 89 });
+
+  // Once it was accepted, it respects what the user changes in the settings.
+  turnOffNotifications();
+  await press('Saltar descanso');
+  await completeAndSkip(4);
+  expect(countPermissionRequests()).toBe(3);
+});
+
 it('keeps the rest working without permission or when the sound cannot be scheduled', async () => {
   startWithNotifications({ isAllowed: false });
   await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 5 }]);
   await openExercise('Press de banca');
   await press('Completar serie 1');
-  await answer({ isAccepted: false });
+  await answer('refused');
   await expectWorkingRest();
   await press('Completar serie 2');
   await expectWorkingRest();
@@ -424,8 +447,8 @@ async function completeAndSkip(position: number) {
   await press('Saltar descanso');
 }
 
-async function answer({ isAccepted }: { isAccepted: boolean }) {
-  await act(async () => answerPermissionRequest({ isAccepted }));
+async function answer(...[value]: Parameters<typeof answerPermissionRequest>) {
+  await act(async () => answerPermissionRequest(value));
 }
 
 async function closeApp() {
