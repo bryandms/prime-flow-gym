@@ -79,7 +79,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Timers persist timestamps, never a counter. The rest is only on the phone: `workouts.rest_ends_at` is its end and `rest_exercise_id` the exercise that rests, and `workout_exercises.rest_seconds` is the copy of its rest time.
 - Every change that can move or end the rest calls `updateRestAlert` (`entities/workout`) after its transaction. It reads the saved rest and schedules the sound again, or cancels it. It uses the calls of `expo-notifications` for all notifications, because the app has no others: a new kind of notification must change that.
 - The permission for notifications is asked for when a rest starts, until the user answers once. That answer is marked in `expo-secure-store`, because on Android 13 the permission looks denied before asking too. A restored phone cannot read the mark, so it asks again.
-- `expo-notifications` brings permissions that the app does not use, for launcher badges and Google's install referrer. `blockedPermissions` in `app.json` removes them.
+- `expo-notifications` brings permissions that the app does not use, for launcher badges, Google's install referrer and remote notifications. `blockedPermissions` in `app.json` removes them.
 
 ## Security
 
