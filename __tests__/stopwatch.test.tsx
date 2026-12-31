@@ -419,6 +419,23 @@ it('keeps the notification when the connection returns in the background', async
   expect(savedResults()[0]).toEqual({ duration_seconds: 60, weight: null });
 });
 
+it('ignores a press on the rest that takes the place of the stopwatch in the list', async () => {
+  await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await press('Volver');
+  await wait(58);
+  expect(screen.getByRole('button', { name: 'Saltar descanso' })).toBeOnTheScreen();
+  // Meant for "Ver", which was there until now.
+  await tap('Saltar descanso');
+  await wait(1);
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+
+  await press('Saltar descanso');
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+});
+
 it('shows the stopwatch in the list and in other exercises', async () => {
   await openWorkout([
     { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
@@ -449,7 +466,7 @@ it('shows the stopwatch in the list and in other exercises', async () => {
   expect(screen.getByRole('header', { name: 'Elige un ejercicio' })).toBeOnTheScreen();
 
   // The set is also saved from the other screens.
-  await wait(54);
+  await wait(55);
   expect(screen.queryByText('Cronómetro')).not.toBeOnTheScreen();
   expect(
     screen.getByRole('button', { name: 'Plancha, 1 de 2 series, En curso' }),

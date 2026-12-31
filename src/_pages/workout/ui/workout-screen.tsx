@@ -33,7 +33,11 @@ export function WorkoutScreen() {
   const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
   const restTimer = useRestTimer({ workoutId: id, onChanged: loadWorkout });
-  const stopwatchControls = useStopwatch({ workoutId: id, workout, onChanged: loadWorkout });
+  const stopwatchControls = useStopwatch({
+    workoutId: id,
+    workout,
+    onChanged: loadChangedStopwatch,
+  });
   const stopwatch = workout?.stopwatch;
   const timedExercise = stopwatch && findExerciseOfSet(workout.exercises, stopwatch.setId);
   const restingExercise = workout?.exercises.find(
@@ -57,6 +61,12 @@ export function WorkoutScreen() {
       pathname: '/workouts/[id]/exercises/[workoutExerciseId]',
       params: { id, workoutExerciseId },
     });
+  }
+
+  // At its end the rest can take its place, so a tap on it would skip the rest.
+  async function loadChangedStopwatch() {
+    await loadWorkout();
+    pausePresses();
   }
 
   // The list takes the place of the rest, so a second tap would press what is there.
