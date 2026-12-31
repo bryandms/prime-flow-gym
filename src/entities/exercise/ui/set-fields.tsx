@@ -3,11 +3,11 @@ import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-na
 
 import { ErrorMessage, IconButton, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
-import type { SetsInput, SetsValues } from '../model/sets-schema';
+import type { SetsInput } from '../model/sets-schema';
 import { SetRow } from './set-table';
 
-type SetFieldsProps = {
-  control: Control<SetsInput, unknown, SetsValues>;
+type SetFieldsProps<Values> = {
+  control: Control<SetsInput, unknown, Values>;
   index: number;
   /** When the sets have different units. */
   showsUnit: boolean;
@@ -17,13 +17,13 @@ type SetFieldsProps = {
   onRemove?: () => void;
 };
 
-export function SetFields({
+export function SetFields<Values>({
   control,
   index,
   showsUnit,
   onEdit = (edit) => edit(),
   onRemove,
-}: SetFieldsProps) {
+}: SetFieldsProps<Values>) {
   const position = index + 1;
   const reps = useController({ control, name: `sets.${index}.reps` });
   const weight = useController({ control, name: `sets.${index}.weight` });

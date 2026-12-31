@@ -3,6 +3,7 @@ export {
   EMPTY_SET,
   MAX_REPS,
   MAX_WEIGHT,
+  REPS_MESSAGE,
   setSchema,
   type SetsInput,
   type SetsValues,

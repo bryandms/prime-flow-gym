@@ -52,6 +52,41 @@ it('corrects the reps and weight of a past set', async () => {
   expect(screen.getByText('Corregir este registro no cambia la rutina.')).toBeOnTheScreen();
 });
 
+it('marks a set as done or not done', async () => {
+  await openAppWithRoutine([benchPress, flyes]);
+  await doWorkout([benchPress]);
+  await openPastWorkout();
+  expect(exerciseResults()).toEqual([
+    ['Press de banca', '12 × 20 kg, 10 × 25 kg'],
+    ['Aperturas', 'Sin hacer'],
+  ]);
+
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '', weight: '' });
+  await saveCorrection();
+  expect(exerciseResults()[0]).toEqual(['Press de banca', '10 × 25 kg, 1 serie sin hacer']);
+
+  await openCorrection('Aperturas');
+  expect(shownSets()).toEqual([['', '']]);
+  await writeSet(1, { reps: '14' });
+  await saveCorrection();
+  expect(exerciseResults()).toEqual([
+    ['Press de banca', '10 × 25 kg, 1 serie sin hacer'],
+    ['Aperturas', '14 reps'],
+  ]);
+
+  await openCorrection('Press de banca');
+  expect(shownSets()).toEqual([
+    ['', ''],
+    ['10', '25'],
+  ]);
+  await press('Volver');
+  await press('Volver');
+  expect(
+    await screen.findByRole('button', { name: /, 2 series, 1 ejercicio sin completar$/ }),
+  ).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');

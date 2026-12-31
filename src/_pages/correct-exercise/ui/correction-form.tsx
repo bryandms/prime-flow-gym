@@ -1,20 +1,26 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useSQLiteContext } from 'expo-sqlite';
+import { useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { SetFields, SetTableHeader, useSetsForm, type SetsValues } from '@/entities/exercise';
+import { SetFields, SetTableHeader, type SetsInput } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { saveCorrections } from '../api/save-corrections';
-import { toSetsInput } from '../model/to-sets-input';
+import { correctionsSchema, type CorrectionsValues } from '../model/corrections-schema';
+import { toCorrectionsInput } from '../model/to-corrections-input';
 
 type CorrectionFormProps = { exercise: WorkoutExercise; onSaved: () => void };
 
 export function CorrectionForm({ exercise, onSaved }: CorrectionFormProps) {
   const database = useSQLiteContext();
-  const { control, handleSubmit } = useSetsForm(toSetsInput(exercise));
+  const { control, handleSubmit } = useForm<SetsInput, unknown, CorrectionsValues>({
+    resolver: zodResolver(correctionsSchema),
+    defaultValues: toCorrectionsInput(exercise),
+  });
 
-  async function saveAndLeave(corrected: SetsValues) {
+  async function saveAndLeave(corrected: CorrectionsValues) {
     await saveCorrections(database, { loaded: exercise, corrected });
     onSaved();
   }
