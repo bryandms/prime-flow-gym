@@ -615,6 +615,34 @@ it('sounds at the end of the set and of its rest, also with the app closed', asy
   expect(countPlayedSounds()).toBe(4);
 });
 
+it('schedules the rest of a set logged by hand only if it ends before the stopwatch', async () => {
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }], rest: '1:30' },
+    { name: 'Remo', type: 'Repeticiones', sets: [{ time: '12' }], rest: '0:15' },
+  ]);
+  const setAlert = { title: 'Serie terminada', body: 'Plancha' };
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await press('Volver');
+
+  // At its end, the stopwatch replaces this rest, so it never ends.
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  expectSounds([{ ...setAlert, secondsLeft: 57 }]);
+  await press('Volver');
+
+  await openExercise('Remo');
+  await press('Completar serie 1');
+  expectSounds([
+    { title: 'Descanso terminado', body: 'Remo', secondsLeft: 14 },
+    { ...setAlert, secondsLeft: 55 },
+  ]);
+  await wait(300);
+  expect(countPlayedSounds()).toBe(2);
+});
+
 it('moves or cancels the sound when pausing, resuming or finishing early', async () => {
   const setAlert = { title: 'Serie terminada', body: 'Plancha' };
   const restAlert = { title: 'Descanso terminado', body: 'Plancha' };
