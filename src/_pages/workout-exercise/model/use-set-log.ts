@@ -8,6 +8,7 @@ import type { WorkoutExercise } from '@/entities/workout';
 
 import { addSet } from '../api/add-set';
 import { removeSet } from '../api/remove-set';
+import { startRest } from '../api/start-rest';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
 import { toSetInput, toSetsInput } from './to-sets-input';
 
@@ -75,8 +76,10 @@ export function useSetLog(
     if (!isValid) return;
 
     const { reps, weight } = setSchema.parse(form.getValues(`sets.${currentIndex}`));
+    const { id } = sets[currentIndex];
     await runSave('save', async () => {
-      await saveSet(database, { id: sets[currentIndex].id, reps, weight });
+      await saveSet(database, { id, reps, weight });
+      await startRest(database, id);
       await onSaved();
       setChosenSetId(undefined);
     });

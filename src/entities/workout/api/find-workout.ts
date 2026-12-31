@@ -31,18 +31,33 @@ export type Workout = {
 /** One that is not in progress. */
 export type FinishedWorkout = Workout & { finishedAt: string };
 
+/** The rest after completing a set of that exercise. */
+export type Rest = { exerciseId: string; endsAt: string };
+
 /** Deleted ones too, so the open screen can say it. */
-export type SavedWorkout = Workout & { deletedAt: string | null };
+export type SavedWorkout = Workout & {
+  deletedAt: string | null;
+  /** Null without one running or ended, and always in a finished workout. */
+  rest: Rest | null;
+};
+
+type SavedWorkoutRow = WorkoutRow &
+  Pick<SavedWorkout, 'deletedAt'> & { restExerciseId: string | null; restEndsAt: string | null };
 
 export async function findWorkout(database: SQLiteDatabase, id: string): Promise<SavedWorkout> {
-  const row = await database.getFirstAsync<WorkoutRow & Pick<SavedWorkout, 'deletedAt'>>(
+  const row = await database.getFirstAsync<SavedWorkoutRow>(
     `SELECT id, routine_name AS routineName, started_at AS startedAt, finished_at AS finishedAt,
-       deleted_at AS deletedAt
+       deleted_at AS deletedAt, rest_exercise_id AS restExerciseId, rest_ends_at AS restEndsAt
      FROM workouts
      WHERE id = ?`,
     [id],
   );
   if (!row) throw new Error('The workout does not exist.');
-  const [workout] = await addExercises(database, [row]);
-  return workout;
+  const { restExerciseId, restEndsAt, ...workoutRow } = row;
+  const [workout] = await addExercises(database, [workoutRow]);
+  const isResting = restExerciseId !== null && restEndsAt !== null && row.finishedAt === null;
+  return {
+    ...workout,
+    rest: isResting ? { exerciseId: restExerciseId, endsAt: restEndsAt } : null,
+  };
 }

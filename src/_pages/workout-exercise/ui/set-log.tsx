@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-
 import {
   PlatesBar,
   countDoneExercises,
-  type Workout,
+  type SavedWorkout,
   type WorkoutExercise,
 } from '@/entities/workout';
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
@@ -13,15 +13,17 @@ import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
 import { useLastResults } from '../model/use-last-results';
 import { useSetLog, type SetLogOptions } from '../model/use-set-log';
 import { LastResultLabel } from './last-result-label';
+import { RestPanel } from './rest-panel';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
 
-type SetLogProps = SetLogOptions & { workout: Workout; exercise: WorkoutExercise };
+type SetLogProps = SetLogOptions & { workout: SavedWorkout; exercise: WorkoutExercise };
 
 export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const router = useRouter();
   const isKeyboardOpen = useIsKeyboardOpen();
   const { name, sets } = exercise;
+  const { rest } = workout;
   const isInProgress = workout.finishedAt === null;
   const doneCount = countDoneExercises(workout.exercises);
   const {
@@ -63,7 +65,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               key={set.id}
               position={index + 1}
               set={set}
-              isCurrent={index === currentIndex}
+              isCurrent={!rest && index === currentIndex}
               canCorrect={isInProgress}
               onPress={() => editUnlessSaving(() => chooseSet(index))}
             />
@@ -88,7 +90,9 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           )}
         </View>
       </ScrollView>
-      {!currentSet ? (
+      {rest ? (
+        <RestPanel rest={rest} />
+      ) : !currentSet ? (
         <Button label="Elegir otro ejercicio" onPress={() => pressButton(() => router.back())} />
       ) : (
         <>

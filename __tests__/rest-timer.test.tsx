@@ -49,13 +49,13 @@ it('changes the rest time in steps of 15 seconds within its limits', async () =>
   expect(shownRest()).toBe('1:30');
   await press('Menos descanso');
   expect(shownRest()).toBe('1:15');
-  for (let presses = 0; presses < 4; presses++) await press('Menos descanso');
+  await pressTimes('Menos descanso', 4);
   expect(shownRest()).toBe('0:15');
   await press('Menos descanso');
   expect(shownRest()).toBe('Sin descanso');
 
   await press('Más descanso');
-  for (let presses = 0; presses < 34; presses++) await press('Más descanso');
+  await pressTimes('Más descanso', 34);
   expect(shownRest()).toBe('10:00');
   await press('Más descanso');
   expect(shownRest()).toBe('10:00');
@@ -112,6 +112,38 @@ it('shows the rest time changed on another device', async () => {
   await waitFor(() => expect(shownRest()).toBe('1:00'));
 });
 
+it('starts the rest when a set is completed', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+
+  await press('Completar serie 1');
+
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  expect(setLabels()).toEqual(['Serie 1, 12 reps, Hecha', 'Serie 2, 12 reps, Pendiente']);
+  expect(screen.queryByRole('button', { name: 'Completar serie 2' })).not.toBeOnTheScreen();
+  await wait(10);
+  expect(screen.getByText('1:19')).toBeOnTheScreen();
+});
+
+type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
+
+/** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
+async function openWorkout(exercises: ExerciseValues[]) {
+  await openNewRoutine();
+  for (const { name, rest, setCount } of exercises) {
+    await openNewExercise(name);
+    for (let count = 1; count < setCount; count++) await press('Agregar serie');
+    if (rest) await press('Más descanso');
+    if (rest === '0:15') await pressTimes('Menos descanso', 5);
+    await press('Listo');
+  }
+  await press('Volver');
+  await press('Iniciar Rutina A');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
 /** Leaves the editor of the routine open. */
 async function openNewRoutine() {
   await renderRouter('./app', { initialUrl: '/' });
@@ -156,6 +188,19 @@ function shownRest() {
 async function press(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name }));
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+async function pressTimes(name: string, times: number) {
+  for (let presses = 0; presses < times; presses++) await press(name);
+}
+
+async function wait(seconds: number) {
+  await act(async () => jest.advanceTimersByTimeAsync(seconds * 1_000));
+}
+
+/** The position, values and status of each set of the open workout, from top to bottom. */
+function setLabels() {
+  return screen.getAllByLabelText(/^Serie \d+, /).map((set) => set.props.accessibilityLabel);
 }
 
 /** Lets the sync that starts when returning end. */

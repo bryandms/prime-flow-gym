@@ -270,7 +270,13 @@ function addExtraSetMark(database: SQLiteDatabase) {
   );
 }
 
-// Null means without rest.
+// Null means without rest. The rest of a workout is not synced: `rest_exercise_id` is the exercise that
+// rests, without a reference because discarding a workout deletes its exercises first.
 function addRestTime(database: SQLiteDatabase) {
-  return database.execAsync('ALTER TABLE routine_exercises ADD COLUMN rest_seconds INTEGER');
+  return database.execAsync(`
+    ALTER TABLE routine_exercises ADD COLUMN rest_seconds INTEGER;
+    ALTER TABLE workout_exercises ADD COLUMN rest_seconds INTEGER;
+    ALTER TABLE workouts ADD COLUMN rest_exercise_id TEXT;
+    ALTER TABLE workouts ADD COLUMN rest_ends_at TEXT;
+  `);
 }

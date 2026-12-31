@@ -4,7 +4,12 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { runInTransaction } from '@/shared/database';
 import type { WeightUnit } from '@/shared/weight';
 
-type PlannedExercise = { id: string; exerciseId: string; name: string };
+type PlannedExercise = {
+  id: string;
+  exerciseId: string;
+  name: string;
+  restSeconds: number | null;
+};
 type PlannedSet = { reps: number; weight: number | null; weightUnit: WeightUnit };
 
 /** Copies the routine as it is now, and returns the id of the workout. */
@@ -34,7 +39,8 @@ export async function startWorkout(database: SQLiteDatabase, routineId: string) 
  */
 function listPlannedExercises(database: SQLiteDatabase, routineId: string) {
   return database.getAllAsync<PlannedExercise>(
-    `SELECT routine_exercises.id, exercises.id AS exerciseId, exercises.name
+    `SELECT routine_exercises.id, exercises.id AS exerciseId, exercises.name,
+       routine_exercises.rest_seconds AS restSeconds
      FROM routine_exercises
      JOIN exercises ON exercises.id = routine_exercises.exercise_id
      WHERE routine_exercises.routine_id = ? AND routine_exercises.deleted_at IS NULL
@@ -62,14 +68,15 @@ async function copyExercise(
   const workoutExerciseId = randomUUID();
   await database.runAsync(
     `INSERT INTO workout_exercises
-       (id, workout_id, exercise_id, name, position, created_at, updated_at)
-     VALUES ($id, $workoutId, $exerciseId, $name, $position, $now, $now)`,
+       (id, workout_id, exercise_id, name, position, rest_seconds, created_at, updated_at)
+     VALUES ($id, $workoutId, $exerciseId, $name, $position, $restSeconds, $now, $now)`,
     {
       $id: workoutExerciseId,
       $workoutId: workoutId,
       $exerciseId: exercise.exerciseId,
       $name: exercise.name,
       $position: position,
+      $restSeconds: exercise.restSeconds,
       $now: now,
     },
   );

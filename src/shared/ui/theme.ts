@@ -27,6 +27,7 @@ export const fontSizes = {
   panelTitle: 34,
   title: 40,
   display: 52,
+  clock: 76,
   hero: 132,
 };
 
