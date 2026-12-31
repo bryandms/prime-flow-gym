@@ -30,7 +30,7 @@ type SetLogProps = SetLogOptions & { workout: SavedWorkout; exercise: WorkoutExe
 export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const router = useRouter();
   const isKeyboardOpen = useIsKeyboardOpen();
-  const { name, sets } = exercise;
+  const { name, type, sets } = exercise;
   const isInProgress = workout.finishedAt === null;
   const doneCount = countDoneExercises(workout.exercises);
   const restTimer = useRestTimer({ workoutId: workout.id, onChanged: options.onSaved });
@@ -92,7 +92,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               onPress={() => pressButton(() => chooseSet(index))}
             />
           ))}
-          {isInProgress && (
+          {isInProgress && type !== 'cardio' && (
             <>
               {failedAction === 'add' && (
                 <ErrorMessage
@@ -135,6 +135,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           <SetFields
             key={currentSet.id}
             form={form}
+            type={type}
             index={currentIndex}
             onEdit={editUnlessSaving}
             onPressStep={pauseAfterSkip.pressUnlessPaused}

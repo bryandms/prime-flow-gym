@@ -1084,6 +1084,7 @@ function backUpExercise() {
   serverExercises.push({
     id: '2',
     name: 'Press de banca',
+    type: 'reps',
     created_at: firstDate,
     updated_at: firstDate,
   });
@@ -1100,6 +1101,7 @@ function backUpExercise() {
     routine_exercise_id: '3',
     position: 1,
     reps: 12,
+    duration_seconds: null,
     weight: 20,
     weight_unit: 'kg',
     ...dates,

@@ -1,11 +1,8 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { addPlannedSet } from '@/entities/exercise';
+import { addPlannedSet, type SetValues } from '@/entities/exercise';
 import { saveWithBackup } from '@/shared/sync';
-import type { WeightUnit } from '@/shared/weight';
-
-type SavedSet = { reps: number; weight: number | null; weightUnit: WeightUnit };
 
 /** Adds a copy in the same position: the removal may be backed up, and a deletion always wins. */
 export async function restoreExercise(database: SQLiteDatabase, removedId: string) {
@@ -21,8 +18,8 @@ export async function restoreExercise(database: SQLiteDatabase, removedId: strin
        WHERE id = $removedId`,
       { $id: routineExerciseId, $removedId: removedId, $now: now },
     );
-    const savedSets = await database.getAllAsync<SavedSet>(
-      `SELECT reps, weight, weight_unit AS weightUnit
+    const savedSets = await database.getAllAsync<SetValues>(
+      `SELECT reps, duration_seconds AS duration, weight, weight_unit AS weightUnit
        FROM planned_sets
        WHERE routine_exercise_id = ? AND deleted_at IS NULL
        ORDER BY position, id`,

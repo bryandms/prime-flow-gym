@@ -6,6 +6,7 @@ export { FooterError } from './footer-error';
 export { FooterMessage } from './footer-message';
 export { IconButton } from './icon-button';
 export { LoadError } from './load-error';
+export { OptionSelector } from './option-selector';
 export { ScreenHeader } from './screen-header';
 export { Snackbar } from './snackbar';
 export { TextField } from './text-field';

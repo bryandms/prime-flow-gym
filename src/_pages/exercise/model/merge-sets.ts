@@ -1,6 +1,4 @@
-import type { SetsInput } from '@/entities/exercise';
-
-type SetInput = SetsInput['sets'][number];
+import type { SetInput, SetsInput } from '@/entities/exercise';
 
 /**
  * The weight that each saved set shows unless the user writes another one, so a different weight on
@@ -52,6 +50,8 @@ export function mergeSets({ previous, shown, unwrittenWeights, incoming }: Merge
       {
         savedId,
         reps: shownSet.reps === previousSet.reps ? incomingSet.reps : shownSet.reps,
+        duration:
+          shownSet.duration === previousSet.duration ? incomingSet.duration : shownSet.duration,
         weight: isWritten(shownSet) ? shownSet.weight : unwrittenWeight,
         weightUnit,
       },

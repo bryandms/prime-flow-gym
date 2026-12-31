@@ -9,7 +9,7 @@ export type {
 } from './api/find-workout';
 export { findWorkoutInProgress } from './api/find-workout-in-progress';
 export { askForAlertPermission, isAlertSoundOn, updateRestAlert } from './api/rest-alert';
-export { countReps } from './model/count-reps';
+export { describeResult } from './model/describe-result';
 export {
   countCompletedSets,
   countDoneExercises,

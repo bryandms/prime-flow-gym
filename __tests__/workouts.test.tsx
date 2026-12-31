@@ -837,6 +837,7 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
         workout_id: serverWorkouts[0].id,
         exercise_id: benchPressId,
         name: 'Press de banca',
+        type: 'reps',
         position: 1,
       },
       {
@@ -845,6 +846,7 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
         workout_id: serverWorkouts[0].id,
         exercise_id: flyesId,
         name: 'Aperturas',
+        type: 'reps',
         position: 2,
       },
     ]),
@@ -853,7 +855,13 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
     (exerciseId) =>
       serverWorkoutExercises.find(({ exercise_id: savedId }) => savedId === exerciseId)!.id,
   );
-  const notDone = { reps: null, weight: null, completed_at: null, corrected_at: null };
+  const notDone = {
+    reps: null,
+    duration_seconds: null,
+    weight: null,
+    completed_at: null,
+    corrected_at: null,
+  };
   expect(serverWorkoutSets).toHaveLength(3);
   expect(serverWorkoutSets).toEqual(
     expect.arrayContaining([
@@ -863,9 +871,11 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
         workout_exercise_id: benchPressCopyId,
         position: 1,
         planned_reps: 12,
+        planned_duration_seconds: null,
         planned_weight: 20,
         weight_unit: 'kg',
         reps: 11,
+        duration_seconds: null,
         weight: 22.5,
         completed_at: expect.stringMatching(/^2026-12-28T10:05:0/),
         corrected_at: null,
@@ -877,6 +887,7 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
         workout_exercise_id: benchPressCopyId,
         position: 2,
         planned_reps: 10,
+        planned_duration_seconds: null,
         planned_weight: 25,
         weight_unit: 'kg',
       },
@@ -887,6 +898,7 @@ it('backs up a workout with its exercises and sets when it finishes', async () =
         workout_exercise_id: flyesCopyId,
         position: 1,
         planned_reps: 15,
+        planned_duration_seconds: null,
         planned_weight: null,
         weight_unit: 'kg',
       },
@@ -1668,6 +1680,8 @@ function backUpWorkoutElsewhere() {
   const plannedSet = {
     ...dates,
     planned_reps: 8,
+    planned_duration_seconds: null,
+    duration_seconds: null,
     planned_weight: 40,
     weight_unit: 'kg',
     corrected_at: null,
@@ -1687,6 +1701,7 @@ function backUpWorkoutElsewhere() {
     workout_id: '10',
     exercise_id: serverExercises[0].id,
     name: 'Sentadilla',
+    type: 'reps',
     position: 1,
   });
   serverWorkoutSets.push(

@@ -30,8 +30,12 @@ An exercise can belong to several routines with a different configuration in eac
 Types and what each set configures:
 
 - **Reps:** expected reps, with optional weight in kg or lb.
-- **Time:** expected duration in seconds or minutes, one or more sets, with optional weight.
-- **Cardio:** a single set with a duration.
+- **Time:** expected duration, one or more sets, with optional weight.
+- **Cardio:** a single set with a duration, without weight.
+
+The type is chosen when creating the exercise and never changes after saving it. Changing it before saving starts the sets again.
+
+Durations are required and always shown as minutes and seconds (`min:s`), from 0:01 to 9:59:59. The user writes only digits: `130` is 1:30. `90` becomes 1:30 when leaving the field.
 
 **To failure** is marked per set, for reps or time, and the result reached is recorded.
 
@@ -47,11 +51,11 @@ Types and what each set configures:
 - See instructions, video, planned sets and overall progress.
 - Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached.
 - Mark sets and exercises as completed.
-- Edit or delete a logged set, and add extra sets. Deleting a logged set leaves it pending. Only extra sets can be removed, and only when they are not done.
+- Edit or delete a logged set, and add extra sets, except to cardio. Deleting a logged set leaves it pending. Only extra sets can be removed, and only when they are not done.
 - Finish the workout even with pending exercises.
 - Discard a workout in progress, for example one started by mistake.
 - Only one workout can be in progress. It must be finished or discarded before starting another.
-- Logging a set takes few steps: planned values come prefilled, and what was done last time is shown as a guide. Weight buttons move in steps of 2.5.
+- Logging a set takes few steps: planned values come prefilled, and what was done last time is shown as a guide. Weight buttons move in steps of 2.5, and time buttons in steps of 5 s, or 1 min for cardio.
 
 ## 5. Rest timer
 
@@ -84,7 +88,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 
 - List past workouts with their date and routine.
 - Detail: exercises, sets, weights, reps, durations, skipped exercises with reasons, and total duration.
-- Finished workouts can be deleted, or corrected to fix mistakes: the reps and weight of each set, or whether it was done. The unit cannot be changed. This never changes the routine.
+- Finished workouts can be deleted, or corrected to fix mistakes: the reps or time and the weight of each set, or whether it was done. The unit cannot be changed. This never changes the routine.
 - Later changes to a routine never alter past workouts.
 
 ## 10. Offline and sync
@@ -92,7 +96,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - Every action works without internet and is saved on the device immediately.
 - Pending changes sync when the connection returns, without duplicates.
 - Changes made on another device appear when opening the app, when returning to it and when the connection returns, also on the screen that is open, without losing what the user is writing.
-- If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps, weight and unit.
+- If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps or time, weight and unit.
 - If the open routine, exercise or past workout was deleted on another device, the screen says so.
 - Workouts sync when finished. A workout in progress exists only on its device.
 

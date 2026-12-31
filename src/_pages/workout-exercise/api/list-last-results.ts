@@ -1,19 +1,17 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { WeightUnit } from '@/shared/weight';
+import type { SetValues } from '@/entities/exercise';
 
-export type LastResult = {
+export type LastResult = SetValues & {
   /** The set of the open workout with the same position. */
   setId: string;
-  reps: number;
-  weight: number | null;
-  weightUnit: WeightUnit;
 };
 
 /** What was done in each set, in the last finished workout with at least one set of the exercise. */
 export function listLastResults(database: SQLiteDatabase, workoutExerciseId: string) {
   return database.getAllAsync<LastResult>(
-    `SELECT open_sets.id AS setId, last_sets.reps, last_sets.weight,
+    `SELECT open_sets.id AS setId, last_sets.reps,
+       last_sets.duration_seconds AS duration, last_sets.weight,
        last_sets.weight_unit AS weightUnit
      FROM workout_sets AS open_sets
      JOIN workout_sets AS last_sets ON last_sets.position = open_sets.position

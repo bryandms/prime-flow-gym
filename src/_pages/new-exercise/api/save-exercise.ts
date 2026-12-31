@@ -2,14 +2,15 @@ import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { addPlannedSet, type SetsValues } from '@/entities/exercise';
+import type { ExerciseType } from '@/shared/exercise-type';
 import { saveWithBackup } from '@/shared/sync';
 
-type NewExercise = SetsValues & { routineId: string; name: string };
+type NewExercise = SetsValues & { routineId: string; name: string; type: ExerciseType };
 
 /** Saves the exercise at the end of the routine. */
 export async function saveExercise(
   database: SQLiteDatabase,
-  { routineId, name, sets, restSeconds }: NewExercise,
+  { routineId, name, type, sets, restSeconds }: NewExercise,
 ) {
   const exerciseId = randomUUID();
   const routineExerciseId = randomUUID();
@@ -18,8 +19,9 @@ export async function saveExercise(
 
   await saveWithBackup(database, async () => {
     await database.runAsync(
-      'INSERT INTO exercises (id, name, created_at, updated_at) VALUES ($id, $name, $now, $now)',
-      { $id: exerciseId, $name: name, $now: now },
+      `INSERT INTO exercises (id, name, type, created_at, updated_at)
+       VALUES ($id, $name, $type, $now, $now)`,
+      { $id: exerciseId, $name: name, $type: type, $now: now },
     );
     await database.runAsync(
       `INSERT INTO routine_exercises

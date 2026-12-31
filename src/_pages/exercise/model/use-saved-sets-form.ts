@@ -13,7 +13,7 @@ import { toSetsInput } from './to-sets-input';
  * and `version` is how many times the form was replaced.
  */
 export function useSavedSetsForm(exercise: SavedExercise) {
-  const form = useSetsForm(toSetsInput(exercise));
+  const form = useSetsForm(exercise.type, toSetsInput(exercise));
   const loadedExercise = useRef(exercise);
   const unwrittenWeights = useRef(listWeights(toSetsInput(exercise)));
   const [version, setVersion] = useState(0);

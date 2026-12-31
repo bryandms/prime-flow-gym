@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 
 import type { SetsInput } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 
-import { correctionsSchema, type CorrectionsValues } from './corrections-schema';
+import { createCorrectionsSchema, type CorrectionsValues } from './corrections-schema';
 import { toCorrectionsInput } from './to-corrections-input';
 
 /**
@@ -13,8 +13,12 @@ import { toCorrectionsInput } from './to-corrections-input';
  * user did not write show the changes. `loadedExercise` is the version that the form changes.
  */
 export function useCorrectionForm(exercise: WorkoutExercise) {
+  const resolver = useMemo(
+    () => zodResolver(createCorrectionsSchema(exercise.type)),
+    [exercise.type],
+  );
   const form = useForm<SetsInput, unknown, CorrectionsValues>({
-    resolver: zodResolver(correctionsSchema),
+    resolver,
     defaultValues: toCorrectionsInput(exercise),
   });
   const loadedExercise = useRef(exercise);
@@ -28,7 +32,7 @@ export function useCorrectionForm(exercise: WorkoutExercise) {
 
     const previous = toCorrectionsInput(loadedExercise.current);
     toCorrectionsInput(exercise).sets.forEach((incomingSet, index) => {
-      for (const field of ['reps', 'weight'] as const) {
+      for (const field of ['reps', 'duration', 'weight'] as const) {
         const name = `sets.${index}.${field}` as const;
         const isWritten = getValues(name) !== previous.sets[index][field];
         if (!isWritten) setValue(name, incomingSet[field]);

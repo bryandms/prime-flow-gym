@@ -18,7 +18,12 @@ const routine = {
   deleted_at: null,
   ...dates,
 };
-const exercise = { id: '00000000-0000-4000-8000-00000000000b', name: 'Press de banca', ...dates };
+const exercise = {
+  id: '00000000-0000-4000-8000-00000000000b',
+  name: 'Press de banca',
+  type: 'reps',
+  ...dates,
+};
 const routineExercise = {
   id: '00000000-0000-4000-8000-00000000000c',
   routine_id: routine.id,
@@ -34,6 +39,7 @@ const firstSet = {
   routine_exercise_id: routineExercise.id,
   position: 1,
   reps: 12,
+  duration_seconds: null,
   weight: 22.5,
   weight_unit: 'lb',
   deleted_at: null,
@@ -68,6 +74,7 @@ const workoutExercise = {
   workout_id: workout.id,
   exercise_id: exercise.id,
   name: 'Press de banca',
+  type: 'reps',
   position: 1,
   ...dates,
 };
@@ -76,9 +83,11 @@ const completedSet = {
   workout_exercise_id: workoutExercise.id,
   position: 1,
   planned_reps: 12,
+  planned_duration_seconds: null,
   planned_weight: 22.5,
   weight_unit: 'lb',
   reps: 11,
+  duration_seconds: null,
   weight: 25,
   completed_at: '2026-01-01T10:05:00.000Z',
   corrected_at: null,
@@ -100,6 +109,34 @@ const changesWithWorkout = {
   workouts: [workout],
   workout_exercises: [workoutExercise],
   workout_sets: [completedSet, pendingSet],
+};
+
+const timedExercise = { ...exercise, name: 'Plancha', type: 'time' };
+const cardioExercise = {
+  ...exercise,
+  id: '00000000-0000-4000-8000-000000000051',
+  name: 'Caminadora',
+  type: 'cardio',
+};
+const timedSet = { ...firstSet, reps: null, duration_seconds: 60 };
+const timedWorkoutExercise = { ...workoutExercise, name: 'Plancha', type: 'time' };
+const loggedTime = {
+  ...completedSet,
+  planned_reps: null,
+  planned_duration_seconds: 60,
+  reps: null,
+  duration_seconds: 52,
+};
+const pendingTime = { ...pendingSet, planned_reps: null, planned_duration_seconds: 45 };
+
+const timedChanges = {
+  routines: [routine],
+  exercises: [timedExercise, cardioExercise],
+  routine_exercises: [routineExercise],
+  planned_sets: [timedSet],
+  workouts: [workout],
+  workout_exercises: [timedWorkoutExercise],
+  workout_sets: [loggedTime, pendingTime],
 };
 
 /** What the apps from before each set had its own unit upload. */
@@ -211,7 +248,7 @@ it('returns every row of the user, beyond 1_000', async () => {
     planned_sets: manySets,
   });
 
-  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v6(0) AS reply');
+  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v7(0) AS reply');
 
   // One value in one row, which the row limit of Supabase cannot cut.
   expect(replies).toHaveLength(1);
@@ -798,11 +835,16 @@ it('still accepts changes from the app without workouts in the backup', async ()
       { ...routine, ...serverDates },
       { ...newRoutine, ...serverDates },
     ]),
-    exercises: [{ ...exercise, ...serverDates }],
+    exercises: [withoutTypes({ ...exercise, ...serverDates })],
     routine_exercises: [{ ...routineExerciseWithoutRest, ...serverDates }],
     planned_sets: expect.arrayContaining([
-      { ...firstSet, ...serverDates, reps: 8, updated_at: '2026-01-02T00:00:00+00:00' },
-      { ...secondSet, ...serverDates },
+      withoutTypes({
+        ...firstSet,
+        ...serverDates,
+        reps: 8,
+        updated_at: '2026-01-02T00:00:00+00:00',
+      }),
+      withoutTypes({ ...secondSet, ...serverDates }),
     ]),
   });
 });
@@ -810,7 +852,7 @@ it('still accepts changes from the app without workouts in the backup', async ()
 it('still accepts changes from the previous app', async () => {
   const { deleted_at: _deletedAt, ...workoutOfPreviousApp } = workout;
   const [completedSetOfPreviousApp, pendingSetOfPreviousApp] = [completedSet, pendingSet].map(
-    ({ corrected_at: _correctedAt, ...set }) => set,
+    ({ corrected_at: _correctedAt, ...set }) => withoutTypes(set),
   );
   const batchOfPreviousApp = {
     ...changesWithWorkout,
@@ -842,7 +884,7 @@ it('still accepts changes from the previous app', async () => {
   expect(reply).toEqual({
     cursor: expect.any(Number),
     routines: [{ ...routine, ...serverDates }],
-    exercises: [{ ...exercise, ...serverDates }],
+    exercises: [withoutTypes({ ...exercise, ...serverDates })],
     routine_exercises: [{ ...routineExerciseWithoutRest, ...serverDates }],
     planned_sets: expect.any(Array),
     // It does not know deletions, so it keeps showing the workout.
@@ -855,7 +897,7 @@ it('still accepts changes from the previous app', async () => {
         updated_at: laterServerDate,
       },
     ],
-    workout_exercises: [{ ...workoutExercise, ...serverDates }],
+    workout_exercises: [withoutTypes({ ...workoutExercise, ...serverDates })],
     workout_sets: expect.arrayContaining([
       {
         ...completedSetOfPreviousApp,
@@ -1112,6 +1154,141 @@ it('keeps the rest time when an older app changes the exercise', async () => {
   expect(reply).toMatchObject({ routine_exercises: [{ ...routineExerciseWithoutRest, ...edit }] });
 });
 
+it('saves and returns types and times', async () => {
+  await pushChanges(users.owner, timedChanges);
+
+  expect(await pullChanges(users.owner, 0)).toEqual({
+    ...noChanges,
+    cursor: expect.any(Number),
+    routines: [{ ...routine, ...serverDates }],
+    exercises: expect.arrayContaining([
+      { ...timedExercise, ...serverDates },
+      { ...cardioExercise, ...serverDates },
+    ]),
+    routine_exercises: [{ ...routineExercise, ...serverDates }],
+    planned_sets: [{ ...timedSet, ...serverDates }],
+    workouts: [expect.objectContaining({ id: workout.id })],
+    workout_exercises: [{ ...timedWorkoutExercise, ...serverDates }],
+    workout_sets: expect.arrayContaining([
+      { ...loggedTime, ...serverDates, completed_at: '2026-01-01T10:05:00+00:00' },
+      { ...pendingTime, ...serverDates },
+    ]),
+  });
+});
+
+it('keeps the newest time, and a deletion always wins', async () => {
+  const newestDate = '2026-01-03T00:00:00.000Z';
+  const olderDate = '2026-01-02T00:00:00.000Z';
+  await pushChanges(users.owner, timedChanges);
+
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...timedSet, duration_seconds: 90, updated_at: newestDate }],
+    workout_sets: [correct(loggedTime, { duration_seconds: 58 }, newestDate)],
+  });
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...timedSet, duration_seconds: 30, updated_at: olderDate }],
+    workout_sets: [correct(loggedTime, { duration_seconds: 10 }, olderDate)],
+  });
+  expect(await readTimes()).toEqual([{ planned: 90, done: 58, is_deleted: false }]);
+
+  // Its date is older than the one of the saved row: a deletion does not depend on it.
+  const deletion = { updated_at: olderDate, deleted_at: olderDate };
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...timedSet, duration_seconds: 45, ...deletion }],
+  });
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...timedSet, duration_seconds: 120, updated_at: '2026-01-04T00:00:00.000Z' }],
+  });
+  expect(await readTimes()).toEqual([{ planned: 45, done: 58, is_deleted: true }]);
+});
+
+it('rejects a set without reps or time, or with both', async () => {
+  const invalidPlans = [
+    { reps: null, duration_seconds: null },
+    { reps: 12, duration_seconds: 60 },
+    { reps: null, duration_seconds: 0 },
+    { reps: null, duration_seconds: 36_000 },
+  ];
+  for (const plan of invalidPlans) {
+    await expect(
+      pushChanges(users.owner, { ...timedChanges, planned_sets: [{ ...timedSet, ...plan }] }),
+    ).rejects.toThrow('check constraint');
+  }
+
+  const invalidSets = [
+    { ...loggedTime, planned_duration_seconds: null },
+    { ...loggedTime, planned_reps: 12 },
+    { ...loggedTime, duration_seconds: null },
+    { ...loggedTime, reps: 12 },
+    { ...loggedTime, duration_seconds: 0 },
+    { ...loggedTime, planned_duration_seconds: 36_000 },
+    { ...pendingTime, duration_seconds: 45 },
+  ];
+  for (const invalidSet of invalidSets) {
+    await expect(
+      pushChanges(users.owner, { ...timedChanges, workout_sets: [invalidSet] }),
+    ).rejects.toThrow('check constraint');
+  }
+  await expect(
+    pushChanges(users.owner, {
+      ...timedChanges,
+      exercises: [timedExercise, { ...cardioExercise, type: 'distance' }],
+    }),
+  ).rejects.toThrow('check constraint');
+  expect(await runSql('SELECT id FROM gym.routines')).toEqual([]);
+
+  const longestSet = { ...timedSet, duration_seconds: 35_999 };
+  await pushChanges(users.owner, { ...timedChanges, planned_sets: [longestSet] });
+  expect(await readTimes()).toEqual([{ planned: 35_999, done: 52, is_deleted: false }]);
+});
+
+it('accepts changes from the previous app', async () => {
+  const batchOfPreviousApp = Object.fromEntries(
+    Object.entries(changesWithWorkout).map(([table, rows]) => [table, rows.map(withoutTypes)]),
+  );
+  const pushAsPreviousApp = (batch: object) =>
+    runAsUser(users.owner, 'SELECT gym.push_changes_v6(changes => $1)', [JSON.stringify(batch)]);
+  const previousReply = 'SELECT gym.pull_changes_v6(previous_cursor => 0) AS reply';
+
+  await pushAsPreviousApp(batchOfPreviousApp);
+  expect(await pullChanges(users.owner, 0)).toMatchObject({
+    exercises: [{ id: exercise.id, type: 'reps' }],
+    workout_exercises: [{ id: workoutExercise.id, type: 'reps' }],
+  });
+  const [{ reply }] = await runAsUser(users.owner, previousReply);
+  expect(reply).toMatchObject({
+    exercises: [withoutTypes({ ...exercise, ...serverDates })],
+    planned_sets: expect.arrayContaining([withoutTypes({ ...firstSet, ...serverDates })]),
+  });
+
+  // It cannot save a timed exercise that already exists, but what it changes is still uploaded.
+  const laterDate = '2026-01-02T00:00:00.000Z';
+  const newTimedSet = { ...timedSet, id: '00000000-0000-4000-8000-000000000052' };
+  await pushChanges(users.owner, { ...noChanges, planned_sets: [newTimedSet] });
+  await pushAsPreviousApp({
+    ...noChanges,
+    planned_sets: [withoutTypes({ ...firstSet, reps: 8, updated_at: laterDate })],
+    workout_sets: [withoutTypes(correct(completedSet, { reps: 9 }, laterDate))],
+  });
+
+  const { planned_sets: plannedSets, workout_sets: workoutSets } = await pullChanges(
+    users.owner,
+    0,
+  );
+  expect(plannedSets).toHaveLength(3);
+  expect(plannedSets).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: firstSet.id, reps: 8, duration_seconds: null }),
+      expect.objectContaining({ id: newTimedSet.id, reps: null, duration_seconds: 60 }),
+    ]),
+  );
+  expect(workoutSets).toContainEqual(expect.objectContaining({ id: completedSet.id, reps: 9 }));
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -1126,12 +1303,26 @@ it('does not return the changes of another user', async () => {
   expect(ownerRows.routines.map(({ id }) => id)).toEqual([routine.id]);
 });
 
+function readTimes() {
+  return runSql(`
+    SELECT planned_sets.duration_seconds AS planned, workout_sets.duration_seconds AS done,
+      planned_sets.deleted_at IS NOT NULL AS is_deleted
+    FROM gym.planned_sets JOIN gym.workout_sets ON workout_sets.id = '${loggedTime.id}'
+  `);
+}
+
+/** As the apps from before timed exercises write and read it. */
+function withoutTypes(row: object) {
+  const newColumns = ['type', 'duration_seconds', 'planned_duration_seconds'];
+  return Object.fromEntries(Object.entries(row).filter(([column]) => !newColumns.includes(column)));
+}
+
 function correct(set: object, result: object, date: string) {
   return { ...set, ...result, updated_at: date, corrected_at: date };
 }
 
 function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v6(changes => $1)', [JSON.stringify(batch)]);
+  return runAsUser(userId, 'SELECT gym.push_changes_v7(changes => $1)', [JSON.stringify(batch)]);
 }
 
 function pushRest(change: object) {
@@ -1162,7 +1353,7 @@ type Download = typeof changesWithWorkout & { cursor: number };
 async function pullChanges(userId: string, previousCursor: number) {
   const [{ reply }] = await runAsUser(
     userId,
-    'SELECT gym.pull_changes_v6(previous_cursor => $1) AS reply',
+    'SELECT gym.pull_changes_v7(previous_cursor => $1) AS reply',
     [previousCursor],
   );
   return reply as Download;

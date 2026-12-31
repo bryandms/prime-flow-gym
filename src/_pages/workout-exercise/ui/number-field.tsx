@@ -3,18 +3,25 @@ import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } fro
 
 import { colors, fonts, fontSizes, opacities, radii, spacing } from '@/shared/ui';
 
-type NumberFieldProps = Omit<TextInputProps, 'onBlur' | 'onFocus' | 'style'> & {
+type NumberFieldProps = Omit<TextInputProps, 'onFocus' | 'style'> & {
   unit: string;
+  /** What − and + change. */
+  name: string;
   hasError: boolean;
+  /** For a value that does not fit in the usual size. */
+  hasSmallText?: boolean;
   onDecrease: () => void;
   onIncrease: () => void;
 };
 
 export function NumberField({
   unit,
+  name,
   hasError,
+  hasSmallText = false,
   onDecrease,
   onIncrease,
+  onBlur,
   ...inputProps
 }: NumberFieldProps) {
   const [isFocused, setIsFocused] = useState(false);
@@ -25,19 +32,23 @@ export function NumberField({
         {unit}
       </Text>
       <View style={styles.controls}>
-        <StepButton label={`Menos ${unit}`} symbol="−" onPress={onDecrease} />
+        <StepButton label={`Menos ${name}`} symbol="−" onPress={onDecrease} />
         <TextInput
           {...inputProps}
-          onBlur={() => setIsFocused(false)}
+          onBlur={(event) => {
+            setIsFocused(false);
+            onBlur?.(event);
+          }}
           onFocus={() => setIsFocused(true)}
           selectTextOnFocus
           style={[
             styles.input,
+            hasSmallText && styles.smallInput,
             isFocused && styles.focusedInput,
             hasError && styles.inputWithError,
           ]}
         />
-        <StepButton label={`Más ${unit}`} symbol="+" onPress={onIncrease} />
+        <StepButton label={`Más ${name}`} symbol="+" onPress={onIncrease} />
       </View>
     </View>
   );
@@ -91,6 +102,9 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.heading,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  smallInput: {
+    fontSize: fontSizes.body,
   },
   inputWithError: {
     borderColor: colors.error,

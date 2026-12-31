@@ -9,7 +9,7 @@ type DeletableRow = ServerRow & { deleted_at: string | null };
 
 type ServerRoutine = DeletableRow & { name: string; is_available: boolean };
 
-type ServerExercise = ServerRow & { name: string };
+type ServerExercise = ServerRow & { name: string; type: string };
 
 type ServerRoutineExercise = DeletableRow & {
   routine_id: string;
@@ -21,7 +21,8 @@ type ServerRoutineExercise = DeletableRow & {
 type ServerPlannedSet = DeletableRow & {
   routine_exercise_id: string;
   position: number;
-  reps: number;
+  reps: number | null;
+  duration_seconds: number | null;
   weight: number | null;
   weight_unit: string;
 };
@@ -37,16 +38,19 @@ type ServerWorkoutExercise = ServerRow & {
   workout_id: string;
   exercise_id: string;
   name: string;
+  type: string;
   position: number;
 };
 
 type ServerWorkoutSet = ServerRow & {
   workout_exercise_id: string;
   position: number;
-  planned_reps: number;
+  planned_reps: number | null;
+  planned_duration_seconds: number | null;
   planned_weight: number | null;
   weight_unit: string;
   reps: number | null;
+  duration_seconds: number | null;
   weight: number | null;
   completed_at: string | null;
   corrected_at: string | null;
@@ -96,8 +100,8 @@ export function startSupabaseServer() {
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/rpc/push_changes_v6') return receiveChanges(request);
-    if (pathname === '/rest/v1/rpc/pull_changes_v6') return sendChanges(request);
+    if (pathname === '/rest/v1/rpc/push_changes_v7') return receiveChanges(request);
+    if (pathname === '/rest/v1/rpc/pull_changes_v7') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -138,7 +142,7 @@ function renewSession(request?: RequestInit) {
 }
 
 /**
- * Follows the rules of `gym.push_changes_v6`: everything is saved or nothing is. The newest version
+ * Follows the rules of `gym.push_changes_v7`: everything is saved or nothing is. The newest version
  * of each row wins, and its deletion always wins. The names of exercises and the workouts are only
  * added, except the deletion of a workout and the corrections of its sets, where the newest one wins.
  * Only finished workouts are accepted.
@@ -162,7 +166,14 @@ function receiveChanges(request?: RequestInit) {
   const hasRestOutOfRange = changes.routine_exercises.some(
     ({ rest_seconds: rest }) => rest !== null && (rest < 15 || rest > 600),
   );
-  if (hasRestOutOfRange) {
+  const hasInvalidResult =
+    changes.planned_sets.some((set) => countValues(set.reps, set.duration_seconds) !== 1) ||
+    changes.workout_sets.some(
+      (set) =>
+        countValues(set.planned_reps, set.planned_duration_seconds) !== 1 ||
+        countValues(set.reps, set.duration_seconds) !== countValues(set.completed_at),
+    );
+  if (hasRestOutOfRange || hasInvalidResult) {
     return respond(400, { code: '23514', message: 'violates check constraint' });
   }
 
@@ -176,6 +187,10 @@ function receiveChanges(request?: RequestInit) {
   addMissingRows(serverWorkoutSets, changes.workout_sets);
   saveNewestCorrections(changes.workout_sets);
   return new Response(null, { status: 204 });
+}
+
+function countValues(...values: unknown[]) {
+  return values.filter((value) => value !== null).length;
 }
 
 function hasMissingParent(changes: Changes) {
@@ -215,11 +230,19 @@ function saveDeletions(savedRows: DeletableRow[], changes: DeletableRow[]) {
 }
 
 function saveNewestCorrections(changes: ServerWorkoutSet[]) {
-  for (const { id, reps, weight, completed_at, corrected_at, updated_at } of changes) {
+  for (const change of changes) {
+    const { id, reps, duration_seconds, weight, completed_at, corrected_at, updated_at } = change;
     const savedSet = serverWorkoutSets.find((set) => set.id === id)!;
     const savedDate = savedSet.corrected_at ? Date.parse(savedSet.corrected_at) : -Infinity;
     if (corrected_at && Date.parse(corrected_at) > savedDate) {
-      Object.assign(savedSet, { reps, weight, completed_at, corrected_at, updated_at });
+      Object.assign(savedSet, {
+        reps,
+        duration_seconds,
+        weight,
+        completed_at,
+        corrected_at,
+        updated_at,
+      });
     }
   }
 }
@@ -238,7 +261,7 @@ function replaces(change: DeletableRow, savedRow: DeletableRow) {
   return Date.parse(change.updated_at) > Date.parse(savedRow.updated_at);
 }
 
-/** Like `gym.pull_changes_v6`, replies with the rows changed after the cursor, in no order. */
+/** Like `gym.pull_changes_v7`, replies with the rows changed after the cursor, in no order. */
 function sendChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
@@ -311,7 +334,7 @@ export function countDownloads() {
 }
 
 function isDownload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/pull_changes_v6');
+  return String(address).includes('/rest/v1/rpc/pull_changes_v7');
 }
 
 /** The rows the last download returned. */
@@ -343,7 +366,7 @@ function readUploads(): Changes[] {
 }
 
 function isUpload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/push_changes_v6');
+  return String(address).includes('/rest/v1/rpc/push_changes_v7');
 }
 
 export function countSignInRequests() {

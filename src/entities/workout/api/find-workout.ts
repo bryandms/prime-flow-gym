@@ -1,23 +1,33 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import type { ExerciseType } from '@/shared/exercise-type';
 import type { WeightUnit } from '@/shared/weight';
 
 import { addExercises, type WorkoutRow } from './add-exercises';
 
 export type WorkoutSet = {
   id: string;
-  plannedReps: number;
+  /** Null in an exercise measured in time, like `reps`. */
+  plannedReps: number | null;
+  /** In seconds. Null in an exercise measured in reps, like `duration`. */
+  plannedDuration: number | null;
   plannedWeight: number | null;
   weightUnit: WeightUnit;
   /** Null until the set is completed. The weight can also be null then. */
   reps: number | null;
+  duration: number | null;
   weight: number | null;
   completedAt: string | null;
   /** Added during the workout, on this device. */
   isExtra: boolean;
 };
 
-export type WorkoutExercise = { id: string; name: string; sets: WorkoutSet[] };
+export type WorkoutExercise = {
+  id: string;
+  name: string;
+  type: ExerciseType;
+  sets: WorkoutSet[];
+};
 
 export type Workout = {
   id: string;

@@ -3,14 +3,14 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { useFieldArray } from 'react-hook-form';
 
-import { setSchema, useSetsForm } from '@/entities/exercise';
+import { findResultField, setSchemas, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 import { usePressPause } from '@/shared/ui';
 
 import { addSet } from '../api/add-set';
 import { removeSet } from '../api/remove-set';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
-import { toSetInput, toSetsInput } from './to-sets-input';
+import { toLoggedSetInput, toSetsInput } from './to-sets-input';
 
 /** What can fail. Correcting a set or marking it as not done also saves it. */
 type SetAction = 'save' | 'add' | 'remove';
@@ -31,11 +31,11 @@ type SetLogEvents = SetLogOptions & {
  * completed set always opens with what was logged.
  */
 export function useSetLog(
-  { id: exerciseId, sets }: WorkoutExercise,
+  { id: exerciseId, type, sets }: WorkoutExercise,
   { isSaving, onSavingChange, onSaved, onCompleted }: SetLogEvents,
 ) {
   const database = useSQLiteContext();
-  const form = useSetsForm(toSetsInput(sets));
+  const form = useSetsForm(type, toSetsInput(sets));
   const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
   const [chosenSetId, setChosenSetId] = useState<string>();
   const [failedAction, setFailedAction] = useState<SetAction>();
@@ -65,21 +65,23 @@ export function useSetLog(
   }
 
   function showLoggedValues(index: number) {
-    form.setValue(`sets.${index}`, toSetInput(sets[index]));
+    form.setValue(`sets.${index}`, toLoggedSetInput(sets[index]));
     form.clearErrors(`sets.${index}`);
   }
 
   async function saveCurrentSet() {
     const isValid = await form.trigger([
-      `sets.${currentIndex}.reps`,
+      `sets.${currentIndex}.${findResultField(type)}`,
       `sets.${currentIndex}.weight`,
     ]);
     if (!isValid) return;
 
-    const { reps, weight } = setSchema.parse(form.getValues(`sets.${currentIndex}`));
+    const { reps, duration, weight } = setSchemas[type].parse(
+      form.getValues(`sets.${currentIndex}`),
+    );
     const { id, completedAt } = sets[currentIndex];
     await runSave('save', async () => {
-      await saveSet(database, { id, reps, weight });
+      await saveSet(database, { id, reps, duration, weight });
       if (completedAt === null) await onCompleted(id);
       await onSaved();
       setChosenSetId(undefined);
@@ -98,7 +100,7 @@ export function useSetLog(
   function addExtraSet() {
     return runSave('add', async () => {
       const id = await addSet(database, exerciseId);
-      append(toSetInput(sets[sets.length - 1]));
+      append(toLoggedSetInput(sets[sets.length - 1]));
       await onSaved();
       setChosenSetId(id);
     });

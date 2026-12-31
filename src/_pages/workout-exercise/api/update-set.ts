@@ -1,20 +1,25 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import type { WorkoutSet } from '@/entities/workout';
 import { runInTransaction } from '@/shared/database';
 
-type LoggedSet = { id: string; reps: number; weight: number | null };
+type LoggedSet = Pick<WorkoutSet, 'id' | 'reps' | 'duration' | 'weight'>;
 
 /** Completes the set, or corrects it if it already was, without changing when it was done. */
-export function saveSet(database: SQLiteDatabase, { id, reps, weight }: LoggedSet) {
+export function saveSet(database: SQLiteDatabase, { id, reps, duration, weight }: LoggedSet) {
   return updateSet(database, {
     id,
-    values: 'reps = $reps, weight = $weight, completed_at = coalesce(completed_at, $now)',
-    parameters: { $reps: reps, $weight: weight },
+    values: `reps = $reps, duration_seconds = $duration, weight = $weight,
+      completed_at = coalesce(completed_at, $now)`,
+    parameters: { $reps: reps, $duration: duration, $weight: weight },
   });
 }
 
 export function markSetAsNotDone(database: SQLiteDatabase, id: string) {
-  return updateSet(database, { id, values: 'reps = NULL, weight = NULL, completed_at = NULL' });
+  return updateSet(database, {
+    id,
+    values: 'reps = NULL, duration_seconds = NULL, weight = NULL, completed_at = NULL',
+  });
 }
 
 type SetUpdate = { id: string; values: string; parameters?: Record<string, number | null> };

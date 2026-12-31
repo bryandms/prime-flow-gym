@@ -2,7 +2,7 @@ import { usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { SetFields, SetTableHeader } from '@/entities/exercise';
+import { CardioFields, SetFields, SetTableHeader } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
@@ -14,6 +14,7 @@ type CorrectionFormProps = { exercise: WorkoutExercise; onSaved: () => void };
 
 export function CorrectionForm({ exercise, onSaved }: CorrectionFormProps) {
   const database = useSQLiteContext();
+  const { type } = exercise;
   const { form, loadedExercise, isSaving } = useCorrectionForm(exercise);
   const {
     control,
@@ -40,7 +41,7 @@ export function CorrectionForm({ exercise, onSaved }: CorrectionFormProps) {
     if (isSaving) return;
 
     edit();
-    // The error of the reps can depend on the weight.
+    // The error of the reps or the time can depend on the weight.
     if (isSubmitted) trigger('sets');
   }
 
@@ -57,16 +58,23 @@ export function CorrectionForm({ exercise, onSaved }: CorrectionFormProps) {
           </Text>
           <Text style={styles.hint}>Deja vacías las series que no hiciste.</Text>
         </View>
-        <SetTableHeader hasActions={false} />
-        {exercise.sets.map((set, index) => (
-          <SetFields
-            key={set.id}
-            control={control}
-            index={index}
-            showsUnit
-            onEdit={editUnlessSaving}
-          />
-        ))}
+        {type === 'cardio' ? (
+          <CardioFields control={control} onEdit={editUnlessSaving} />
+        ) : (
+          <>
+            <SetTableHeader type={type} hasActions={false} />
+            {exercise.sets.map((set, index) => (
+              <SetFields
+                key={set.id}
+                control={control}
+                type={type}
+                index={index}
+                showsUnit
+                onEdit={editUnlessSaving}
+              />
+            ))}
+          </>
+        )}
       </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
       <Button

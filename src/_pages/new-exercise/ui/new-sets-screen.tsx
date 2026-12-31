@@ -12,7 +12,7 @@ import { useExerciseDraft } from '../model/exercise-draft';
 export function NewSetsScreen() {
   const router = useRouter();
   const database = useSQLiteContext();
-  const { routineId, routineName, name, setsForm } = useExerciseDraft();
+  const { routineId, routineName, name, type, setsForm } = useExerciseDraft();
 
   // Only a link opens this screen without a name.
   if (name === '') {
@@ -26,8 +26,9 @@ export function NewSetsScreen() {
       <ScreenHeader title={routineName} onBack={() => router.back()} />
       <SetsForm
         exerciseName={name}
+        type={type}
         form={setsForm}
-        onSave={(values) => saveExercise(database, { routineId, name, ...values })}
+        onSave={(values) => saveExercise(database, { routineId, name, type, ...values })}
         onSaved={() => router.dismissTo({ pathname: '/routines/[id]', params: { id: routineId } })}
       />
     </SafeAreaView>

@@ -3,11 +3,14 @@ import { useState } from 'react';
 import { useFieldArray, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import type { ExerciseType } from '@/shared/exercise-type';
 import { Button, ErrorMessage, Snackbar, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 import type { WeightUnit } from '@/shared/weight';
 
+import { tidyDuration } from '../model/duration-text';
 import { EMPTY_SET, type SetsInput, type SetsValues } from '../model/sets-schema';
 import type { SetsFormState } from '../model/use-sets-form';
+import { CardioFields } from './cardio-fields';
 import { RestField } from './rest-field';
 import { SetFields } from './set-fields';
 import { SetTableHeader } from './set-table';
@@ -15,6 +18,7 @@ import { WeightUnitSelector } from './weight-unit-selector';
 
 type SetsFormProps = {
   exerciseName: string;
+  type: ExerciseType;
   form: SetsFormState;
   /** Ignores the save button while the screen does something else with the exercise. */
   isLocked?: boolean;
@@ -33,6 +37,7 @@ type RemovedSet = {
 
 export function SetsForm({
   exerciseName,
+  type,
   form,
   isLocked = false,
   version = 0,
@@ -92,8 +97,8 @@ export function SetsForm({
 
   function addSet() {
     const emptySet = { ...EMPTY_SET, weightUnit: unitWithoutSets };
-    const { reps, weight, weightUnit } = getValues('sets').at(-1) ?? emptySet;
-    append({ reps, weight, weightUnit });
+    const { reps, duration, weight, weightUnit } = getValues('sets').at(-1) ?? emptySet;
+    append({ reps, duration: tidyDuration(duration), weight, weightUnit });
   }
 
   function removeSet(index: number) {
@@ -109,9 +114,12 @@ export function SetsForm({
   }
 
   function equalizeSets() {
-    const [{ reps, weight, weightUnit }, ...otherSets] = getValues('sets');
+    const [{ reps, duration, weight, weightUnit }, ...otherSets] = getValues('sets');
     otherSets.forEach((_set, index) => {
       setValue(`sets.${index + 1}.reps`, reps, { shouldValidate: isSubmitted });
+      setValue(`sets.${index + 1}.duration`, tidyDuration(duration), {
+        shouldValidate: isSubmitted,
+      });
       setValue(`sets.${index + 1}.weight`, weight, { shouldValidate: isSubmitted });
       setValue(`sets.${index + 1}.weightUnit`, weightUnit);
     });
@@ -127,41 +135,48 @@ export function SetsForm({
         <Text accessibilityRole="header" style={styles.title}>
           {exerciseName}
         </Text>
-        <WeightUnitSelector
-          value={hasSameUnit ? firstUnit : undefined}
-          onChange={(unit) => editUnlessSaving(() => chooseUnit(unit))}
-        />
-        <SetTableHeader />
-        {fields.map((field, index) => (
-          <SetFields
-            key={field.id}
-            control={control}
-            index={index}
-            showsUnit={!hasSameUnit}
-            onEdit={editUnlessSaving}
-            onRemove={() => editUnlessSaving(() => removeSet(index))}
-          />
-        ))}
-        {errors.sets?.root && <ErrorMessage message={errors.sets.root.message} />}
-        <View style={styles.setActions}>
-          <View style={styles.setAction}>
-            <Button
-              label="Agregar serie"
-              icon="plus"
-              variant="secondary"
-              onPress={() => editUnlessSaving(addSet)}
+        {type === 'cardio' ? (
+          <CardioFields control={control} onEdit={editUnlessSaving} />
+        ) : (
+          <>
+            <WeightUnitSelector
+              value={hasSameUnit ? firstUnit : undefined}
+              onChange={(unit) => editUnlessSaving(() => chooseUnit(unit))}
             />
-          </View>
-          {fields.length > 1 && (
-            <View style={styles.setAction}>
-              <Button
-                label="Igualar todas"
-                variant="secondary"
-                onPress={() => editUnlessSaving(equalizeSets)}
+            <SetTableHeader type={type} />
+            {fields.map((field, index) => (
+              <SetFields
+                key={field.id}
+                control={control}
+                type={type}
+                index={index}
+                showsUnit={!hasSameUnit}
+                onEdit={editUnlessSaving}
+                onRemove={() => editUnlessSaving(() => removeSet(index))}
               />
+            ))}
+            {errors.sets?.root && <ErrorMessage message={errors.sets.root.message} />}
+            <View style={styles.setActions}>
+              <View style={styles.setAction}>
+                <Button
+                  label="Agregar serie"
+                  icon="plus"
+                  variant="secondary"
+                  onPress={() => editUnlessSaving(addSet)}
+                />
+              </View>
+              {fields.length > 1 && (
+                <View style={styles.setAction}>
+                  <Button
+                    label="Igualar todas"
+                    variant="secondary"
+                    onPress={() => editUnlessSaving(equalizeSets)}
+                  />
+                </View>
+              )}
             </View>
-          )}
-        </View>
+          </>
+        )}
         <RestField control={control} onEdit={editUnlessSaving} />
       </ScrollView>
       {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}

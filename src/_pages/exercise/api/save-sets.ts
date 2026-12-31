@@ -20,7 +20,7 @@ export async function saveSets(database: SQLiteDatabase, { loaded, edited }: Edi
   const removedSets = loaded.sets.filter(({ id }) => !keptIds.has(id));
   const newSets = edited.sets
     .filter(({ savedId }) => savedId === undefined)
-    .map(({ reps, weight, weightUnit }) => ({ id: randomUUID(), reps, weight, weightUnit }));
+    .map((set) => ({ ...set, id: randomUUID() }));
   const setChanges = listSetChanges({ loaded, edited });
 
   await saveWithBackup(database, async () => {
@@ -55,18 +55,19 @@ export async function saveSets(database: SQLiteDatabase, { loaded, edited }: Edi
   });
 }
 
-type SetChange = SavedSet & { hasNewReps: boolean; hasNewWeight: boolean };
+/** The result is the reps or the time of the set. */
+type SetChange = SavedSet & { hasNewResult: boolean; hasNewWeight: boolean };
 
 function listSetChanges({ loaded, edited }: EditedExercise): SetChange[] {
   const editedSets = new Map(edited.sets.map((set) => [set.savedId, set]));
-  return loaded.sets.flatMap(({ id, reps, weight, weightUnit }) => {
+  return loaded.sets.flatMap(({ id, reps, duration, weight, weightUnit }) => {
     const editedSet = editedSets.get(id);
     if (!editedSet) return [];
 
-    const hasNewReps = editedSet.reps !== reps;
+    const hasNewResult = editedSet.reps !== reps || editedSet.duration !== duration;
     const hasNewWeight = editedSet.weight !== weight || editedSet.weightUnit !== weightUnit;
-    if (!hasNewReps && !hasNewWeight) return [];
-    return [{ ...editedSet, id, hasNewReps, hasNewWeight }];
+    if (!hasNewResult && !hasNewWeight) return [];
+    return [{ ...editedSet, id, hasNewResult, hasNewWeight }];
   });
 }
 
@@ -83,11 +84,21 @@ function removeSet(database: SQLiteDatabase, { id, now }: { id: string; now: str
 
 function changeSet(
   database: SQLiteDatabase,
-  { id, reps, weight, weightUnit, hasNewReps, hasNewWeight, now }: SetChange & { now: string },
+  {
+    id,
+    reps,
+    duration,
+    weight,
+    weightUnit,
+    hasNewResult,
+    hasNewWeight,
+    now,
+  }: SetChange & { now: string },
 ) {
   return database.getAllAsync<ChangedRow>(
     `UPDATE planned_sets
-     SET reps = iif($hasNewReps, $reps, reps),
+     SET reps = iif($hasNewResult, $reps, reps),
+       duration_seconds = iif($hasNewResult, $duration, duration_seconds),
        weight = iif($hasNewWeight, $weight, weight),
        weight_unit = iif($hasNewWeight, $weightUnit, weight_unit),
        updated_at = ${NEXT_UPDATE_DATE}
@@ -96,9 +107,10 @@ function changeSet(
     {
       $id: id,
       $reps: reps,
+      $duration: duration,
       $weight: weight,
       $weightUnit: weightUnit,
-      $hasNewReps: hasNewReps ? 1 : 0,
+      $hasNewResult: hasNewResult ? 1 : 0,
       $hasNewWeight: hasNewWeight ? 1 : 0,
       $now: now,
     },
