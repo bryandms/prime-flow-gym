@@ -20,7 +20,7 @@ export function WorkoutInProgressCard({ workout }: { workout: Workout }) {
           onPress={() => router.push({ pathname: '/workouts/[id]', params: { id: workout.id } })}
         />
       </View>
-      <Text style={styles.hint}>Finaliza este entrenamiento para iniciar otro.</Text>
+      <Text style={styles.hint}>Finaliza o descarta este entrenamiento para iniciar otro.</Text>
     </View>
   );
 }

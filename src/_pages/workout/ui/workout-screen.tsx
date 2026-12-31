@@ -7,6 +7,7 @@ import { ElapsedTime, PlatesBar, WorkoutLoadError, useWorkout } from '@/entities
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
+import { DiscardWorkout } from './discard-workout';
 import { ExerciseRow } from './exercise-row';
 
 export function WorkoutScreen() {
@@ -60,6 +61,7 @@ export function WorkoutScreen() {
                 />
               ))}
             </View>
+            <DiscardWorkout workoutId={workout.id} />
           </ScrollView>
           <FinishError workoutFinish={workoutFinish} />
           <Button

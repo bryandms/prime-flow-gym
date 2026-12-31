@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
@@ -352,6 +353,36 @@ it('does not change the routine when adding sets', async () => {
   await startWorkout();
   await openExercise('Press de banca');
   expect(setLabels()).toHaveLength(2);
+});
+
+it('discards the workout after confirming and allows another one', async () => {
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await press('Agregar serie');
+  await press('Volver');
+
+  await press('Descartar entrenamiento');
+  expect(
+    await screen.findByRole('header', { name: '¿Descartar este entrenamiento?' }),
+  ).toBeOnTheScreen();
+  expect(
+    screen.getByText('Se borrará lo que registraste. No podrás recuperarlo.'),
+  ).toBeOnTheScreen();
+  await confirm('Descartar entrenamiento');
+
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+  expect(router.canGoBack()).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Continuar entrenamiento' })).not.toBeOnTheScreen();
+  await startWorkout();
+  expect(
+    screen.getByRole('button', { name: 'Press de banca, 2 series, Pendiente' }),
+  ).toBeOnTheScreen();
+  // No screen shows what a discarded workout leaves behind.
+  expect(readFromDatabase('SELECT id FROM workouts')).toHaveLength(1);
+  expect(readFromDatabase('SELECT id FROM workout_exercises')).toHaveLength(1);
+  expect(readFromDatabase('SELECT id FROM workout_sets')).toHaveLength(2);
 });
 
 async function openAppWithRoutine(exercises: ExerciseValues[]) {

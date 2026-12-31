@@ -92,7 +92,7 @@ it('does not offer to start another workout while one is in progress', async () 
   await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
 
   expect(
-    await screen.findByText('Finaliza este entrenamiento para iniciar otro.'),
+    await screen.findByText('Finaliza o descarta este entrenamiento para iniciar otro.'),
   ).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /^Iniciar/ })).not.toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
