@@ -488,6 +488,14 @@ it('uploads a timed set marked as not done without results', async () => {
   );
 });
 
+it('tidies the time of a workout when leaving its field', async () => {
+  await openWorkout();
+  await openExercise('Plancha');
+  await fireEvent.changeText(timeInput(), '90');
+  await fireEvent(timeInput(), 'blur');
+  expect(timeInput()).toHaveDisplayValue('1:30');
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
