@@ -1361,6 +1361,43 @@ it('keeps the newest mark, and a deletion always wins', async () => {
   ]);
 });
 
+it('rejects a planned set to failure with reps or time, and one without the mark or a target', async () => {
+  const invalidPlans = [
+    { ...setToFailure, reps: 12 },
+    { ...setToFailure, duration_seconds: 60 },
+    { ...setToFailure, is_to_failure: false },
+    { ...setToFailure, is_to_failure: null },
+  ];
+  for (const invalidPlan of invalidPlans) {
+    await expect(
+      pushChanges(users.owner, { ...changes, planned_sets: [invalidPlan] }),
+    ).rejects.toThrow('constraint');
+  }
+
+  const invalidSets = [
+    { ...loggedToFailure, planned_reps: 12 },
+    { ...loggedToFailure, planned_duration_seconds: 60 },
+    { ...loggedToFailure, is_to_failure: false },
+    { ...loggedToFailure, reps: null },
+    { ...pendingToFailure, reps: 9 },
+  ];
+  for (const invalidSet of invalidSets) {
+    await expect(
+      pushChanges(users.owner, { ...changesWithWorkout, workout_sets: [invalidSet] }),
+    ).rejects.toThrow('check constraint');
+  }
+  expect(await runSql('SELECT id FROM gym.routines')).toEqual([]);
+
+  // Also when it changes a set that was valid.
+  await pushChanges(users.owner, { ...changes, planned_sets: [setToFailure] });
+  await expect(
+    pushChanges(users.owner, {
+      ...noChanges,
+      planned_sets: [{ ...setToFailure, reps: 12, updated_at: '2026-01-02T00:00:00.000Z' }],
+    }),
+  ).rejects.toThrow('check constraint');
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
