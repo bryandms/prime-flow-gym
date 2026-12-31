@@ -804,6 +804,30 @@ it('asks for the notification permission when the first stopwatch starts', async
   expect(countPermissionRequests()).toBe(4);
 });
 
+it('counts up in a set to failure and saves the time reached', async () => {
+  await openWorkout([{ name: 'Plancha', sets: [{ weight: '10' }, { time: '45' }] }]);
+  await openExercise('Plancha');
+  expect(timeInput()).toHaveDisplayValue('');
+  expect(screen.getByRole('button', { name: 'Registrar sin cronómetro' })).toBeOnTheScreen();
+  await tap('Iniciar serie 1');
+  await wait(0.5);
+  expect(screen.getByText('Serie 1 de 2')).toBeOnTheScreen();
+  expect(screen.getByText('0:00')).toBeOnTheScreen();
+  expect(screen.getByText('al fallo')).toBeOnTheScreen();
+  expect(screen.queryByText(/^de \d/)).not.toBeOnTheScreen();
+
+  await wait(75);
+  expect(screen.getByText('1:15')).toBeOnTheScreen();
+  await press('Terminar y guardar 1:15');
+  expect(setLabels()).toEqual(['Serie 1, 1:15 × 10 kg, Hecha', 'Serie 2, 0:45, Ahora']);
+
+  // The next one has a target, so it counts down.
+  await press('Iniciar serie 2');
+  expect(screen.getByText('0:44')).toBeOnTheScreen();
+  expect(screen.getByText('de 0:45')).toBeOnTheScreen();
+  expect(screen.queryByText('al fallo')).not.toBeOnTheScreen();
+});
+
 it('keeps workouts and pending changes when updating from the previous version', async () => {
   await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
   const recoverRequests = loseConnection();
@@ -844,7 +868,8 @@ it('keeps workouts and pending changes when updating from the previous version',
   ]);
 });
 
-type SetValues = { time: string; weight?: string };
+/** Without a time, it is to failure. */
+type SetValues = { time?: string; weight?: string };
 type ExerciseValues = {
   name: string;
   type?: 'Repeticiones' | 'Tiempo' | 'Cardio';
@@ -928,7 +953,8 @@ async function addExercise({ name, type = 'Tiempo', sets, rest }: ExerciseValues
   for (const [index, { time, weight = '' }] of sets.entries()) {
     const position = index + 1;
     if (index > 0) await press('Agregar serie');
-    await fireEvent.changeText(screen.getByLabelText(timeLabels[type](position)), time);
+    if (type !== 'Cardio') await markAsToFailure(position, time === undefined);
+    if (time) await fireEvent.changeText(screen.getByLabelText(timeLabels[type](position)), time);
     if (type === 'Cardio') continue;
     await fireEvent.changeText(screen.getByLabelText(`Peso en kg, serie ${position}`), weight);
   }
@@ -937,6 +963,15 @@ async function addExercise({ name, type = 'Tiempo', sets, rest }: ExerciseValues
     for (let presses = 0; presses < 5; presses++) await press('Menos descanso');
   }
   await press('Listo');
+}
+
+/**
+ * A new set copies the mark of the one before. The switch is found by its label, because the one of
+ * Android has no role in Jest.
+ */
+async function markAsToFailure(position: number, isToFailure: boolean) {
+  const failureSwitch = screen.getByLabelText(`Al fallo, serie ${position}`);
+  await fireEvent(failureSwitch, 'valueChange', isToFailure);
 }
 
 const timeLabels = {

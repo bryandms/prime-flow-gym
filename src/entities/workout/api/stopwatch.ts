@@ -3,10 +3,10 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { countSecondsDone } from '../model/stopwatch-time';
 import { replaceRest } from './replace-rest';
 
-/** The one that counts down a set of the workout in progress. */
+/** The one that counts a set of the workout in progress. */
 export type Stopwatch = {
   setId: string;
-  /** In seconds. */
+  /** In seconds. The longest time in a set to failure, which has no target. */
   target: number;
   /** What the set is done with. */
   weight: number | null;
@@ -15,6 +15,9 @@ export type Stopwatch = {
   /** Null while it runs. */
   millisecondsLeft: number | null;
 };
+
+/** With the mark of its set, which makes it count up on the screen. */
+export type ShownStopwatch = Stopwatch & { isToFailure: boolean };
 
 export type StopwatchRow = {
   stopwatchSetId: string | null;

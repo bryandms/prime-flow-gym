@@ -254,10 +254,10 @@ it('logs the reps or time reached, also after reopening the app', async () => {
   await openExercise('Plancha');
   expect(setLabels()).toEqual(['Serie 1, Al fallo × 5 kg, Ahora']);
   expect(timeInput()).toHaveDisplayValue('');
-  expect(screen.queryByRole('button', { name: /^Iniciar serie/ })).not.toBeOnTheScreen();
-  expect(screen.queryByRole('button', { name: 'Registrar sin cronómetro' })).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Iniciar serie 1' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /^Completar serie/ })).not.toBeOnTheScreen();
   await fireEvent.changeText(timeInput(), '52');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   expect(setLabels()).toEqual(['Serie 1, 0:52 × 5 kg, Hecha']);
   await press('Volver');
   await press('Finalizar entrenamiento');
@@ -293,7 +293,7 @@ it('does not complete a set to failure without a result', async () => {
   await press('Volver');
 
   await openExercise('Plancha');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   expect(screen.getByText(INVALID_TIME)).toBeOnTheScreen();
   expect(setLabels()).toEqual(['Serie 1, Al fallo, Ahora']);
 });
@@ -574,7 +574,7 @@ async function finishWorkoutToFailure() {
   await press('Volver');
   await openExercise('Plancha');
   await fireEvent.changeText(timeInput(), '52');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   await press('Volver');
   await finishWithPendingSets();
 }

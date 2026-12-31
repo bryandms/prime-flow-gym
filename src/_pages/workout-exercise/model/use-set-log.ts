@@ -3,7 +3,13 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { useFieldArray } from 'react-hook-form';
 
-import { doneSetSchemas, findResultField, useSetsForm } from '@/entities/exercise';
+import {
+  MAX_DURATION,
+  doneSetSchemas,
+  findResultField,
+  plannedSetSchemas,
+  useSetsForm,
+} from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 import type { TimedSet } from '@/features/stopwatch';
 import { usePressPause } from '@/shared/ui';
@@ -99,16 +105,27 @@ export function useSetLog(
     });
   }
 
+  /** To failure there is no target, so what its time field has does not matter. */
+  async function readTimedSet(): Promise<TimedSet | undefined> {
+    const { id, isToFailure } = sets[currentIndex];
+    const isValid = await form.trigger([
+      `sets.${currentIndex}.weight`,
+      ...(isToFailure ? [] : [`sets.${currentIndex}.duration` as const]),
+    ]);
+    if (!isValid) return;
+
+    const { duration, weight } = plannedSetSchemas[type].parse(
+      form.getValues(`sets.${currentIndex}`),
+    );
+    return { setId: id, target: duration ?? MAX_DURATION, weight };
+  }
+
   async function startCurrentSet() {
-    const set = await readCurrentSet();
-    if (!set || set.duration === null) return;
+    const timedSet = await readTimedSet();
+    if (!timedSet) return;
 
     onSavingChange(true);
-    const hasStarted = await onStarted({
-      setId: set.id,
-      target: set.duration,
-      weight: set.weight,
-    });
+    const hasStarted = await onStarted(timedSet);
     if (hasStarted) setChosenSetId(undefined);
     onSavingChange(false);
   }

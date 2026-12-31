@@ -1,6 +1,11 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { PlatesBar, type Stopwatch, type Workout, type WorkoutExercise } from '@/entities/workout';
+import {
+  PlatesBar,
+  type ShownStopwatch,
+  type Workout,
+  type WorkoutExercise,
+} from '@/entities/workout';
 import { StopwatchDial } from '@/features/stopwatch';
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
@@ -11,7 +16,7 @@ import { findSetValues } from '../model/find-set-values';
 type SetStopwatchProps = {
   workout: Workout;
   exercise: WorkoutExercise;
-  stopwatch: Stopwatch;
+  stopwatch: ShownStopwatch;
   lastResults: LastResult[];
 };
 
