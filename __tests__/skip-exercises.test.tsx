@@ -180,6 +180,25 @@ it('does not offer to skip a done exercise', async () => {
   expect(screen.getByRole('button', { name: 'Omitir' })).toBeOnTheScreen();
 });
 
+it('finishes without asking when the rest of the exercises are skipped', async () => {
+  await openWorkout([
+    { name: 'Press de banca', setCount: 1 },
+    { name: 'Fondos', setCount: 2 },
+    { name: 'Aperturas', setCount: 1 },
+  ]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await press('Volver');
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  await skipOpenExercise('Ejercicio no realizado');
+  await openExercise('Aperturas');
+  await skipOpenExercise('Ejercicio no realizado');
+
+  await press('Finalizar entrenamiento');
+  expect(screen.getByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+});
+
 type ExerciseValues = { name: string; setCount: number; rest?: '1:30' };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set is 12 × 20 kg. */
