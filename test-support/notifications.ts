@@ -60,6 +60,7 @@ export async function getNotificationChannelAsync(id: string) {
 
 /** Before asking, Android already says that it is denied, and that the app can ask. */
 export async function getPermissionsAsync() {
+  failIfBroken();
   return { granted: isAllowed, canAskAgain, status: isAllowed ? 'granted' : 'denied' };
 }
 
@@ -144,7 +145,7 @@ export function changeChannels(changes: Partial<Pick<Channel, 'importance' | 'so
   channels.forEach((channel, id) => channels.set(id, { ...channel, ...changes }));
 }
 
-/** Makes asking, scheduling and reading the channel fail, until the returned function is called. */
+/** Makes asking, scheduling and reading the settings fail, until the returned function is called. */
 export function breakNotifications() {
   isBroken = true;
   return () => {

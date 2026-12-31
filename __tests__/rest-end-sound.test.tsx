@@ -278,6 +278,26 @@ it('follows the sound settings of the phone while the app is open', async () => 
   expect(listShownNotifications()).toEqual([]);
 });
 
+it('does not sound with the app open when the notifications of the app are off', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '0:15', setCount: 3 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 14 });
+  turnOffNotifications();
+  await wait(20);
+  expect(screen.getByText('Descanso terminado')).toBeOnTheScreen();
+  expect(countPlayedSounds()).toBe(0);
+
+  // It sounds when the settings cannot be read.
+  startWithNotifications();
+  await press('Continuar');
+  await press('Completar serie 2');
+  turnOffNotifications();
+  breakNotifications();
+  await wait(20);
+  expect(countPlayedSounds()).toBe(1);
+});
+
 it('asks for permission when the first rest starts, and not before', async () => {
   startWithNotifications({ isAllowed: false });
   await openWorkout([

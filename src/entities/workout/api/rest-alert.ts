@@ -49,12 +49,13 @@ async function replaceAlert(database: SQLiteDatabase) {
   if (granted) await scheduleAlert(rest);
 }
 
-/**
- * Whether the channel sounds, as the user left it in the settings of the phone. True when it cannot
- * be read.
- */
+/** As the user left it in the settings of the phone. A setting that cannot be read counts as on. */
 export async function isAlertSoundOn() {
-  const channel = await getNotificationChannelAsync(CHANNEL_ID).catch(() => null);
+  const [permission, channel] = await Promise.all([
+    getPermissionsAsync().catch(() => null),
+    getNotificationChannelAsync(CHANNEL_ID).catch(() => null),
+  ]);
+  if (permission && !permission.granted) return false;
   return !channel || (channel.sound !== null && !SILENT_IMPORTANCES.includes(channel.importance));
 }
 
