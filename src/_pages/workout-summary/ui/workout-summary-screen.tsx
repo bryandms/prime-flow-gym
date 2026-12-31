@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { WorkoutLoadError, useWorkout } from '@/entities/workout';
+import { DeletedWorkoutMessage, WorkoutLoadError, useWorkout } from '@/entities/workout';
 import { Button, colors, spacing } from '@/shared/ui';
 
 import { WorkoutDuration } from './workout-duration';
@@ -17,11 +17,16 @@ export function WorkoutSummaryScreen() {
     <SafeAreaView edges={['right', 'bottom', 'left']} style={styles.screen}>
       <View style={styles.content}>
         {hasLoadError && (
-          <View style={styles.error}>
+          <View style={styles.message}>
             <WorkoutLoadError onRetry={loadWorkout} />
           </View>
         )}
-        {workout?.finishedAt && (
+        {workout?.deletedAt && (
+          <View style={styles.message}>
+            <DeletedWorkoutMessage />
+          </View>
+        )}
+        {workout?.finishedAt && !workout.deletedAt && (
           <ScrollView>
             <WorkoutDuration workout={workout} finishedAt={new Date(workout.finishedAt)} />
             <WorkoutResults workout={workout} />
@@ -43,7 +48,7 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
-  error: {
+  message: {
     flex: 1,
     paddingHorizontal: spacing.extraLarge,
   },

@@ -472,6 +472,24 @@ it('keeps workouts and pending changes when updating', async () => {
   expect(readFromDatabase('SELECT id FROM outbox')).toEqual([]);
 });
 
+it('shows in the summary that the workout was deleted elsewhere', async () => {
+  await openAppWithRoutine([benchPress]);
+  await finishWorkout([benchPress]);
+  await returnToApp();
+  expect(screen.getByLabelText('2 series realizadas')).toBeOnTheScreen();
+
+  deleteElsewhere(serverWorkouts[0]);
+  await returnToApp();
+
+  expect(
+    await screen.findByText('Este entrenamiento se eliminó en otro dispositivo.'),
+  ).toBeOnTheScreen();
+  expect(screen.queryByRole('header', { name: 'Rutina A terminada' })).not.toBeOnTheScreen();
+  expect(screen.queryByLabelText('2 series realizadas')).not.toBeOnTheScreen();
+  await press('Listo');
+  expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -500,6 +518,12 @@ async function addExercise({ name, sets }: ExerciseValues) {
 
 /** Does the given exercises with their planned values, and returns to the routines. */
 async function doWorkout(exercises: ExerciseValues[]) {
+  await finishWorkout(exercises);
+  await press('Listo');
+}
+
+/** The same, but stays on the summary. */
+async function finishWorkout(exercises: ExerciseValues[]) {
   await startWorkout();
   for (const { name, sets } of exercises) {
     await openExercise(name);
@@ -512,7 +536,6 @@ async function doWorkout(exercises: ExerciseValues[]) {
   const confirmation = screen.queryAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1);
   if (confirmation) await fireEvent.press(confirmation);
   await screen.findByRole('header', { name: 'Rutina A terminada' });
-  await press('Listo');
 }
 
 async function startWorkout() {
