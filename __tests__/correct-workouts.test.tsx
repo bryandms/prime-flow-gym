@@ -262,6 +262,24 @@ it('leaves a deleted workout out of the last results', async () => {
   expect(await screen.findByText('Última vez: 9 reps × 22,5 kg')).toBeOnTheScreen();
 });
 
+it('does not change the routine when correcting or deleting', async () => {
+  await openAppWithRoutine([benchPress]);
+  await doWorkout([benchPress]);
+  await openPastWorkout();
+
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '9', weight: '22,5' });
+  await writeSet(2, { reps: '', weight: '' });
+  await saveCorrection();
+  await press('Volver');
+  await expectRoutineUnchanged();
+
+  await openPastWorkout();
+  await press('Eliminar entrenamiento');
+  await confirmDeletion();
+  await expectRoutineUnchanged();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -350,6 +368,19 @@ async function saveCorrection() {
 /** The panel repeats the label of the button that opened it, and is the last one on the screen. */
 async function confirmDeletion() {
   await fireEvent.press(screen.getAllByRole('button', { name: 'Eliminar entrenamiento' }).at(-1)!);
+}
+
+async function expectRoutineUnchanged() {
+  await press('Entrenar');
+  await press('Editar Rutina A');
+  await openExercise('Press de banca');
+  expect(shownSets()).toEqual([
+    ['12', '20'],
+    ['10', '25'],
+  ]);
+  await press('Volver');
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await press('Volver');
 }
 
 function repsInput(position: number) {
