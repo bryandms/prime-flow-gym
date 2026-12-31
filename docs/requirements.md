@@ -27,6 +27,11 @@ Each exercise has: name, description and instructions, optional demo video (a li
 
 An exercise can belong to several routines with a different configuration in each.
 
+- "Agregar ejercicio" always opens the list of saved exercises, in alphabetical order and with their type. It can be searched ignoring accents and case, and a new exercise is created from there.
+- The list shows every saved exercise, also those removed from all routines. Those already in the routine say so and cannot be chosen.
+- A reused exercise starts with one empty set and without rest, like a new one. Its sets and rest belong only to that routine.
+- The results of an exercise are shared: the last time is shown in every routine that has it.
+
 Types and what each set configures:
 
 - **Reps:** expected reps, with optional weight in kg or lb.
