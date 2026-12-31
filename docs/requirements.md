@@ -47,7 +47,7 @@ Types and what each set configures:
 - See instructions, video, planned sets and overall progress.
 - Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached.
 - Mark sets and exercises as completed.
-- Edit or delete a logged set, and add extra sets.
+- Edit or delete a logged set, and add extra sets. Deleting a logged set leaves it pending. Only extra sets can be removed, and only when they are not done.
 - Finish the workout even with pending exercises.
 - Discard a workout in progress, for example one started by mistake.
 - Only one workout can be in progress. It must be finished or discarded before starting another.
