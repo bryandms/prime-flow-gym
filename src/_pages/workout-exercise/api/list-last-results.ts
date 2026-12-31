@@ -10,7 +10,7 @@ export type LastResult = {
   weightUnit: WeightUnit;
 };
 
-/** What was done in each set of the last finished workout with the exercise done, even if only in part. */
+/** What was done in each set, in the last finished workout with at least one set of the exercise. */
 export function listLastResults(database: SQLiteDatabase, workoutExerciseId: string) {
   return database.getAllAsync<LastResult>(
     `SELECT open_sets.id AS setId, last_sets.reps, last_sets.weight,
