@@ -994,6 +994,26 @@ it('saves the time reached when finishing the workout', async () => {
   });
 });
 
+it('saves a set to failure by itself at 9:59:59', async () => {
+  await openWorkout([{ name: 'Plancha', sets: [{ weight: '10' }, { time: '45' }], rest: '1:30' }]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await closeApp();
+  await wait(35_990);
+  await reopenWorkout();
+  await press('Ver');
+  expect(screen.getByText('9:59:53')).toBeOnTheScreen();
+  await wait(5);
+  expect(screen.getByText('9:59:58')).toBeOnTheScreen();
+  expect(countPlayedSounds()).toBe(0);
+
+  await wait(1);
+  expect(countPlayedSounds()).toBe(1);
+  expect(setLabels()).toEqual(['Serie 1, 9:59:59 × 10 kg, Hecha', 'Serie 2, 0:45, Pendiente']);
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('1:30')).toBeOnTheScreen();
+});
+
 it('keeps workouts and pending changes when updating from the previous version', async () => {
   await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
   const recoverRequests = loseConnection();
