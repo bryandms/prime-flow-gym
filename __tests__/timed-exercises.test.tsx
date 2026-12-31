@@ -2,7 +2,11 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
-import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import {
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
 import {
   account,
@@ -294,6 +298,46 @@ it('adds an extra timed set, but not to cardio', async () => {
   expect(screen.queryByRole('button', { name: 'Agregar serie' })).not.toBeOnTheScreen();
 });
 
+it('starts the rest after a timed set', async () => {
+  await openNewRoutine();
+  await openNewExercise('Plancha', 'Tiempo');
+  await writePlannedSets([{ time: '100' }, { time: '45' }]);
+  await press('Más descanso');
+  await press('Listo');
+  await openNewExercise('Caminadora', 'Cardio');
+  await fireEvent.changeText(screen.getByLabelText('Duración (min:s)'), '2000');
+  await press('Más descanso');
+  await press('Más descanso');
+  await press('Listo');
+  await startWorkout();
+
+  await openExercise('Plancha');
+  await press('Completar serie 1');
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+
+  await press('Volver');
+  await openExercise('Caminadora');
+  await press('Completar serie 1');
+  expect(screen.getByText('1:44')).toBeOnTheScreen();
+});
+
+it('does not change the type or time of a workout already started', async () => {
+  await openWorkout();
+  await press('Volver');
+  await openEditor();
+  await openExercise('Plancha, 2 series');
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 1'), '200');
+  await press('Listo');
+  // No screen can change the type, so this checks that the workout has its own.
+  runOnDatabase(`UPDATE exercises SET type = 'reps'`);
+
+  await reopenWorkout();
+  await openExercise('Plancha');
+  expect(setLabels()).toEqual(['Serie 1, 1:00 × 10 kg, Ahora', 'Serie 2, 0:45, Pendiente']);
+  expect(timeInput()).toHaveDisplayValue('1:00');
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -321,6 +365,11 @@ async function openWorkout() {
   await openNewRoutine();
   await addExercise('Plancha', [{ time: '100', weight: '10' }, { time: '45' }]);
   await addCardio('Caminadora', '2000');
+  await startWorkout();
+}
+
+/** From the editor of the routine. */
+async function startWorkout() {
   await press('Volver');
   await press('Iniciar Rutina A');
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
