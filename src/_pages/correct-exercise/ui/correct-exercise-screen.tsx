@@ -20,7 +20,7 @@ export function CorrectExerciseScreen() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title={workout?.routineName ?? ''} onBack={() => router.back()} />
       {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
-      {exercise && (
+      {workout?.finishedAt && exercise && (
         <CorrectionForm
           exercise={exercise}
           onSaved={() => router.dismissTo({ pathname: '/history/[id]', params: { id } })}

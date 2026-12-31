@@ -2,7 +2,12 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 
 import { startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import {
+  pauseQueries,
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import { startSupabaseServer } from '../test-support/supabase-server';
 
@@ -112,6 +117,48 @@ it('does not save invalid reps or weight', async () => {
   await press('Volver');
   await screen.findByRole('header', { name: 'Historial' });
   expect(exerciseResults()).toEqual([['Press de banca', '12 × 20 kg, 10 × 25 kg']]);
+});
+
+it('keeps what was written when saving fails', async () => {
+  const saveError = 'No se pudo guardar el ejercicio. Inténtalo de nuevo.';
+  await openAppWithRoutine([benchPress]);
+  await doWorkout([benchPress]);
+  await openPastWorkout();
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '9', weight: '22,5' });
+  await writeSet(2, { reps: '', weight: '' });
+  // The second set cannot be added, so the first one must be undone too.
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox
+    WHEN new.table_name = 'workout_sets' AND new.row_id IN (
+      SELECT id FROM workout_sets WHERE position = 2
+    )
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await press('Listo');
+
+  expect(await screen.findByText(saveError)).toBeOnTheScreen();
+  expect(shownSets()).toEqual([
+    ['9', '22,5'],
+    ['', ''],
+  ]);
+  expect(readFromDatabase('SELECT reps, weight FROM workout_sets ORDER BY position')).toEqual([
+    { reps: 12, weight: 20 },
+    { reps: 10, weight: 25 },
+  ]);
+
+  runOnDatabase('DROP TRIGGER reject_entries');
+  const resumeQueries = pauseQueries();
+  await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+  expect(await screen.findByRole('button', { name: 'Guardando…' })).toBeBusy();
+  expect(screen.queryByText(saveError)).not.toBeOnTheScreen();
+  // What is being saved was already read, so an edit made now would be lost.
+  await writeSet(1, { reps: '5' });
+  expect(shownSets()[0]).toEqual(['9', '22,5']);
+  await act(async () => resumeQueries());
+  await screen.findByRole('header', { name: 'Historial' });
+  expect(exerciseResults()).toEqual([['Press de banca', '9 × 22,5 kg, 1 serie sin hacer']]);
 });
 
 async function openAppWithRoutine(exercises: ExerciseValues[]) {

@@ -12,7 +12,7 @@ type SetFieldsProps<Values> = {
   /** When the sets have different units. */
   showsUnit: boolean;
   /** Runs the change of a field, or ignores it when the sets cannot change. */
-  onEdit?: (edit: () => void) => void;
+  onEdit: (edit: () => void) => void;
   /** Without it, the set cannot be removed. */
   onRemove?: () => void;
 };
@@ -21,7 +21,7 @@ export function SetFields<Values>({
   control,
   index,
   showsUnit,
-  onEdit = (edit) => edit(),
+  onEdit,
   onRemove,
 }: SetFieldsProps<Values>) {
   const position = index + 1;
