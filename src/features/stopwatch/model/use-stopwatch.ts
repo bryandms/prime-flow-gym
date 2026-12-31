@@ -1,15 +1,13 @@
-import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useState } from 'react';
 
-import { countSecondsLeft, type SavedWorkout, type Stopwatch } from '@/entities/workout';
-import { useClockValue } from '@/shared/date';
+import type { SavedWorkout, Stopwatch } from '@/entities/workout';
 
 import { finishEndedStopwatch, finishStopwatch } from '../api/finish-stopwatch';
 import { pauseStopwatch } from '../api/pause-stopwatch';
 import { resumeStopwatch } from '../api/resume-stopwatch';
 import { startStopwatch } from '../api/start-stopwatch';
-import { useIsAppActive } from './use-is-app-active';
+import { useStopwatchEnd } from './use-stopwatch-end';
 
 type StopwatchOptions = {
   workoutId: string;
@@ -33,21 +31,10 @@ export type StopwatchControls = ReturnType<typeof useStopwatch>;
 export function useStopwatch({ workoutId, workout, onChanged }: StopwatchOptions) {
   const database = useSQLiteContext();
   const [lastFailure, setLastFailure] = useState<Failure>();
-  // The screens behind the open one keep an older version of the workout.
-  const isFocused = useIsFocused();
-  // Saving the set removes its notification, which the user has not seen in the background.
-  const isActive = useIsAppActive();
   const stopwatch = workout?.stopwatch ?? null;
   const endsAt = stopwatch?.endsAt ?? null;
-  const hasEnded = useClockValue(() => stopwatch !== null && countSecondsLeft(stopwatch) === 0);
 
-  const finishEnded = useEffectEvent(() =>
-    run('save', () => finishEndedStopwatch(database, workoutId)),
-  );
-
-  useEffect(() => {
-    if (hasEnded && isFocused && isActive) finishEnded();
-  }, [hasEnded, isFocused, isActive]);
+  useStopwatchEnd(stopwatch, () => run('save', () => finishEndedStopwatch(database, workoutId)));
 
   /** Returns whether it was saved. */
   async function run(reason: FailureReason, saveChange: () => Promise<void>) {

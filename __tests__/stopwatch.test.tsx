@@ -353,6 +353,42 @@ it('saves the set with its real end when it ended with the app closed', async ()
   expect(screen.getByText('Descanso terminado')).toBeOnTheScreen();
 });
 
+it('saves the set in the list of routines, on returning offline or with the app open', async () => {
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100' }], rest: '1:30' },
+    { name: 'Lateral', sets: [{ time: '30' }] },
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }] },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  const end = Date.now() + 59_000;
+  await press('Volver');
+  await press('Volver');
+  loseConnection();
+  await act(async () => disconnectNetwork());
+
+  await act(async () => leaveApp());
+  await wait(100);
+  expect(listShownNotifications()).toEqual([expect.objectContaining({ title: 'Serie terminada' })]);
+  await act(async () => returnToApp());
+  await wait(1);
+  expect(screen.getByLabelText('Progreso: 1 de 3 ejercicios resueltos')).toBeOnTheScreen();
+  expect(listShownNotifications()).toEqual([]);
+  const [completedSet] = readFromDatabase(
+    'SELECT completed_at FROM workout_sets WHERE completed_at IS NOT NULL',
+  );
+  expect(Math.abs(Date.parse(String(completedSet.completed_at)) - end)).toBeLessThan(500);
+
+  await press('Continuar entrenamiento');
+  await openExercise('Lateral');
+  await press('Iniciar serie 1');
+  await press('Volver');
+  await press('Volver');
+  expect(screen.getByLabelText('Progreso: 1 de 3 ejercicios resueltos')).toBeOnTheScreen();
+  await wait(28);
+  expect(screen.getByLabelText('Progreso: 2 de 3 ejercicios resueltos')).toBeOnTheScreen();
+});
+
 it('shows the stopwatch in the list and in other exercises', async () => {
   await openWorkout([
     { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },

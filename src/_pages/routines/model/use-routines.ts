@@ -2,7 +2,8 @@ import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { Workout } from '@/entities/workout';
+import type { SavedWorkout } from '@/entities/workout';
+import { finishEndedStopwatch, useStopwatchEnd } from '@/features/stopwatch';
 import { isDataRecovered, useDownloadCount, useRecovery } from '@/shared/sync';
 
 import { countUnavailableRoutines } from '../api/count-unavailable-routines';
@@ -17,7 +18,7 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
   const downloadCount = useDownloadCount();
   const { isRecovering, hasRecoveryError, showRecovery, loadAndRecover } = useRecovery();
   const [routines, setRoutines] = useState<Routine[]>();
-  const [workoutInProgress, setWorkoutInProgress] = useState<Workout | null>(null);
+  const [workoutInProgress, setWorkoutInProgress] = useState<SavedWorkout | null>(null);
   const [unavailableCount, setUnavailableCount] = useState(0);
   const [hasLoadError, setHasLoadError] = useState(false);
   const [hasNextPageError, setHasNextPageError] = useState(false);
@@ -48,6 +49,16 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
       return false;
     }
   }, [database, isAvailable, showRecovery]);
+
+  useStopwatchEnd(workoutInProgress?.stopwatch ?? null, saveEndedSet);
+
+  async function saveEndedSet() {
+    if (!workoutInProgress) return;
+
+    // If it fails, the screens of the workout try again and say it.
+    await finishEndedStopwatch(database, workoutInProgress.id).catch(() => {});
+    await loadRoutines();
+  }
 
   async function loadNextRoutines() {
     const lastRoutine = routines?.at(-1);
