@@ -20,7 +20,7 @@ export async function saveSets(database: SQLiteDatabase, { loaded, edited }: Edi
   const removedSets = loaded.sets.filter(({ id }) => !keptIds.has(id));
   const newSets = edited.sets
     .filter(({ savedId }) => savedId === undefined)
-    .map(({ reps, weight, weightUnit }) => ({ id: randomUUID(), reps, weight, weightUnit }));
+    .map((set) => ({ ...set, id: randomUUID() }));
   const setChanges = listSetChanges({ loaded, edited });
 
   await saveWithBackup(database, async () => {

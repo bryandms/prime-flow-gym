@@ -3,11 +3,13 @@ export {
   EMPTY_SET,
   MAX_REPS,
   MAX_WEIGHT,
-  REPS_MESSAGE,
-  setSchema,
+  setSchemas,
+  type SetInput,
   type SetsInput,
   type SetsValues,
+  type SetValues,
 } from './model/sets-schema';
+export { toSetInput } from './model/to-set-input';
 export { useSetsForm, type SetsFormState } from './model/use-sets-form';
 export { SetFields } from './ui/set-fields';
 export { SetTableHeader } from './ui/set-table';

@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { runInTransaction } from '@/shared/database';
 
-type LoggedSet = { id: string; reps: number; weight: number | null };
+type LoggedSet = { id: string; reps: number | null; weight: number | null };
 
 /** Completes the set, or corrects it if it already was, without changing when it was done. */
 export function saveSet(database: SQLiteDatabase, { id, reps, weight }: LoggedSet) {

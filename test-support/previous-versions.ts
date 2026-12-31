@@ -1,7 +1,21 @@
 import { runOnDatabase } from './node-sqlite';
 
+/** Leaves the device as the version where every exercise was measured in reps did. */
+export function returnToVersionWithoutTypes() {
+  runOnDatabase(`
+    ALTER TABLE exercises DROP COLUMN type;
+    ALTER TABLE planned_sets DROP COLUMN duration_seconds;
+    ALTER TABLE planned_sets ADD COLUMN required_reps INTEGER NOT NULL DEFAULT 0;
+    UPDATE planned_sets SET required_reps = reps;
+    ALTER TABLE planned_sets DROP COLUMN reps;
+    ALTER TABLE planned_sets RENAME COLUMN required_reps TO reps;
+    PRAGMA user_version = 14;
+  `);
+}
+
 /** Leaves the device as the version without rest times did. */
 export function returnToVersionWithoutRest() {
+  returnToVersionWithoutTypes();
   runOnDatabase(`
     ALTER TABLE routine_exercises DROP COLUMN rest_seconds;
     ALTER TABLE workout_exercises DROP COLUMN rest_seconds;

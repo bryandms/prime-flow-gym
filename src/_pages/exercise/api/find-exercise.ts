@@ -1,17 +1,14 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { WeightUnit } from '@/shared/weight';
+import type { SetValues } from '@/entities/exercise';
+import type { ExerciseType } from '@/shared/exercise-type';
 
-export type SavedSet = {
-  id: string;
-  reps: number;
-  weight: number | null;
-  weightUnit: WeightUnit;
-};
+export type SavedSet = Omit<SetValues, 'savedId'> & { id: string };
 
 export type SavedExercise = {
   id: string;
   name: string;
+  type: ExerciseType;
   routineId: string;
   routineName: string;
   /** Null means without rest. */
@@ -21,7 +18,10 @@ export type SavedExercise = {
   isRoutineDeleted: boolean;
 };
 
-type ExerciseRow = Pick<SavedExercise, 'name' | 'routineId' | 'routineName' | 'restSeconds'> & {
+type ExerciseRow = Pick<
+  SavedExercise,
+  'name' | 'type' | 'routineId' | 'routineName' | 'restSeconds'
+> & {
   isRemoved: number;
   isRoutineDeleted: number;
 };
@@ -31,7 +31,8 @@ export async function findExercise(
   routineExerciseId: string,
 ): Promise<SavedExercise> {
   const exercise = await database.getFirstAsync<ExerciseRow>(
-    `SELECT exercises.name, routines.id AS routineId, routines.name AS routineName,
+    `SELECT exercises.name, exercises.type, routines.id AS routineId,
+       routines.name AS routineName,
        routine_exercises.rest_seconds AS restSeconds,
        routine_exercises.deleted_at IS NOT NULL AS isRemoved,
        routines.deleted_at IS NOT NULL AS isRoutineDeleted
@@ -45,7 +46,7 @@ export async function findExercise(
 
   // Two devices can give the same position to different sets, so the id decides.
   const sets = await database.getAllAsync<SavedSet>(
-    `SELECT id, reps, weight, weight_unit AS weightUnit
+    `SELECT id, reps, duration_seconds AS duration, weight, weight_unit AS weightUnit
      FROM planned_sets
      WHERE routine_exercise_id = ? AND deleted_at IS NULL
      ORDER BY position, id`,

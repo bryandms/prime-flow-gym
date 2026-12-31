@@ -1,13 +1,17 @@
 import { useController, useWatch, type Control } from 'react-hook-form';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
+import type { ExerciseType } from '@/shared/exercise-type';
 import { ErrorMessage, IconButton, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
+import { writeDuration } from '../model/duration-text';
+import { findResultField } from '../model/result-field';
 import type { SetsInput } from '../model/sets-schema';
 import { SetRow } from './set-table';
 
 type SetFieldsProps<Values> = {
   control: Control<SetsInput, unknown, Values>;
+  type: ExerciseType;
   index: number;
   /** When the sets have different units. */
   showsUnit: boolean;
@@ -19,30 +23,34 @@ type SetFieldsProps<Values> = {
 
 export function SetFields<Values>({
   control,
+  type,
   index,
   showsUnit,
   onEdit,
   onRemove,
 }: SetFieldsProps<Values>) {
   const position = index + 1;
-  const reps = useController({ control, name: `sets.${index}.reps` });
+  const isTimed = findResultField(type) === 'duration';
+  const result = useController({ control, name: `sets.${index}.${findResultField(type)}` });
   const weight = useController({ control, name: `sets.${index}.weight` });
   const weightUnit = useWatch({ control, name: `sets.${index}.weightUnit` });
-  const repsError = reps.fieldState.error;
+  const resultError = result.fieldState.error;
   const weightError = weight.fieldState.error;
 
   return (
     <View style={styles.set}>
       <SetRow
         position={position}
-        reps={
+        result={
           <NumberInput
-            accessibilityLabel={`Repeticiones, serie ${position}`}
-            hasError={repsError !== undefined}
+            accessibilityLabel={`${isTimed ? 'Tiempo' : 'Repeticiones'}, serie ${position}`}
+            hasError={resultError !== undefined}
             keyboardType="number-pad"
-            onBlur={reps.field.onBlur}
-            onChangeText={(text) => onEdit(() => reps.field.onChange(text))}
-            value={reps.field.value}
+            onBlur={result.field.onBlur}
+            onChangeText={(text) =>
+              onEdit(() => result.field.onChange(isTimed ? writeDuration(text) : text))
+            }
+            value={result.field.value}
           />
         }
         weight={
@@ -76,7 +84,7 @@ export function SetFields<Values>({
           )
         }
       />
-      {repsError && <ErrorMessage message={repsError.message} />}
+      {resultError && <ErrorMessage message={resultError.message} />}
       {weightError && <ErrorMessage message={weightError.message} />}
     </View>
   );

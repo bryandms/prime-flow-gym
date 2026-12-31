@@ -57,11 +57,12 @@ export function CorrectionForm({ exercise, onSaved }: CorrectionFormProps) {
           </Text>
           <Text style={styles.hint}>Deja vacías las series que no hiciste.</Text>
         </View>
-        <SetTableHeader hasActions={false} />
+        <SetTableHeader type="reps" hasActions={false} />
         {exercise.sets.map((set, index) => (
           <SetFields
             key={set.id}
             control={control}
+            type="reps"
             index={index}
             showsUnit
             onEdit={editUnlessSaving}

@@ -527,7 +527,7 @@ function backUpWorkoutElsewhere({ routineName, finishedAt }: SavedWorkout) {
       is_available: true,
       deleted_at: null,
     });
-    serverExercises.push({ ...dates, id: 'server-exercise', name: 'Fondos' });
+    serverExercises.push({ ...dates, id: 'server-exercise', name: 'Fondos', type: 'reps' });
   }
   serverWorkouts.push({
     ...dates,

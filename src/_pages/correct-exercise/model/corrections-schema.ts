@@ -1,22 +1,26 @@
 import { z } from 'zod';
 
-import { MAX_REPS, REPS_MESSAGE, setSchema } from '@/entities/exercise';
+import { setSchemas, type SetInput, type SetValues } from '@/entities/exercise';
+import type { ExerciseType } from '@/shared/exercise-type';
 
-/** Without reps nor weight, the set was not done. */
-const correctedSetSchema = setSchema
-  .extend({
-    reps: z
-      .string()
-      .trim()
-      .regex(/^\d*$/, REPS_MESSAGE)
-      .transform((text) => (text === '' ? null : Number(text)))
-      .pipe(z.number().min(1, REPS_MESSAGE).max(MAX_REPS, REPS_MESSAGE).nullable()),
-  })
-  .refine(({ reps, weight }) => reps !== null || weight === null, {
-    path: ['reps'],
-    message: REPS_MESSAGE,
+export function createCorrectionsSchema(type: ExerciseType) {
+  return z.object({ sets: z.array(createCorrectedSetSchema(type)) });
+}
+
+export type CorrectionsValues = z.output<ReturnType<typeof createCorrectionsSchema>>;
+
+/** With every field empty, the set was not done. */
+function createCorrectedSetSchema(type: ExerciseType) {
+  return z.custom<SetInput>().transform((set, context): SetValues => {
+    const { reps, duration, weight, weightUnit } = set;
+    const isDone = [reps, duration, weight].some((text) => text.trim() !== '');
+    if (!isDone) return { reps: null, duration: null, weight: null, weightUnit };
+
+    const result = setSchemas[type].safeParse(set);
+    if (result.success) return result.data;
+    result.error.issues.forEach(({ path, message }) =>
+      context.addIssue({ code: 'custom', path, message }),
+    );
+    return z.NEVER;
   });
-
-export const correctionsSchema = z.object({ sets: z.array(correctedSetSchema) });
-
-export type CorrectionsValues = z.output<typeof correctionsSchema>;
+}

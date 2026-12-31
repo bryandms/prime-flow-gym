@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useFieldArray, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import type { ExerciseType } from '@/shared/exercise-type';
 import { Button, ErrorMessage, Snackbar, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 import type { WeightUnit } from '@/shared/weight';
 
@@ -15,6 +16,7 @@ import { WeightUnitSelector } from './weight-unit-selector';
 
 type SetsFormProps = {
   exerciseName: string;
+  type: ExerciseType;
   form: SetsFormState;
   /** Ignores the save button while the screen does something else with the exercise. */
   isLocked?: boolean;
@@ -33,6 +35,7 @@ type RemovedSet = {
 
 export function SetsForm({
   exerciseName,
+  type,
   form,
   isLocked = false,
   version = 0,
@@ -92,8 +95,8 @@ export function SetsForm({
 
   function addSet() {
     const emptySet = { ...EMPTY_SET, weightUnit: unitWithoutSets };
-    const { reps, weight, weightUnit } = getValues('sets').at(-1) ?? emptySet;
-    append({ reps, weight, weightUnit });
+    const { reps, duration, weight, weightUnit } = getValues('sets').at(-1) ?? emptySet;
+    append({ reps, duration, weight, weightUnit });
   }
 
   function removeSet(index: number) {
@@ -131,11 +134,12 @@ export function SetsForm({
           value={hasSameUnit ? firstUnit : undefined}
           onChange={(unit) => editUnlessSaving(() => chooseUnit(unit))}
         />
-        <SetTableHeader />
+        <SetTableHeader type={type} />
         {fields.map((field, index) => (
           <SetFields
             key={field.id}
             control={control}
+            type={type}
             index={index}
             showsUnit={!hasSameUnit}
             onEdit={editUnlessSaving}

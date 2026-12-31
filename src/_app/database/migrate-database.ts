@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 14;
+const DATABASE_VERSION = 15;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -42,6 +42,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await addRestTime(database);
       await restartDownloads(database);
     }
+    if (currentVersion < 15) await addExerciseTypes(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -278,5 +279,18 @@ function addRestTime(database: SQLiteDatabase) {
     ALTER TABLE workout_exercises ADD COLUMN rest_seconds INTEGER;
     ALTER TABLE workouts ADD COLUMN rest_exercise_id TEXT;
     ALTER TABLE workouts ADD COLUMN rest_ends_at TEXT;
+  `);
+}
+
+// A set has reps or a duration, depending on the type of its exercise. SQLite cannot make a column
+// optional, so another one takes its place.
+function addExerciseTypes(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE exercises ADD COLUMN type TEXT NOT NULL DEFAULT 'reps';
+    ALTER TABLE planned_sets ADD COLUMN duration_seconds INTEGER;
+    ALTER TABLE planned_sets ADD COLUMN optional_reps INTEGER;
+    UPDATE planned_sets SET optional_reps = reps;
+    ALTER TABLE planned_sets DROP COLUMN reps;
+    ALTER TABLE planned_sets RENAME COLUMN optional_reps TO reps;
   `);
 }

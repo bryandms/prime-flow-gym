@@ -1,17 +1,32 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, ScreenHeader, TextField, colors, spacing } from '@/shared/ui';
+import type { ExerciseType } from '@/shared/exercise-type';
+import {
+  Button,
+  OptionSelector,
+  ScreenHeader,
+  TextField,
+  colors,
+  fonts,
+  fontSizes,
+  spacing,
+} from '@/shared/ui';
 
 import { useExerciseDraft } from '../model/exercise-draft';
 import { nameSchema } from '../model/name-schema';
 
+const TYPES: { value: ExerciseType; label: string }[] = [
+  { value: 'reps', label: 'Repeticiones' },
+  { value: 'time', label: 'Tiempo' },
+];
+
 export function NewExerciseScreen() {
   const router = useRouter();
-  const { routineId, setName, setsForm } = useExerciseDraft();
+  const { routineId, setName, type, setType, setsForm } = useExerciseDraft();
   const { control, handleSubmit } = useForm({
     resolver: zodResolver(nameSchema),
     defaultValues: { name: '' },
@@ -30,7 +45,7 @@ export function NewExerciseScreen() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title="Nuevo ejercicio" onBack={() => router.back()} />
       <KeyboardAvoidingView behavior="padding" style={styles.content}>
-        <View style={styles.content}>
+        <View style={[styles.content, styles.fields]}>
           <Controller
             control={control}
             name="name"
@@ -47,6 +62,10 @@ export function NewExerciseScreen() {
               />
             )}
           />
+          <View style={styles.type}>
+            <Text style={styles.typeLabel}>Tipo</Text>
+            <OptionSelector label="Tipo" options={TYPES} value={type} onChange={setType} />
+          </View>
         </View>
         <Button label="Continuar" onPress={submit} />
       </KeyboardAvoidingView>
@@ -64,5 +83,17 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  fields: {
+    gap: spacing.medium,
+  },
+  type: {
+    gap: spacing.extraSmall,
+  },
+  typeLabel: {
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.small,
+    fontWeight: '700',
   },
 });

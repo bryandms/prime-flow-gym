@@ -11,7 +11,7 @@ import { useExerciseRemoval } from '../model/use-exercise-removal';
 import { useSavedSetsForm } from '../model/use-saved-sets-form';
 
 export function SavedSets({ exercise }: { exercise: SavedExercise }) {
-  const { name, routineId, routineName } = exercise;
+  const { name, type, routineId, routineName } = exercise;
   const router = useRouter();
   const database = useSQLiteContext();
   const { form, loadedExercise, version } = useSavedSetsForm(exercise);
@@ -44,6 +44,7 @@ export function SavedSets({ exercise }: { exercise: SavedExercise }) {
       )}
       <SetsForm
         exerciseName={name}
+        type={type}
         form={form}
         isLocked={isRemoving}
         version={version}

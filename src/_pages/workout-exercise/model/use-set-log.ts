@@ -3,14 +3,14 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { useFieldArray } from 'react-hook-form';
 
-import { setSchema, useSetsForm } from '@/entities/exercise';
+import { setSchemas, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 import { usePressPause } from '@/shared/ui';
 
 import { addSet } from '../api/add-set';
 import { removeSet } from '../api/remove-set';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
-import { toSetInput, toSetsInput } from './to-sets-input';
+import { toLoggedSetInput, toSetsInput } from './to-sets-input';
 
 /** What can fail. Correcting a set or marking it as not done also saves it. */
 type SetAction = 'save' | 'add' | 'remove';
@@ -35,7 +35,7 @@ export function useSetLog(
   { isSaving, onSavingChange, onSaved, onCompleted }: SetLogEvents,
 ) {
   const database = useSQLiteContext();
-  const form = useSetsForm(toSetsInput(sets));
+  const form = useSetsForm('reps', toSetsInput(sets));
   const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
   const [chosenSetId, setChosenSetId] = useState<string>();
   const [failedAction, setFailedAction] = useState<SetAction>();
@@ -65,7 +65,7 @@ export function useSetLog(
   }
 
   function showLoggedValues(index: number) {
-    form.setValue(`sets.${index}`, toSetInput(sets[index]));
+    form.setValue(`sets.${index}`, toLoggedSetInput(sets[index]));
     form.clearErrors(`sets.${index}`);
   }
 
@@ -76,7 +76,7 @@ export function useSetLog(
     ]);
     if (!isValid) return;
 
-    const { reps, weight } = setSchema.parse(form.getValues(`sets.${currentIndex}`));
+    const { reps, weight } = setSchemas.reps.parse(form.getValues(`sets.${currentIndex}`));
     const { id, completedAt } = sets[currentIndex];
     await runSave('save', async () => {
       await saveSet(database, { id, reps, weight });
@@ -98,7 +98,7 @@ export function useSetLog(
   function addExtraSet() {
     return runSave('add', async () => {
       const id = await addSet(database, exerciseId);
-      append(toSetInput(sets[sets.length - 1]));
+      append(toLoggedSetInput(sets[sets.length - 1]));
       await onSaved();
       setChosenSetId(id);
     });

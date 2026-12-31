@@ -1709,25 +1709,25 @@ function backUpExercisesInKilograms() {
   const exerciseRow = { routine_id: '1', rest_seconds: null, ...activeRow };
   serverRoutines.push(backedUpRoutine);
   serverExercises.push(
-    { id: '2', name: 'Press de banca', ...dates },
-    { id: '6', name: 'Aperturas', ...dates },
+    { id: '2', name: 'Press de banca', type: 'reps', ...dates },
+    { id: '6', name: 'Aperturas', type: 'reps', ...dates },
   );
   serverRoutineExercises.push(
     { id: '3', exercise_id: '2', position: 1, ...exerciseRow },
     { id: '7', exercise_id: '6', position: 2, ...exerciseRow },
   );
-  const kilograms = { weight_unit: 'kg', ...activeRow };
+  const setRow = { duration_seconds: null, weight_unit: 'kg', ...activeRow };
   serverPlannedSets.push(
-    { id: '4', routine_exercise_id: '3', position: 1, reps: 12, weight: 22.5, ...kilograms },
-    { id: '5', routine_exercise_id: '3', position: 2, reps: 10, weight: null, ...kilograms },
-    { id: '8', routine_exercise_id: '7', position: 1, reps: 15, weight: 10, ...kilograms },
+    { id: '4', routine_exercise_id: '3', position: 1, reps: 12, weight: 22.5, ...setRow },
+    { id: '5', routine_exercise_id: '3', position: 2, reps: 10, weight: null, ...setRow },
+    { id: '8', routine_exercise_id: '7', position: 1, reps: 15, weight: 10, ...setRow },
   );
 }
 
 /** Leaves one exercise with one set in the backup of that routine. */
 function backUpExercise(routineId: string) {
   const dates = { created_at: firstDate, updated_at: firstDate };
-  serverExercises.push({ id: '2', name: 'Press de banca', ...dates });
+  serverExercises.push({ id: '2', name: 'Press de banca', type: 'reps', ...dates });
   serverRoutineExercises.push({
     id: '3',
     routine_id: routineId,
@@ -1742,6 +1742,7 @@ function backUpExercise(routineId: string) {
     routine_exercise_id: '3',
     position: 1,
     reps: 12,
+    duration_seconds: null,
     weight: 20,
     weight_unit: 'kg',
     deleted_at: null,

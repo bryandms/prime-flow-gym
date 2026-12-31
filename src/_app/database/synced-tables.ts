@@ -9,7 +9,7 @@ export const SYNCED_TABLES: SyncedTable[] = [
   },
   {
     name: 'exercises',
-    columns: ['id', 'name', 'created_at', 'updated_at'],
+    columns: ['id', 'name', 'type', 'created_at', 'updated_at'],
   },
   {
     name: 'routine_exercises',
@@ -32,13 +32,22 @@ export const SYNCED_TABLES: SyncedTable[] = [
       'routine_exercise_id',
       'position',
       'reps',
+      'duration_seconds',
       'weight',
       'weight_unit',
       'created_at',
       'updated_at',
       'deleted_at',
     ],
-    editableColumns: ['position', 'reps', 'weight', 'weight_unit', 'updated_at', 'deleted_at'],
+    editableColumns: [
+      'position',
+      'reps',
+      'duration_seconds',
+      'weight',
+      'weight_unit',
+      'updated_at',
+      'deleted_at',
+    ],
   },
   {
     name: 'workouts',

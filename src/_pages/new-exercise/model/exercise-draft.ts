@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, use, useEffect, useState } from 'react';
 
 import { EMPTY_SET, useSetsForm } from '@/entities/exercise';
+import type { ExerciseType } from '@/shared/exercise-type';
 import { useDownloadCount } from '@/shared/sync';
 
 import { findRoutine } from '../api/find-routine';
@@ -13,8 +14,9 @@ export const ExerciseDraftProvider = ExerciseDraftContext.Provider;
 export function useNewDraft(routineId: string) {
   const { routineName, isRoutineDeleted } = useRoutine(routineId);
   const [name, setName] = useState('');
-  const setsForm = useSetsForm({ sets: [EMPTY_SET], restSeconds: null });
-  return { routineId, routineName, isRoutineDeleted, name, setName, setsForm };
+  const [type, setType] = useState<ExerciseType>('reps');
+  const setsForm = useSetsForm(type, { sets: [EMPTY_SET], restSeconds: null });
+  return { routineId, routineName, isRoutineDeleted, name, setName, type, setType, setsForm };
 }
 
 /** If it cannot be loaded, the exercise can still be added: the name is only a title. */

@@ -1,18 +1,25 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { ExerciseType } from '@/shared/exercise-type';
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
+const RESULT_LABELS: Record<ExerciseType, string> = {
+  reps: 'Repeticiones',
+  time: 'Tiempo (min:s)',
+};
+
 type SetTableHeaderProps = {
+  type: ExerciseType;
   /** When each set has a button at the end. */
   hasActions?: boolean;
 };
 
-export function SetTableHeader({ hasActions = true }: SetTableHeaderProps) {
+export function SetTableHeader({ type, hasActions = true }: SetTableHeaderProps) {
   return (
     <View style={[styles.row, styles.header]}>
       <View style={styles.position} />
-      <Text style={[styles.value, styles.columnLabel]}>Repeticiones</Text>
+      <Text style={[styles.value, styles.columnLabel]}>{RESULT_LABELS[type]}</Text>
       <Text style={[styles.value, styles.columnLabel]}>Peso (opcional)</Text>
       {hasActions && <View style={styles.action} />}
     </View>
@@ -21,16 +28,17 @@ export function SetTableHeader({ hasActions = true }: SetTableHeaderProps) {
 
 type SetRowProps = {
   position: number;
-  reps: ReactNode;
+  /** The reps or the time. */
+  result: ReactNode;
   weight: ReactNode;
   action?: ReactNode;
 };
 
-export function SetRow({ position, reps, weight, action }: SetRowProps) {
+export function SetRow({ position, result, weight, action }: SetRowProps) {
   return (
     <View style={styles.row}>
       <Text style={[styles.position, styles.positionLabel]}>{position}</Text>
-      <View style={styles.value}>{reps}</View>
+      <View style={styles.value}>{result}</View>
       <View style={styles.value}>{weight}</View>
       {action && <View style={styles.action}>{action}</View>}
     </View>
