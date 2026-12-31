@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   PlatesBar,
   countDoneExercises,
+  countSkippedExercises,
   countWorkoutSets,
   describeMinutes,
   type FinishedWorkout,
@@ -44,11 +45,21 @@ export function WorkoutRow({ workout }: { workout: FinishedWorkout }) {
 function describeResults({ exercises }: FinishedWorkout) {
   const setCount = countWorkoutSets(exercises);
   const setsLabel = setCount === 1 ? '1 serie' : `${setCount} series`;
-  const notDoneCount = exercises.length - countDoneExercises(exercises);
-  if (notDoneCount === 0) return setsLabel;
+  const skippedCount = countSkippedExercises(exercises);
+  const notDoneCount = exercises.length - countDoneExercises(exercises) - skippedCount;
+  return [
+    setsLabel,
+    ...(skippedCount > 0 ? [describeSkipped(skippedCount)] : []),
+    ...(notDoneCount > 0 ? [describeNotDone(notDoneCount)] : []),
+  ].join(', ');
+}
 
-  const exercisesLabel = notDoneCount === 1 ? '1 ejercicio' : `${notDoneCount} ejercicios`;
-  return `${setsLabel}, ${exercisesLabel} sin completar`;
+function describeSkipped(count: number) {
+  return count === 1 ? '1 ejercicio omitido' : `${count} ejercicios omitidos`;
+}
+
+function describeNotDone(count: number) {
+  return count === 1 ? '1 ejercicio sin completar' : `${count} ejercicios sin completar`;
 }
 
 const styles = StyleSheet.create({

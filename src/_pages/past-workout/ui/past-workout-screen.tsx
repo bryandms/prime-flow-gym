@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   DeletedWorkoutMessage,
   WorkoutLoadError,
+  countCompletedSets,
+  describeIncident,
   describeSeconds,
   useWorkout,
   type FinishedWorkout,
@@ -69,11 +71,16 @@ function WorkoutDetail({ workout }: { workout: FinishedWorkout }) {
 type ExerciseResultProps = { exercise: WorkoutExercise; onCorrect: () => void };
 
 function ExerciseResult({ exercise, onCorrect }: ExerciseResultProps) {
+  const { incident } = exercise;
+  const showsSets = !incident || countCompletedSets(exercise) > 0;
+
   return (
     <View style={styles.exercise}>
       <View testID="exercise-result" style={styles.result}>
         <Text style={styles.name}>{exercise.name}</Text>
-        <Text style={styles.description}>{describeSets(exercise)}</Text>
+        {showsSets && <Text style={styles.description}>{describeSets(exercise)}</Text>}
+        {incident && <Text style={styles.description}>{describeIncident(incident)}</Text>}
+        {incident?.notes && <Text style={styles.description}>{incident.notes}</Text>}
       </View>
       <Button
         accessibilityLabel={`Corregir ${exercise.name}`}

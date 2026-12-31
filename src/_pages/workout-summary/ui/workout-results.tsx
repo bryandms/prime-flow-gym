@@ -1,13 +1,20 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { PlatesBar, countDoneExercises, countWorkoutSets, type Workout } from '@/entities/workout';
+import {
+  PlatesBar,
+  countDoneExercises,
+  countSkippedExercises,
+  countWorkoutSets,
+  type Workout,
+} from '@/entities/workout';
 import { SyncNotice } from '@/shared/sync';
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 export function WorkoutResults({ workout }: { workout: Workout }) {
   const { exercises } = workout;
   const doneCount = countDoneExercises(exercises);
-  const notDoneCount = exercises.length - doneCount;
+  const skippedCount = countSkippedExercises(exercises);
+  const notDoneCount = exercises.length - doneCount - skippedCount;
   const setCount = countWorkoutSets(exercises);
 
   return (
@@ -18,6 +25,12 @@ export function WorkoutResults({ workout }: { workout: Workout }) {
           count={doneCount}
           label={doneCount === 1 ? 'ejercicio completado' : 'ejercicios completados'}
         />
+        {skippedCount > 0 && (
+          <Result
+            count={skippedCount}
+            label={skippedCount === 1 ? 'ejercicio omitido' : 'ejercicios omitidos'}
+          />
+        )}
         {notDoneCount > 0 && (
           <Result
             count={notDoneCount}

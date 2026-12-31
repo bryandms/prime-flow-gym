@@ -245,6 +245,71 @@ it('schedules the rest after the stopwatch only while another set is pending', a
   expect(scheduledSounds()).toEqual(['Serie terminada', 'Descanso terminado']);
 });
 
+it('shows skipped exercises in the summary and the history', async () => {
+  await openWorkout([
+    { name: 'Press de banca', setCount: 4 },
+    { name: 'Fondos', setCount: 1 },
+    { name: 'Aperturas', setCount: 1 },
+  ]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await skipOpenExercise('Máquina fuera de servicio', 'Vuelve el lunes');
+  await finishWithPendingExercises();
+  expect(resultLabels()).toEqual([
+    '0 ejercicios completados',
+    '1 ejercicio omitido',
+    '2 ejercicios sin completar',
+    '1 serie realizada',
+  ]);
+  await press('Listo');
+
+  await startWorkout();
+  await openExercise('Press de banca');
+  await skipOpenExercise('Equipo ocupado', 'Mucha gente');
+  await openExercise('Fondos');
+  await skipOpenExercise('Otro motivo');
+  await openExercise('Aperturas');
+  await press('Completar serie 1');
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  expect(resultLabels()).toEqual([
+    '1 ejercicio completado',
+    '2 ejercicios omitidos',
+    '1 serie realizada',
+  ]);
+  await press('Listo');
+
+  await press('Historial');
+  const [lastWorkout, firstWorkout] = screen.getAllByRole('button', { name: /^Rutina A, / });
+  expect(lastWorkout).toHaveAccessibleName(/, 1 serie, 2 ejercicios omitidos$/);
+  expect(firstWorkout).toHaveAccessibleName(
+    /, 1 serie, 1 ejercicio omitido, 2 ejercicios sin completar$/,
+  );
+  await openPastWorkout(0);
+  expect(exerciseResults()).toEqual([
+    ['Press de banca', 'Omitido: equipo ocupado', 'Mucha gente'],
+    ['Fondos', 'Omitido: otro motivo'],
+    ['Aperturas', '12 × 20 kg'],
+  ]);
+  await press('Volver');
+
+  await openPastWorkout(1);
+  const incident = ['Omitido: máquina fuera de servicio', 'Vuelve el lunes'];
+  expect(exerciseResults()).toEqual([
+    ['Press de banca', '12 × 20 kg, 3 series sin hacer', ...incident],
+    ['Fondos', 'Sin hacer'],
+    ['Aperturas', 'Sin hacer'],
+  ]);
+  await press('Corregir Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 2'), '10');
+  await press('Listo');
+  expect(exerciseResults()[0]).toEqual([
+    'Press de banca',
+    '12 × 20 kg, 10 reps, 2 series sin hacer',
+    ...incident,
+  ]);
+});
+
 type ExerciseValues = {
   name: string;
   type?: 'Repeticiones' | 'Tiempo';
@@ -295,6 +360,20 @@ async function reopenWorkout() {
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
 }
 
+/** From the list of exercises. Leaves the summary open. */
+async function finishWithPendingExercises() {
+  await press('Finalizar entrenamiento');
+  // The panel that asks repeats the label of the button that opened it.
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+}
+
+/** From the history, where 0 is the last workout. */
+async function openPastWorkout(index: number) {
+  await fireEvent.press(screen.getAllByRole('button', { name: /^Rutina A, / })[index]);
+  await screen.findByRole('header', { name: 'Rutina A' });
+}
+
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
@@ -328,6 +407,22 @@ function repsInput() {
 
 function notesInput() {
   return screen.getByLabelText('Observaciones (opcional)');
+}
+
+/** What the summary counts, from top to bottom. */
+function resultLabels() {
+  return screen
+    .getAllByLabelText(/^\d+ (ejercicio|serie)/)
+    .map((result) => result.props.accessibilityLabel);
+}
+
+/** The name of each exercise of the open past workout with what it says, from top to bottom. */
+function exerciseResults() {
+  return screen.getAllByTestId('exercise-result').map((exercise) =>
+    within(exercise)
+      .getAllByText(/./)
+      .map((text) => text.props.children),
+  );
 }
 
 /** The titles, from the first one to sound to the last one. */
