@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { findStopwatch } from '@/entities/workout';
+import { findStopwatch, updateRestAlert } from '@/entities/workout';
 import { runInTransaction } from '@/shared/database';
 
 /** Counts the time left from now. Does nothing if it already runs. */
@@ -17,4 +17,5 @@ export async function resumeStopwatch(database: SQLiteDatabase, workoutId: strin
       { $workoutId: workoutId, $endsAt: end.toISOString() },
     );
   });
+  updateRestAlert(database);
 }

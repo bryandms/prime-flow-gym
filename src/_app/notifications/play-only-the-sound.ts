@@ -8,8 +8,8 @@ import { isAlertSoundOn } from '@/entities/workout';
  */
 export function playOnlyTheSound() {
   setNotificationHandler({
-    handleNotification: async () => ({
-      shouldPlaySound: await isAlertSoundOn(),
+    handleNotification: async (notification) => ({
+      shouldPlaySound: await isAlertSoundOn(notification),
       shouldShowBanner: false,
       shouldShowList: false,
       shouldSetBadge: false,

@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Stopwatch } from '@/entities/workout';
+import { updateRestAlert, type Stopwatch } from '@/entities/workout';
 import { addSeconds, runInTransaction } from '@/shared/database';
 
 type NewStopwatch = Pick<Stopwatch, 'setId' | 'target' | 'weight'> & { workoutId: string };
@@ -27,4 +27,5 @@ export async function startStopwatch(
     ),
   );
   if (changes === 0) throw new Error('The workout cannot start a stopwatch.');
+  updateRestAlert(database);
 }

@@ -9,6 +9,7 @@ import { finishEndedStopwatch, finishStopwatch } from '../api/finish-stopwatch';
 import { pauseStopwatch } from '../api/pause-stopwatch';
 import { resumeStopwatch } from '../api/resume-stopwatch';
 import { startStopwatch } from '../api/start-stopwatch';
+import { useIsAppActive } from './use-is-app-active';
 
 type StopwatchOptions = {
   workoutId: string;
@@ -34,6 +35,8 @@ export function useStopwatch({ workoutId, workout, onChanged }: StopwatchOptions
   const [lastFailure, setLastFailure] = useState<Failure>();
   // The screens behind the open one keep an older version of the workout.
   const isFocused = useIsFocused();
+  // Saving the set removes its notification, which the user has not seen in the background.
+  const isActive = useIsAppActive();
   const stopwatch = workout?.stopwatch ?? null;
   const endsAt = stopwatch?.endsAt ?? null;
   const hasEnded = useClockValue(() => stopwatch !== null && countSecondsLeft(stopwatch) === 0);
@@ -43,8 +46,8 @@ export function useStopwatch({ workoutId, workout, onChanged }: StopwatchOptions
   );
 
   useEffect(() => {
-    if (hasEnded && isFocused) finishEnded();
-  }, [hasEnded, isFocused]);
+    if (hasEnded && isFocused && isActive) finishEnded();
+  }, [hasEnded, isFocused, isActive]);
 
   /** Returns whether it was saved. */
   async function run(reason: FailureReason, saveChange: () => Promise<void>) {

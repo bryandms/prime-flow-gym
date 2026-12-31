@@ -1,3 +1,4 @@
+import { AndroidImportance } from 'expo-notifications';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { leaveApp, returnToApp, startInForeground } from '../test-support/app-state';
@@ -7,7 +8,14 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
-import { startWithNotifications } from '../test-support/notifications';
+import {
+  changeChannel,
+  countPlayedSounds,
+  delayAlarms,
+  listScheduledAlerts,
+  listShownNotifications,
+  startWithNotifications,
+} from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
 import { startSupabaseServer } from '../test-support/supabase-server';
 
@@ -449,6 +457,70 @@ it('ends the rest when the stopwatch starts', async () => {
   await wait(60);
   expect(setLabels()[0]).toBe('Serie 1, 1:00, Hecha');
   expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+});
+
+it('sounds at the end of the set and of its rest, also with the app closed', async () => {
+  const setAlert = { title: 'Serie terminada', body: 'Plancha', channel: 'Fin de la serie' };
+  const restAlert = { title: 'Descanso terminado', body: 'Plancha', channel: 'Fin del descanso' };
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }, { time: '30' }], rest: '1:30' },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  expect(listScheduledAlerts()).toEqual([
+    { ...setAlert, delivery: 'alarmClock', secondsLeft: 59 },
+    { ...restAlert, delivery: 'alarmClock', secondsLeft: 149 },
+  ]);
+
+  await closeApp();
+  await wait(58);
+  expect(countPlayedSounds()).toBe(0);
+  await wait(1);
+  expect(countPlayedSounds()).toBe(1);
+  expect(listShownNotifications()).toEqual([setAlert]);
+  await wait(90);
+  expect(countPlayedSounds()).toBe(2);
+  expect(listShownNotifications()).toEqual([setAlert, restAlert]);
+  // The set was seen on returning. The rest waits for the user to continue.
+  await reopenWorkout();
+  expect(listShownNotifications()).toEqual([restAlert]);
+  await wait(300);
+  expect(countPlayedSounds()).toBe(2);
+  await press('Continuar');
+  expect(listShownNotifications()).toEqual([]);
+
+  // With the app in the background, saving the set would remove the notification.
+  await openExercise('Plancha');
+  await press('Iniciar serie 2');
+  await act(async () => leaveApp());
+  await wait(60);
+  expect(countPlayedSounds()).toBe(3);
+  expect(listShownNotifications()).toEqual([setAlert]);
+  await act(async () => returnToApp());
+  await wait(1);
+  expect(listShownNotifications()).toEqual([]);
+  expect(listScheduledAlerts()).toEqual([expect.objectContaining(restAlert)]);
+  await press('Saltar descanso');
+
+  // After the last set there is no rest. The set is saved before a late alarm, which still sounds.
+  delayAlarms(1);
+  await press('Iniciar serie 3');
+  expect(listScheduledAlerts()).toEqual([{ ...setAlert, delivery: 'alarmClock', secondsLeft: 29 }]);
+  await wait(29);
+  expect(setLabels()[2]).toBe('Serie 3, 0:30, Hecha');
+  expect(countPlayedSounds()).toBe(3);
+  await wait(1);
+  expect(countPlayedSounds()).toBe(4);
+  expect(listShownNotifications()).toEqual([]);
+
+  // Each channel has its own settings.
+  delayAlarms(0);
+  await press('Agregar serie');
+  changeChannel('Fin de la serie', { importance: AndroidImportance.NONE });
+  await press('Iniciar serie 4');
+  await wait(60);
+  expect(setLabels()[3]).toBe('Serie 4, 0:30, Hecha');
+  expect(countPlayedSounds()).toBe(4);
 });
 
 type SetValues = { time: string; weight?: string };
