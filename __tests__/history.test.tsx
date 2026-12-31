@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
@@ -6,7 +6,9 @@ import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import {
+  countDownloads,
   loseConnection,
+  pauseServer,
   serverExercises,
   serverRoutines,
   serverWorkoutExercises,
@@ -26,6 +28,10 @@ const benchPress: ExerciseValues = {
   ],
 };
 const flyes: ExerciseValues = { name: 'Aperturas', sets: [{ reps: '15' }] };
+
+const NO_WORKOUTS = 'Aún no tienes entrenamientos.';
+const RECOVERY_PROGRESS = 'Recuperando tus entrenamientos…';
+const RECOVERY_ERROR = 'No se pudieron recuperar tus entrenamientos.';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -150,8 +156,8 @@ it('keeps the loaded workouts when coming back from one', async () => {
 
   await fireEvent.press(screen.getByRole('button', { name: /^Rutina 20, / }));
   await screen.findByText('Fondos');
-  // Only the three queries that reload the list run, so it cannot load another page.
-  const resumeQueries = pauseQueries({ after: 3 });
+  // Only the four queries that reload the list run, so it cannot load another page.
+  const resumeQueries = pauseQueries({ after: 4 });
   await press('Volver');
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
 
@@ -164,7 +170,95 @@ it('shows a message when there are no workouts', async () => {
 
   await openHistory();
 
-  expect(await screen.findByText('Aún no tienes entrenamientos.')).toBeOnTheScreen();
+  expect(await screen.findByText(NO_WORKOUTS)).toBeOnTheScreen();
+});
+
+it('shows the progress of the first download', async () => {
+  backUpWorkoutElsewhere({
+    routineName: 'Rutina descargada',
+    finishedAt: '2026-12-28T12:00:00.000Z',
+  });
+  const answerRequests = pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  await openHistory();
+
+  expect(await screen.findByText(RECOVERY_PROGRESS)).toBeOnTheScreen();
+  expect(screen.queryByText(NO_WORKOUTS)).not.toBeOnTheScreen();
+  await act(async () => answerRequests());
+  expect(await screen.findByText('Rutina descargada')).toBeOnTheScreen();
+  expect(screen.queryByText(RECOVERY_PROGRESS)).not.toBeOnTheScreen();
+  // Both tabs were waiting for the same download.
+  expect(countDownloads()).toBe(1);
+
+  await screen.unmount();
+  forgetFirstDownload();
+  const answerNewRequests = pauseServer();
+  await renderRouter('./app', { initialUrl: '/' });
+  await openHistory();
+  expect(await screen.findByText(RECOVERY_PROGRESS)).toBeOnTheScreen();
+  expect(screen.getByText('Rutina descargada')).toBeOnTheScreen();
+  await act(async () => answerNewRequests());
+  await waitFor(() => expect(screen.queryByText(RECOVERY_PROGRESS)).not.toBeOnTheScreen());
+  expect(screen.getByText('Rutina descargada')).toBeOnTheScreen();
+});
+
+it('shows an error and a retry when the first download fails', async () => {
+  backUpWorkoutElsewhere({
+    routineName: 'Rutina descargada',
+    finishedAt: '2026-12-28T12:00:00.000Z',
+  });
+  const recoverRequests = loseConnection();
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('No se pudieron recuperar tus rutinas.')).toBeOnTheScreen();
+  await openHistory();
+
+  expect(await screen.findByText(RECOVERY_ERROR)).toBeOnTheScreen();
+  expect(screen.queryByText(NO_WORKOUTS)).not.toBeOnTheScreen();
+  recoverRequests();
+  const failedDownloads = countDownloads();
+  await press('Reintentar');
+  expect(await screen.findByText('Rutina descargada')).toBeOnTheScreen();
+  expect(screen.queryByText(RECOVERY_ERROR)).not.toBeOnTheScreen();
+  expect(countDownloads()).toBe(failedDownloads + 1);
+  await press('Entrenar');
+  expect(await screen.findByRole('button', { name: 'Editar Rutina' })).toBeOnTheScreen();
+  expect(screen.queryByText('No se pudieron recuperar tus rutinas.')).not.toBeOnTheScreen();
+
+  await screen.unmount();
+  forgetFirstDownload();
+  const recoverNewRequests = loseConnection();
+  await renderRouter('./app', { initialUrl: '/' });
+  await openHistory();
+  expect(await screen.findByText(RECOVERY_ERROR)).toBeOnTheScreen();
+  expect(screen.getByText('Rutina descargada')).toBeOnTheScreen();
+  recoverNewRequests();
+  await press('Reintentar');
+  await waitFor(() => expect(screen.queryByText(RECOVERY_ERROR)).not.toBeOnTheScreen());
+  expect(screen.getByText('Rutina descargada')).toBeOnTheScreen();
+});
+
+it('shows only one error under the history when the first download fails', async () => {
+  const nextPageError = 'No se pudieron cargar más entrenamientos.';
+  await openAppWithManyWorkouts();
+  await screen.unmount();
+  forgetFirstDownload();
+  const recoverRequests = loseConnection();
+  await renderRouter('./app', { initialUrl: '/' });
+  await openHistory();
+  expect(await screen.findByText(RECOVERY_ERROR)).toBeOnTheScreen();
+  expect(screen.getByText('Rutina 45')).toBeOnTheScreen();
+
+  hideWorkoutSets();
+  await scrollTo(1_300);
+  expect(screen.getByText(RECOVERY_ERROR)).toBeOnTheScreen();
+  expect(screen.queryByText(nextPageError)).not.toBeOnTheScreen();
+
+  restoreWorkoutSets();
+  recoverRequests();
+  await press('Reintentar');
+  await waitFor(() => expect(screen.queryByText(RECOVERY_ERROR)).not.toBeOnTheScreen());
+  expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
 });
 
 it('shows an error and a retry when the history cannot be loaded', async () => {
@@ -560,6 +654,11 @@ function distanceFromTop(rowContent: ScreenElement) {
     element = element.parent;
   }
   throw new Error('The element is not inside a list row.');
+}
+
+/** Leaves the phone with its data, but as if it had not completed its first download. */
+function forgetFirstDownload() {
+  runOnDatabase('DELETE FROM recoveries');
 }
 
 function hideWorkoutSets() {

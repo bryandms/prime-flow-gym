@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { FinishedWorkout } from '@/entities/workout';
-import { useDownloadCount } from '@/shared/sync';
+import { isDataRecovered, useDownloadCount, useRecovery } from '@/shared/sync';
 
 import { WORKOUTS_PER_PAGE, listFinishedWorkouts } from '../api/list-finished-workouts';
 
@@ -11,6 +11,7 @@ export function useHistory() {
   const database = useSQLiteContext();
   const isFocused = useIsFocused();
   const downloadCount = useDownloadCount();
+  const { isRecovering, hasRecoveryError, showRecovery, loadAndRecover } = useRecovery();
   const [workouts, setWorkouts] = useState<FinishedWorkout[]>();
   const [hasLoadError, setHasLoadError] = useState(false);
   const [hasNextPageError, setHasNextPageError] = useState(false);
@@ -24,14 +25,19 @@ export function useHistory() {
     try {
       // Reloads as many as there were, so the list keeps its place.
       const limit = Math.max(loadedCount.current, WORKOUTS_PER_PAGE);
-      setWorkouts(await listFinishedWorkouts(database, { limit }));
+      const savedWorkouts = await listFinishedWorkouts(database, { limit });
+      const isRecovered = await isDataRecovered(database);
+      setWorkouts(savedWorkouts);
+      showRecovery(isRecovered);
       setHasLoadError(false);
       setHasNextPageError(false);
+      return isRecovered;
     } catch {
       setWorkouts(undefined);
       setHasLoadError(true);
+      return false;
     }
-  }, [database]);
+  }, [database, showRecovery]);
 
   async function loadNextWorkouts() {
     const lastWorkout = workouts?.at(-1);
@@ -52,8 +58,17 @@ export function useHistory() {
   }
 
   useEffect(() => {
-    if (isFocused) loadWorkouts();
-  }, [isFocused, downloadCount, loadWorkouts]);
+    if (isFocused) loadAndRecover(loadWorkouts);
+  }, [isFocused, downloadCount, loadWorkouts, loadAndRecover]);
 
-  return { workouts, hasLoadError, hasNextPageError, loadWorkouts, loadNextWorkouts };
+  return {
+    workouts,
+    isRecovering,
+    hasRecoveryError,
+    hasLoadError,
+    // Only one error fits under the list, and retrying the recovery reloads the pages too.
+    hasNextPageError: hasNextPageError && !hasRecoveryError,
+    retryLoading: () => loadAndRecover(loadWorkouts),
+    loadNextWorkouts,
+  };
 }

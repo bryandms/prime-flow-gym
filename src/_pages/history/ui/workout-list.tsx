@@ -5,6 +5,7 @@ import { StyleSheet, Text } from 'react-native';
 import {
   EmptyMessage,
   FooterError,
+  FooterMessage,
   LoadError,
   colors,
   fonts,
@@ -16,8 +17,19 @@ import { listRows, type HistoryRow } from '../model/list-rows';
 import { useHistory } from '../model/use-history';
 import { WorkoutRow } from './workout-row';
 
+const RECOVERY_PROGRESS = 'Recuperando tus entrenamientos…';
+const RECOVERY_ERROR = 'No se pudieron recuperar tus entrenamientos.';
+
 export function WorkoutList() {
-  const { workouts, hasLoadError, hasNextPageError, loadWorkouts, loadNextWorkouts } = useHistory();
+  const {
+    workouts,
+    isRecovering,
+    hasRecoveryError,
+    hasLoadError,
+    hasNextPageError,
+    retryLoading,
+    loadNextWorkouts,
+  } = useHistory();
   const listRef = useRef<FlashListRef<HistoryRow>>(null);
   const newestWorkoutId = workouts?.[0]?.id;
 
@@ -26,10 +38,15 @@ export function WorkoutList() {
   }, [newestWorkoutId]);
 
   if (hasLoadError) {
-    return <LoadError message="No se pudo cargar tu historial." onRetry={loadWorkouts} />;
+    return <LoadError message="No se pudo cargar tu historial." onRetry={retryLoading} />;
   }
   if (!workouts) return null;
-  if (workouts.length === 0) return <EmptyMessage message="Aún no tienes entrenamientos." />;
+
+  if (workouts.length === 0) {
+    if (isRecovering) return <EmptyMessage message={RECOVERY_PROGRESS} />;
+    if (hasRecoveryError) return <LoadError message={RECOVERY_ERROR} onRetry={retryLoading} />;
+    return <EmptyMessage message="Aún no tienes entrenamientos." />;
+  }
 
   return (
     <FlashList
@@ -41,12 +58,16 @@ export function WorkoutList() {
       maintainVisibleContentPosition={{ disabled: true }}
       onEndReached={loadNextWorkouts}
       ListFooterComponent={
-        hasNextPageError ? (
-          <FooterError
-            message="No se pudieron cargar más entrenamientos."
-            onRetry={loadNextWorkouts}
-          />
-        ) : null
+        <>
+          {isRecovering && <FooterMessage message={RECOVERY_PROGRESS} />}
+          {hasRecoveryError && <FooterError message={RECOVERY_ERROR} onRetry={retryLoading} />}
+          {hasNextPageError && (
+            <FooterError
+              message="No se pudieron cargar más entrenamientos."
+              onRetry={loadNextWorkouts}
+            />
+          )}
+        </>
       }
       renderItem={({ item }) =>
         item.type === 'month' ? (
