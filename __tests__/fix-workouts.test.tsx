@@ -460,6 +460,30 @@ it('leaves a discarded workout out of the history, the last results and the serv
   expect(await screen.findByText('Última vez: 11 reps × 22,5 kg')).toBeOnTheScreen();
 });
 
+it('keeps a workout in progress when updating from the previous version', async () => {
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await writeSet({ reps: '11' });
+  await press('Completar serie 1');
+  await screen.unmount();
+  runOnDatabase(`
+    ALTER TABLE workout_sets DROP COLUMN is_extra;
+    PRAGMA user_version = 12;
+  `);
+
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Continuar entrenamiento');
+
+  await openExercise('Press de banca');
+  const labels = ['Serie 1, 11 reps × 20 kg, Hecha', 'Serie 2, 10 reps × 25 kg, Ahora'];
+  expect(setLabels()).toEqual(labels);
+  expect(screen.queryByRole('button', { name: 'Quitar serie' })).not.toBeOnTheScreen();
+  await press('Agregar serie');
+  await press('Quitar serie');
+  await waitFor(() => expect(setLabels()).toEqual(labels));
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
