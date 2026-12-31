@@ -878,6 +878,27 @@ it('starts the rest after a set to failure, and lets its time be corrected', asy
   expect(screen.getByText('0:01')).toBeOnTheScreen();
 });
 
+it('pauses and resumes a set to failure without counting the pause', async () => {
+  await openWorkout([{ name: 'Plancha', sets: [{}, { time: '45' }] }]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await wait(20);
+  expect(screen.getByText('0:21')).toBeOnTheScreen();
+  await press('Pausar');
+  expect(screen.getByText('En pausa')).toBeOnTheScreen();
+  expect(screen.getByText('al fallo')).toBeOnTheScreen();
+  await wait(300);
+  expect(screen.getByText('0:21')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Terminar y guardar 0:21' })).toBeOnTheScreen();
+
+  await press('Reanudar');
+  expect(screen.queryByText('En pausa')).not.toBeOnTheScreen();
+  expect(screen.getByText('0:22')).toBeOnTheScreen();
+  await wait(10);
+  await press('Terminar y guardar 0:32');
+  expect(setLabels()).toEqual(['Serie 1, 0:32, Hecha', 'Serie 2, 0:45, Ahora']);
+});
+
 it('keeps workouts and pending changes when updating from the previous version', async () => {
   await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
   const recoverRequests = loseConnection();
