@@ -1703,14 +1703,15 @@ function backUpExercisesInKilograms() {
   const createdAt = '2026-01-02T00:00:00.000Z';
   const dates = { created_at: createdAt, updated_at: createdAt };
   const activeRow = { ...dates, deleted_at: null };
+  const exerciseRow = { routine_id: '1', rest_seconds: null, ...activeRow };
   serverRoutines.push(backedUpRoutine);
   serverExercises.push(
     { id: '2', name: 'Press de banca', ...dates },
     { id: '6', name: 'Aperturas', ...dates },
   );
   serverRoutineExercises.push(
-    { id: '3', routine_id: '1', exercise_id: '2', position: 1, ...activeRow },
-    { id: '7', routine_id: '1', exercise_id: '6', position: 2, ...activeRow },
+    { id: '3', exercise_id: '2', position: 1, ...exerciseRow },
+    { id: '7', exercise_id: '6', position: 2, ...exerciseRow },
   );
   const kilograms = { weight_unit: 'kg', ...activeRow };
   serverPlannedSets.push(
@@ -1729,6 +1730,7 @@ function backUpExercise(routineId: string) {
     routine_id: routineId,
     exercise_id: '2',
     position: 1,
+    rest_seconds: null,
     deleted_at: null,
     ...dates,
   });

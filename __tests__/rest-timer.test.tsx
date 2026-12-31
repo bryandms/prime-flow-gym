@@ -3,8 +3,13 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
 import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { returnToVersionWithoutRest } from '../test-support/previous-versions';
 import { startSignedIn } from '../test-support/secure-store';
-import { serverPlannedSets, startSupabaseServer } from '../test-support/supabase-server';
+import {
+  serverPlannedSets,
+  serverRoutineExercises,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -78,6 +83,33 @@ it('keeps the rest time chosen on the screen when a download arrives', async () 
   await press('Listo');
   await openExercise('Press de banca');
   expect(shownRest()).toBe('1:45');
+});
+
+it('shows the rest time changed on another device', async () => {
+  await openNewRoutine();
+  await openNewExercise('Press de banca');
+  await press('Más descanso');
+  await press('Listo');
+  expect(serverRoutineExercises).toEqual([expect.objectContaining({ rest_seconds: 90 })]);
+  await openExercise('Press de banca');
+
+  Object.assign(serverRoutineExercises[0], { rest_seconds: 180, updated_at: nextMinute() });
+  await returnToApp();
+  await waitFor(() => expect(shownRest()).toBe('3:00'));
+
+  await press('Menos descanso');
+  await press('Listo');
+  await waitFor(() => expect(serverRoutineExercises[0]).toMatchObject({ rest_seconds: 165 }));
+
+  // The previous version downloaded the change without its rest time, and would not do it again.
+  Object.assign(serverRoutineExercises[0], { rest_seconds: 60 });
+  await returnToApp();
+  await screen.unmount();
+  returnToVersionWithoutRest();
+  await renderRouter('./app', { initialUrl: '/' });
+  await openEditor();
+  await openExercise('Press de banca');
+  await waitFor(() => expect(shownRest()).toBe('1:00'));
 });
 
 /** Leaves the editor of the routine open. */

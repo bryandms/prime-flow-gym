@@ -1092,6 +1092,7 @@ function backUpExercise() {
     routine_id: '1',
     exercise_id: '2',
     position: 1,
+    rest_seconds: null,
     ...dates,
   });
   serverPlannedSets.push({
