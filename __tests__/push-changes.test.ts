@@ -24,9 +24,11 @@ const routineExercise = {
   routine_id: routine.id,
   exercise_id: exercise.id,
   position: 1,
+  rest_seconds: null,
   deleted_at: null,
   ...dates,
 };
+const { rest_seconds: _restSeconds, ...routineExerciseWithoutRest } = routineExercise;
 const firstSet = {
   id: '00000000-0000-4000-8000-00000000000d',
   routine_exercise_id: routineExercise.id,
@@ -209,7 +211,7 @@ it('returns every row of the user, beyond 1_000', async () => {
     planned_sets: manySets,
   });
 
-  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v5(0) AS reply');
+  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v6(0) AS reply');
 
   // One value in one row, which the row limit of Supabase cannot cut.
   expect(replies).toHaveLength(1);
@@ -797,7 +799,7 @@ it('still accepts changes from the app without workouts in the backup', async ()
       { ...newRoutine, ...serverDates },
     ]),
     exercises: [{ ...exercise, ...serverDates }],
-    routine_exercises: [{ ...routineExercise, ...serverDates }],
+    routine_exercises: [{ ...routineExerciseWithoutRest, ...serverDates }],
     planned_sets: expect.arrayContaining([
       { ...firstSet, ...serverDates, reps: 8, updated_at: '2026-01-02T00:00:00+00:00' },
       { ...secondSet, ...serverDates },
@@ -841,7 +843,7 @@ it('still accepts changes from the previous app', async () => {
     cursor: expect.any(Number),
     routines: [{ ...routine, ...serverDates }],
     exercises: [{ ...exercise, ...serverDates }],
-    routine_exercises: [{ ...routineExercise, ...serverDates }],
+    routine_exercises: [{ ...routineExerciseWithoutRest, ...serverDates }],
     planned_sets: expect.any(Array),
     // It does not know deletions, so it keeps showing the workout.
     workouts: [
@@ -1044,6 +1046,72 @@ it('does not let a user correct or delete workouts of another', async () => {
   ]);
 });
 
+it('saves and returns the rest time', async () => {
+  const withoutRest = { ...routineExercise, id: '00000000-0000-4000-8000-000000000041' };
+  const withRest = { ...routineExercise, rest_seconds: 90 };
+
+  await pushChanges(users.owner, { ...changes, routine_exercises: [withRest, withoutRest] });
+
+  const { routine_exercises: savedExercises } = await pullChanges(users.owner, 0);
+  expect(savedExercises).toHaveLength(2);
+  expect(savedExercises).toEqual(
+    expect.arrayContaining([
+      { ...withRest, ...serverDates },
+      { ...withoutRest, ...serverDates },
+    ]),
+  );
+});
+
+it('keeps the newest rest time, and a deletion always wins', async () => {
+  await pushRest({ rest_seconds: 90 });
+
+  await pushRest({ rest_seconds: 120, updated_at: '2026-01-03T00:00:00.000Z' });
+  await pushRest({ rest_seconds: 60, updated_at: '2026-01-02T00:00:00.000Z' });
+  expect(await readRest()).toEqual([{ rest_seconds: 120, is_deleted: false }]);
+
+  await pushRest({ rest_seconds: null, updated_at: '2026-01-04T00:00:00.000Z' });
+  expect(await readRest()).toEqual([{ rest_seconds: null, is_deleted: false }]);
+
+  // Its date is older than the one of the saved row: a deletion does not depend on it.
+  const deletedAt = '2026-01-02T00:00:00.000Z';
+  await pushRest({ rest_seconds: 45, updated_at: deletedAt, deleted_at: deletedAt });
+  await pushRest({ rest_seconds: 300, updated_at: '2026-01-05T00:00:00.000Z' });
+  expect(await readRest()).toEqual([{ rest_seconds: 45, is_deleted: true }]);
+});
+
+it('rejects a rest time out of range', async () => {
+  for (const restSeconds of [0, 14, 601]) {
+    await expect(pushRest({ rest_seconds: restSeconds })).rejects.toThrow('check constraint');
+  }
+  expect(await runSql('SELECT id FROM gym.routines')).toEqual([]);
+
+  await pushRest({ rest_seconds: 15 });
+  expect(await readRest()).toEqual([{ rest_seconds: 15, is_deleted: false }]);
+  await pushRest({ rest_seconds: 600, updated_at: '2026-01-02T00:00:00.000Z' });
+  expect(await readRest()).toEqual([{ rest_seconds: 600, is_deleted: false }]);
+});
+
+it('keeps the rest time when an older app changes the exercise', async () => {
+  await pushRest({ rest_seconds: 90 });
+  const laterDate = '2026-01-02T00:00:00.000Z';
+
+  await runAsUser(users.owner, 'SELECT gym.push_changes_v5(changes => $1)', [
+    JSON.stringify({
+      ...changes,
+      routine_exercises: [{ ...routineExerciseWithoutRest, updated_at: laterDate }],
+    }),
+  ]);
+
+  const edit = { ...serverDates, updated_at: '2026-01-02T00:00:00+00:00' };
+  const { routine_exercises: savedExercises } = await pullChanges(users.owner, 0);
+  expect(savedExercises).toEqual([{ ...routineExercise, ...edit, rest_seconds: 90 }]);
+  const [{ reply }] = await runAsUser(
+    users.owner,
+    'SELECT gym.pull_changes_v5(previous_cursor => 0) AS reply',
+  );
+  expect(reply).toMatchObject({ routine_exercises: [{ ...routineExerciseWithoutRest, ...edit }] });
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -1063,7 +1131,20 @@ function correct(set: object, result: object, date: string) {
 }
 
 function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v5(changes => $1)', [JSON.stringify(batch)]);
+  return runAsUser(userId, 'SELECT gym.push_changes_v6(changes => $1)', [JSON.stringify(batch)]);
+}
+
+function pushRest(change: object) {
+  return pushChanges(users.owner, {
+    ...changes,
+    routine_exercises: [{ ...routineExercise, ...change }],
+  });
+}
+
+function readRest() {
+  return runSql(
+    'SELECT rest_seconds, deleted_at IS NOT NULL AS is_deleted FROM gym.routine_exercises',
+  );
 }
 
 function pushChangesOfPreviousApp(batch: Changes) {
@@ -1081,7 +1162,7 @@ type Download = typeof changesWithWorkout & { cursor: number };
 async function pullChanges(userId: string, previousCursor: number) {
   const [{ reply }] = await runAsUser(
     userId,
-    'SELECT gym.pull_changes_v5(previous_cursor => $1) AS reply',
+    'SELECT gym.pull_changes_v6(previous_cursor => $1) AS reply',
     [previousCursor],
   );
   return reply as Download;

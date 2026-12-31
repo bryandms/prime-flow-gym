@@ -6,7 +6,12 @@ import { Button, ConfirmationPanel } from '@/shared/ui';
 
 import { discardWorkout } from '../api/discard-workout';
 
-export function DiscardWorkout({ workoutId }: { workoutId: string }) {
+type DiscardWorkoutProps = {
+  workoutId: string;
+  pressUnlessPaused: (action: () => void) => void;
+};
+
+export function DiscardWorkout({ workoutId, pressUnlessPaused }: DiscardWorkoutProps) {
   const router = useRouter();
   const database = useSQLiteContext();
   const [isConfirming, setIsConfirming] = useState(false);
@@ -33,7 +38,11 @@ export function DiscardWorkout({ workoutId }: { workoutId: string }) {
 
   return (
     <>
-      <Button label="Descartar entrenamiento" variant="plain" onPress={askForConfirmation} />
+      <Button
+        label="Descartar entrenamiento"
+        variant="plain"
+        onPress={() => pressUnlessPaused(askForConfirmation)}
+      />
       {isConfirming && (
         <ConfirmationPanel
           title="¿Descartar este entrenamiento?"

@@ -15,8 +15,8 @@ export async function restoreExercise(database: SQLiteDatabase, removedId: strin
   await saveWithBackup(database, async () => {
     await database.runAsync(
       `INSERT INTO routine_exercises
-         (id, routine_id, exercise_id, position, created_at, updated_at)
-       SELECT $id, routine_id, exercise_id, position, $now, $now
+         (id, routine_id, exercise_id, position, rest_seconds, created_at, updated_at)
+       SELECT $id, routine_id, exercise_id, position, rest_seconds, $now, $now
        FROM routine_exercises
        WHERE id = $removedId`,
       { $id: routineExerciseId, $removedId: removedId, $now: now },

@@ -1,5 +1,12 @@
 export { addExercises } from './api/add-exercises';
-export type { FinishedWorkout, Workout, WorkoutExercise, WorkoutSet } from './api/find-workout';
+export type {
+  FinishedWorkout,
+  Rest,
+  SavedWorkout,
+  Workout,
+  WorkoutExercise,
+  WorkoutSet,
+} from './api/find-workout';
 export { findWorkoutInProgress } from './api/find-workout-in-progress';
 export { countReps } from './model/count-reps';
 export {

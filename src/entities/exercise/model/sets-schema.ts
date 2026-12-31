@@ -5,6 +5,10 @@ import { WEIGHT_UNITS } from '@/shared/weight';
 export const MAX_REPS = 999;
 export const MAX_WEIGHT = 999.99;
 
+/** In seconds, like the limits of the server. */
+export const MIN_REST = 15;
+export const MAX_REST = 600;
+
 export const REPS_MESSAGE = 'Escribe repeticiones entre 1 y 999.';
 const WEIGHT_MESSAGE = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
 
@@ -28,6 +32,8 @@ export const setSchema = z.object({
 
 export const setsSchema = z.object({
   sets: z.array(setSchema).min(1, 'Agrega al menos una serie.'),
+  /** Only when configuring an exercise. Null means without rest. */
+  restSeconds: z.number().int().min(MIN_REST).max(MAX_REST).nullable().default(null),
 });
 
 export type SetsInput = z.input<typeof setsSchema>;

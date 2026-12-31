@@ -18,11 +18,12 @@ export const SYNCED_TABLES: SyncedTable[] = [
       'routine_id',
       'exercise_id',
       'position',
+      'rest_seconds',
       'created_at',
       'updated_at',
       'deleted_at',
     ],
-    editableColumns: ['updated_at', 'deleted_at'],
+    editableColumns: ['rest_seconds', 'updated_at', 'deleted_at'],
   },
   {
     name: 'planned_sets',

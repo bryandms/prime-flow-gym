@@ -43,7 +43,15 @@ export async function saveSets(database: SQLiteDatabase, { loaded, edited }: Edi
       });
     }
 
-    return [...changedSets, ...newSets].map(({ id }) => ({ table: 'planned_sets', id }));
+    const changedExercises =
+      edited.restSeconds === loaded.restSeconds
+        ? []
+        : await changeRest(database, { id: loaded.id, restSeconds: edited.restSeconds, now });
+
+    return [
+      ...changedExercises.map(({ id }) => ({ table: 'routine_exercises', id })),
+      ...[...changedSets, ...newSets].map(({ id }) => ({ table: 'planned_sets', id })),
+    ];
   });
 }
 
@@ -94,6 +102,18 @@ function changeSet(
       $hasNewWeight: hasNewWeight ? 1 : 0,
       $now: now,
     },
+  );
+}
+
+type RestChange = Pick<SavedExercise, 'id' | 'restSeconds'> & { now: string };
+
+function changeRest(database: SQLiteDatabase, { id, restSeconds, now }: RestChange) {
+  return database.getAllAsync<ChangedRow>(
+    `UPDATE routine_exercises
+     SET rest_seconds = $restSeconds, updated_at = ${NEXT_UPDATE_DATE}
+     WHERE id = $id AND deleted_at IS NULL
+     RETURNING id`,
+    { $id: id, $restSeconds: restSeconds, $now: now },
   );
 }
 

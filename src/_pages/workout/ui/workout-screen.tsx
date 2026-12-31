@@ -11,7 +11,16 @@ import {
   useWorkout,
 } from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
-import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { RestBar, RestError, useRestTimer } from '@/features/rest-timer';
+import {
+  Button,
+  ScreenHeader,
+  colors,
+  fonts,
+  fontSizes,
+  spacing,
+  usePressPause,
+} from '@/shared/ui';
 
 import { DiscardWorkout } from './discard-workout';
 import { ExerciseRow } from './exercise-row';
@@ -21,7 +30,12 @@ export function WorkoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
+  const restTimer = useRestTimer({ workoutId: id, onChanged: loadWorkout });
+  const restingExercise = workout?.exercises.find(
+    (exercise) => exercise.id === workout.rest?.exerciseId,
+  );
   const isReading = useRef(false);
+  const { pausePresses, pressUnlessPaused } = usePressPause();
 
   // On returning from an exercise, the screen may not have read yet a set that was just added.
   async function finishLatestVersion() {
@@ -31,6 +45,19 @@ export function WorkoutScreen() {
     const latestWorkout = await loadWorkout();
     isReading.current = false;
     if (latestWorkout) workoutFinish.finishOrAsk(latestWorkout);
+  }
+
+  function openExercise(workoutExerciseId: string) {
+    router.push({
+      pathname: '/workouts/[id]/exercises/[workoutExerciseId]',
+      params: { id, workoutExerciseId },
+    });
+  }
+
+  // The list takes the place of the rest, so a second tap would press what is there.
+  function skipRest() {
+    pausePresses();
+    restTimer.skip();
   }
 
   return (
@@ -59,23 +86,30 @@ export function WorkoutScreen() {
                 <ExerciseRow
                   key={exercise.id}
                   exercise={exercise}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/workouts/[id]/exercises/[workoutExerciseId]',
-                      params: { id, workoutExerciseId: exercise.id },
-                    })
-                  }
+                  onPress={() => pressUnlessPaused(() => openExercise(exercise.id))}
                 />
               ))}
             </View>
-            {workout.finishedAt === null && <DiscardWorkout workoutId={workout.id} />}
+            {workout.finishedAt === null && (
+              <DiscardWorkout workoutId={workout.id} pressUnlessPaused={pressUnlessPaused} />
+            )}
           </ScrollView>
+          {workout.rest && (
+            <View style={styles.rest}>
+              <RestError restTimer={restTimer} />
+              <RestBar
+                rest={workout.rest}
+                exerciseName={restingExercise?.name}
+                onSkip={() => pressUnlessPaused(skipRest)}
+              />
+            </View>
+          )}
           <FinishError workoutFinish={workoutFinish} />
           <Button
             label="Finalizar entrenamiento"
             isLoading={workoutFinish.isFinishing}
             variant="secondary"
-            onPress={finishLatestVersion}
+            onPress={() => pressUnlessPaused(finishLatestVersion)}
           />
           <FinishPanel workout={workout} workoutFinish={workoutFinish} />
         </>
@@ -95,6 +129,10 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.medium,
     paddingBottom: spacing.medium,
+  },
+  rest: {
+    gap: spacing.medium,
+    marginBottom: spacing.medium,
   },
   title: {
     color: colors.text,

@@ -14,9 +14,16 @@ type SetFieldsProps = {
   index: number;
   /** Runs the change of a field, or ignores it when the sets cannot change. */
   onEdit: (edit: () => void) => void;
+  /** Runs a press of − or +, or ignores it when it is the second tap on what was in its place. */
+  onPressStep: (step: () => void) => void;
 };
 
-export function SetFields({ form: { control, setValue }, index, onEdit }: SetFieldsProps) {
+export function SetFields({
+  form: { control, setValue },
+  index,
+  onEdit,
+  onPressStep,
+}: SetFieldsProps) {
   const reps = useController({ control, name: `sets.${index}.reps` });
   const weight = useController({ control, name: `sets.${index}.weight` });
   const weightUnit = useWatch({ control, name: `sets.${index}.weightUnit` });
@@ -43,8 +50,12 @@ export function SetFields({ form: { control, setValue }, index, onEdit }: SetFie
             keyboardType="decimal-pad"
             hasError={weightError !== undefined}
             onChangeText={changeWeight}
-            onDecrease={() => changeWeight(stepWeight(weight.field.value, -WEIGHT_STEP))}
-            onIncrease={() => changeWeight(stepWeight(weight.field.value, WEIGHT_STEP))}
+            onDecrease={() =>
+              onPressStep(() => changeWeight(stepWeight(weight.field.value, -WEIGHT_STEP)))
+            }
+            onIncrease={() =>
+              onPressStep(() => changeWeight(stepWeight(weight.field.value, WEIGHT_STEP)))
+            }
             unit={weightUnit}
             value={weight.field.value}
           />
@@ -55,8 +66,8 @@ export function SetFields({ form: { control, setValue }, index, onEdit }: SetFie
             keyboardType="number-pad"
             hasError={repsError !== undefined}
             onChangeText={changeReps}
-            onDecrease={() => changeReps(stepReps(reps.field.value, -1))}
-            onIncrease={() => changeReps(stepReps(reps.field.value, 1))}
+            onDecrease={() => onPressStep(() => changeReps(stepReps(reps.field.value, -1)))}
+            onIncrease={() => onPressStep(() => changeReps(stepReps(reps.field.value, 1)))}
             unit="reps"
             value={reps.field.value}
           />

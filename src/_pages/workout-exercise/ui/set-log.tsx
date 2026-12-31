@@ -4,10 +4,19 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-
 import {
   PlatesBar,
   countDoneExercises,
-  type Workout,
+  type SavedWorkout,
   type WorkoutExercise,
 } from '@/entities/workout';
-import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { RestBar, RestError, RestPanel, useRestTimer } from '@/features/rest-timer';
+import {
+  Button,
+  ErrorMessage,
+  colors,
+  fonts,
+  fontSizes,
+  spacing,
+  usePressPause,
+} from '@/shared/ui';
 
 import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
 import { useLastResults } from '../model/use-last-results';
@@ -16,7 +25,7 @@ import { LastResultLabel } from './last-result-label';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
 
-type SetLogProps = SetLogOptions & { workout: Workout; exercise: WorkoutExercise };
+type SetLogProps = SetLogOptions & { workout: SavedWorkout; exercise: WorkoutExercise };
 
 export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const router = useRouter();
@@ -24,22 +33,37 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const { name, sets } = exercise;
   const isInProgress = workout.finishedAt === null;
   const doneCount = countDoneExercises(workout.exercises);
+  const restTimer = useRestTimer({ workoutId: workout.id, onChanged: options.onSaved });
   const {
     form,
     currentIndex,
+    isSetChosen,
     failedAction,
     editUnlessSaving,
     pressButton,
+    pausePresses,
     chooseSet,
     saveCurrentSet,
     markCurrentSetAsNotDone,
     addExtraSet,
     removeCurrentSet,
-  } = useSetLog(exercise, options);
+  } = useSetLog(exercise, { ...options, onCompleted: restTimer.start });
+  // Apart from the pause after a save, when the fields can be edited at once.
+  const pauseAfterSkip = usePressPause();
+  const { rest } = workout;
+  const restingExercise = workout.exercises.find(({ id }) => id === rest?.exerciseId);
+  const isRestingHere = restingExercise?.id === exercise.id;
+  const showsRestPanel = isRestingHere && !isSetChosen;
   const currentSet = currentIndex === -1 ? undefined : sets[currentIndex];
   const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
   const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
+
+  function skipRest() {
+    pausePresses();
+    pauseAfterSkip.pausePresses();
+    restTimer.skip();
+  }
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
@@ -63,9 +87,9 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               key={set.id}
               position={index + 1}
               set={set}
-              isCurrent={index === currentIndex}
+              isCurrent={!showsRestPanel && index === currentIndex}
               canCorrect={isInProgress}
-              onPress={() => editUnlessSaving(() => chooseSet(index))}
+              onPress={() => pressButton(() => chooseSet(index))}
             />
           ))}
           {isInProgress && (
@@ -88,7 +112,22 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           )}
         </View>
       </ScrollView>
-      {!currentSet ? (
+      <RestError restTimer={restTimer} />
+      {rest && !showsRestPanel && (
+        <RestBar
+          rest={rest}
+          exerciseName={isRestingHere ? undefined : restingExercise?.name}
+          onSkip={() => pressButton(skipRest)}
+        />
+      )}
+      {rest && showsRestPanel ? (
+        <RestPanel
+          rest={rest}
+          onSkip={() => pressButton(skipRest)}
+          onAddTime={(seconds) => pressButton(() => restTimer.addTime(seconds))}
+          onRestart={() => pressButton(restTimer.restart)}
+        />
+      ) : !currentSet ? (
         <Button label="Elegir otro ejercicio" onPress={() => pressButton(() => router.back())} />
       ) : (
         <>
@@ -98,6 +137,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             form={form}
             index={currentIndex}
             onEdit={editUnlessSaving}
+            onPressStep={pauseAfterSkip.pressUnlessPaused}
           />
           {failedAction === 'save' && (
             <ErrorMessage

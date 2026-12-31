@@ -9,7 +9,7 @@ type NewExercise = SetsValues & { routineId: string; name: string };
 /** Saves the exercise at the end of the routine. */
 export async function saveExercise(
   database: SQLiteDatabase,
-  { routineId, name, sets }: NewExercise,
+  { routineId, name, sets, restSeconds }: NewExercise,
 ) {
   const exerciseId = randomUUID();
   const routineExerciseId = randomUUID();
@@ -23,14 +23,15 @@ export async function saveExercise(
     );
     await database.runAsync(
       `INSERT INTO routine_exercises
-         (id, routine_id, exercise_id, position, created_at, updated_at)
-       SELECT $id, $routineId, $exerciseId, coalesce(max(position), 0) + 1, $now, $now
+         (id, routine_id, exercise_id, position, rest_seconds, created_at, updated_at)
+       SELECT $id, $routineId, $exerciseId, coalesce(max(position), 0) + 1, $restSeconds, $now, $now
        FROM routine_exercises
        WHERE routine_id = $routineId`,
       {
         $id: routineExerciseId,
         $routineId: routineId,
         $exerciseId: exerciseId,
+        $restSeconds: restSeconds,
         $now: now,
       },
     );

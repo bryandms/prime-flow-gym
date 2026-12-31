@@ -1,10 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { endRestWithoutPendingSets } from '@/features/rest-timer';
 import { runInTransaction } from '@/shared/database';
 
 /**
  * Deletes the row, because it was never uploaded, and moves the next sets up. Only an extra set that
- * is not done, in a workout in progress.
+ * is not done, in a workout in progress. Without other pending sets, the rest ends too.
  */
 export async function removeSet(database: SQLiteDatabase, id: string) {
   await runInTransaction(database, async () => {
@@ -31,5 +32,6 @@ export async function removeSet(database: SQLiteDatabase, id: string) {
         $now: new Date().toISOString(),
       },
     );
+    await endRestWithoutPendingSets(database, removedSet.exerciseId);
   });
 }

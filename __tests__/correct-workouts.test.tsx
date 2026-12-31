@@ -9,6 +9,7 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
+import { returnToVersionWithoutRest } from '../test-support/previous-versions';
 import { startSignedIn } from '../test-support/secure-store';
 import {
   lastUpload,
@@ -732,6 +733,7 @@ function deleteElsewhere(workout: (typeof serverWorkouts)[number]) {
 
 /** Leaves the device as the version that could not correct or delete workouts did. */
 function returnToVersionWithoutCorrections() {
+  returnToVersionWithoutRest();
   runOnDatabase(`
     ALTER TABLE workouts DROP COLUMN deleted_at;
     ALTER TABLE workout_sets DROP COLUMN corrected_at;

@@ -33,7 +33,7 @@ export function useSavedSetsForm(exercise: SavedExercise) {
 
     const previous = toSetsInput(loadedExercise.current);
     const incoming = toSetsInput(exercise);
-    const shown = { sets: getValues('sets') };
+    const shown = getValues();
     loadedExercise.current = exercise;
     const hasChanged = JSON.stringify(previous) !== JSON.stringify(incoming);
     const hidesWeights = hidesSavedWeights(shown, {

@@ -59,7 +59,11 @@ export function mergeSets({ previous, shown, unwrittenWeights, incoming }: Merge
   });
 
   return {
-    values: { sets: [...savedSets, ...newSets] },
+    values: {
+      sets: [...savedSets, ...newSets],
+      restSeconds:
+        shown.restSeconds === previous.restSeconds ? incoming.restSeconds : shown.restSeconds,
+    },
     unwrittenWeights: mergedUnwrittenWeights,
   };
 }

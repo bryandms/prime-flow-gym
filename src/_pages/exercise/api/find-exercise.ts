@@ -14,12 +14,14 @@ export type SavedExercise = {
   name: string;
   routineId: string;
   routineName: string;
+  /** Null means without rest. */
+  restSeconds: number | null;
   sets: SavedSet[];
   isRemoved: boolean;
   isRoutineDeleted: boolean;
 };
 
-type ExerciseRow = Pick<SavedExercise, 'name' | 'routineId' | 'routineName'> & {
+type ExerciseRow = Pick<SavedExercise, 'name' | 'routineId' | 'routineName' | 'restSeconds'> & {
   isRemoved: number;
   isRoutineDeleted: number;
 };
@@ -30,6 +32,7 @@ export async function findExercise(
 ): Promise<SavedExercise> {
   const exercise = await database.getFirstAsync<ExerciseRow>(
     `SELECT exercises.name, routines.id AS routineId, routines.name AS routineName,
+       routine_exercises.rest_seconds AS restSeconds,
        routine_exercises.deleted_at IS NOT NULL AS isRemoved,
        routines.deleted_at IS NOT NULL AS isRoutineDeleted
      FROM routine_exercises

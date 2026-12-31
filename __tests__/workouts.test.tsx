@@ -9,6 +9,7 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
+import { returnToVersionWithoutRest } from '../test-support/previous-versions';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
 import {
   account,
@@ -1486,6 +1487,7 @@ function startWithPreviousVersion() {
 
 /** Leaves the device as the version that did workouts but did not back them up. */
 function returnToVersionWithoutBackup() {
+  returnToVersionWithoutRest();
   runOnDatabase(`
     DELETE FROM outbox WHERE table_name IN ('workouts', 'workout_exercises', 'workout_sets');
     ALTER TABLE workouts DROP COLUMN deleted_at;

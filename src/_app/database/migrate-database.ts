@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 13;
+const DATABASE_VERSION = 14;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -38,6 +38,10 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await restartDownloads(database);
     }
     if (currentVersion < 13) await addExtraSetMark(database);
+    if (currentVersion < 14) {
+      await addRestTime(database);
+      await restartDownloads(database);
+    }
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -246,8 +250,8 @@ function queueFinishedWorkouts(database: SQLiteDatabase) {
   `);
 }
 
-// The previous versions did not ask for workouts, or for their deletions, so their cursor can be after
-// some they never received.
+// The previous versions did not ask for workouts, for their deletions or for rest times, so their
+// cursor can be after some they never received.
 function restartDownloads(database: SQLiteDatabase) {
   return database.execAsync('UPDATE recoveries SET last_server_seq = 0');
 }
@@ -264,4 +268,15 @@ function addExtraSetMark(database: SQLiteDatabase) {
   return database.execAsync(
     'ALTER TABLE workout_sets ADD COLUMN is_extra INTEGER NOT NULL DEFAULT 0',
   );
+}
+
+// Null means without rest. The rest of a workout is not synced: `rest_exercise_id` is the exercise that
+// rests, without a reference because discarding a workout deletes its exercises first.
+function addRestTime(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE routine_exercises ADD COLUMN rest_seconds INTEGER;
+    ALTER TABLE workout_exercises ADD COLUMN rest_seconds INTEGER;
+    ALTER TABLE workouts ADD COLUMN rest_exercise_id TEXT;
+    ALTER TABLE workouts ADD COLUMN rest_ends_at TEXT;
+  `);
 }
