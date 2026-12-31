@@ -60,6 +60,35 @@ it('corrects a completed set, also after reopening the app', async () => {
   expect(shownValues()).toEqual({ reps: '11', weight: '22,5' });
 });
 
+it('marks a completed set as not done', async () => {
+  await openAppWithRoutine([benchPress, flyes]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  expect(screen.queryByRole('button', { name: 'Marcar como no hecha' })).not.toBeOnTheScreen();
+  await writeSet({ reps: '11', weight: '22,5' });
+  await press('Completar serie 1');
+  await press('Completar serie 2');
+  expect(screen.getByText('1 de 2 ejercicios completados')).toBeOnTheScreen();
+
+  await chooseSet(1);
+  await press('Marcar como no hecha');
+
+  const pendingLabels = ['Serie 1, 12 reps × 20 kg, Ahora', 'Serie 2, 10 reps × 25 kg, Hecha'];
+  await waitFor(() => expect(setLabels()).toEqual(pendingLabels));
+  expect(shownValues()).toEqual({ reps: '11', weight: '22,5' });
+  expect(screen.queryByRole('button', { name: 'Marcar como no hecha' })).not.toBeOnTheScreen();
+  expect(screen.getByText('0 de 2 ejercicios completados')).toBeOnTheScreen();
+
+  await reopenWorkout();
+  expect(
+    screen.getByRole('button', { name: 'Press de banca, 1 de 2 series, En curso' }),
+  ).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual(pendingLabels);
+  await press('Completar serie 1');
+  await waitFor(() => expect(setLabels()[0]).toBe('Serie 1, 12 reps × 20 kg, Hecha'));
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');

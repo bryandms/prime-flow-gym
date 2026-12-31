@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { setSchema, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 
-import { saveSet } from '../api/save-set';
+import { markSetAsNotDone, saveSet } from '../api/update-set';
 import { toSetInput, toSetsInput } from './to-sets-input';
 
 /** Longer than the time between the two taps of a double tap. */
@@ -41,8 +41,8 @@ export function useSetLog(
     if (!isSaving) edit();
   }
 
-  // The main button changes after each set, so a second tap would do what the next one says.
-  function pressMainButton(action: () => void) {
+  // The buttons change after each save, so a second tap would do what the next one says.
+  function pressButton(action: () => void) {
     const timeSinceSave = performance.now() - lastSaveTime.current;
     if (!isSaving && timeSinceSave >= PAUSE_AFTER_SAVING) action();
   }
@@ -68,12 +68,26 @@ export function useSetLog(
     if (!isValid) return;
 
     const { reps, weight } = setSchema.parse(form.getValues(`sets.${currentIndex}`));
-    onSavingChange(true);
-    setHasSaveFailed(false);
-    try {
+    await runSave(async () => {
       await saveSet(database, { id: sets[currentIndex].id, reps, weight });
       await onSaved();
       setChosenSetId(undefined);
+    });
+  }
+
+  /** It stays open with the values that were in its fields. */
+  function markCurrentSetAsNotDone() {
+    return runSave(async () => {
+      await markSetAsNotDone(database, sets[currentIndex].id);
+      await onSaved();
+    });
+  }
+
+  async function runSave(save: () => Promise<void>) {
+    onSavingChange(true);
+    setHasSaveFailed(false);
+    try {
+      await save();
       lastSaveTime.current = performance.now();
     } catch {
       setHasSaveFailed(true);
@@ -87,8 +101,9 @@ export function useSetLog(
     currentIndex,
     hasSaveFailed,
     editUnlessSaving,
-    pressMainButton,
+    pressButton,
     chooseSet,
     saveCurrentSet,
+    markCurrentSetAsNotDone,
   };
 }

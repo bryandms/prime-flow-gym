@@ -28,9 +28,10 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     currentIndex,
     hasSaveFailed,
     editUnlessSaving,
-    pressMainButton,
+    pressButton,
     chooseSet,
     saveCurrentSet,
+    markCurrentSetAsNotDone,
   } = useSetLog(exercise, options);
   const isCorrecting = sets[currentIndex] && sets[currentIndex].completedAt !== null;
   const lastResults = useLastResults(exercise.id);
@@ -65,10 +66,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
         </View>
       </ScrollView>
       {currentIndex === -1 ? (
-        <Button
-          label="Elegir otro ejercicio"
-          onPress={() => pressMainButton(() => router.back())}
-        />
+        <Button label="Elegir otro ejercicio" onPress={() => pressButton(() => router.back())} />
       ) : (
         <>
           {lastResult && <LastResultLabel result={lastResult} />}
@@ -87,8 +85,15 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           <Button
             label={isCorrecting ? 'Guardar corrección' : `Completar serie ${currentIndex + 1}`}
             isLoading={options.isSaving}
-            onPress={() => pressMainButton(saveCurrentSet)}
+            onPress={() => pressButton(saveCurrentSet)}
           />
+          {isCorrecting && (
+            <Button
+              label="Marcar como no hecha"
+              variant="plain"
+              onPress={() => pressButton(markCurrentSetAsNotDone)}
+            />
+          )}
         </>
       )}
     </KeyboardAvoidingView>
