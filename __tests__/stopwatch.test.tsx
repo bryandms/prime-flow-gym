@@ -1,8 +1,12 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { leaveApp, returnToApp, startInForeground } from '../test-support/app-state';
-import { startWithNetwork } from '../test-support/network';
-import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { disconnectNetwork, startWithNetwork } from '../test-support/network';
+import {
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
 import { startSupabaseServer } from '../test-support/supabase-server';
@@ -289,6 +293,47 @@ it('keeps a running or paused stopwatch after reopening the app', async () => {
   await press('Ver');
   await press('Terminar y guardar 0:34');
   expect(setLabels()[0]).toBe('Serie 1, 0:34 × 10 kg, Hecha');
+});
+
+it('saves the set with its real end when it ended with the app closed', async () => {
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100', weight: '10' }], rest: '1:30' },
+    { name: 'Lateral', sets: [{ time: '30' }], rest: '0:15' },
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }] },
+  ]);
+  await act(async () => disconnectNetwork());
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await closeApp();
+  const end = Date.now() + 59_000;
+  await wait(100);
+
+  returnToApp();
+  await renderRouter('./app', { initialUrl: '/' });
+  // Saved already in the first screen.
+  await screen.findByLabelText('Progreso: 1 de 3 ejercicios resueltos');
+  const [completedSet] = readFromDatabase(
+    'SELECT completed_at FROM workout_sets WHERE completed_at IS NOT NULL',
+  );
+  expect(Math.abs(Date.parse(String(completedSet.completed_at)) - end)).toBeLessThan(500);
+  await press('Continuar entrenamiento');
+  expect(screen.queryByText('Cronómetro')).not.toBeOnTheScreen();
+  // It rests since the set ended, 42 seconds ago.
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('0:48')).toBeOnTheScreen();
+  await openExercise('Plancha');
+  expect(setLabels()).toEqual(['Serie 1, 1:00 × 10 kg, Hecha']);
+  await press('Volver');
+
+  // The app stays in the background, and the rest ends there too.
+  await openExercise('Lateral');
+  await press('Iniciar serie 1');
+  await act(async () => leaveApp());
+  jest.setSystemTime(Date.now() + 60_000);
+  await act(async () => returnToApp());
+  await wait(1);
+  expect(setLabels()).toEqual(['Serie 1, 0:30, Hecha']);
+  expect(screen.getByText('Descanso terminado')).toBeOnTheScreen();
 });
 
 it('shows the stopwatch in the list and in other exercises', async () => {

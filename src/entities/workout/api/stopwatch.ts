@@ -59,14 +59,17 @@ export async function completeStopwatch(database: SQLiteDatabase, workoutId: str
   if (!stopwatch) return false;
 
   const now = new Date().toISOString();
+  // It can have ended before, with the app closed.
+  const completedAt = stopwatch.endsAt !== null && stopwatch.endsAt < now ? stopwatch.endsAt : now;
   await database.runAsync(
     `UPDATE workout_sets
-     SET duration_seconds = $duration, weight = $weight, completed_at = $now, updated_at = $now
+     SET duration_seconds = $duration, weight = $weight, completed_at = $completedAt, updated_at = $now
      WHERE id = $setId`,
     {
       $setId: stopwatch.setId,
       $duration: countSecondsDone(stopwatch),
       $weight: stopwatch.weight,
+      $completedAt: completedAt,
       $now: now,
     },
   );
@@ -77,5 +80,5 @@ export async function completeStopwatch(database: SQLiteDatabase, workoutId: str
      WHERE id = ?`,
     [workoutId],
   );
-  return replaceRest(database, { workoutId, setId: stopwatch.setId, completedAt: now });
+  return replaceRest(database, { workoutId, setId: stopwatch.setId, completedAt });
 }

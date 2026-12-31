@@ -2,10 +2,11 @@ import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { findWorkoutInProgress, type Workout } from '@/entities/workout';
+import type { Workout } from '@/entities/workout';
 import { isDataRecovered, useDownloadCount, useRecovery } from '@/shared/sync';
 
 import { countUnavailableRoutines } from '../api/count-unavailable-routines';
+import { findCurrentWorkout } from '../api/find-current-workout';
 import { ROUTINES_PER_PAGE, listRoutines, type Routine } from '../api/list-routines';
 
 export type LoadedRoutines = ReturnType<typeof useRoutines>;
@@ -32,7 +33,7 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
       const limit = Math.max(loadedCount.current, ROUTINES_PER_PAGE);
       const savedRoutines = await listRoutines(database, { isAvailable, limit });
       const savedUnavailableCount = await countUnavailableRoutines(database);
-      const savedWorkout = await findWorkoutInProgress(database);
+      const savedWorkout = await findCurrentWorkout(database);
       const isRecovered = await isDataRecovered(database);
       setRoutines(savedRoutines);
       setWorkoutInProgress(savedWorkout);
