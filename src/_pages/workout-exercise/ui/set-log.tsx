@@ -10,7 +10,9 @@ import {
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
+import { useLastResults } from '../model/use-last-results';
 import { useSetLog, type SetLogOptions } from '../model/use-set-log';
+import { LastResultLabel } from './last-result-label';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
 
@@ -30,6 +32,8 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     chooseSet,
     completeCurrentSet,
   } = useSetLog(exercise, options);
+  const lastResults = useLastResults(exercise.id);
+  const lastResult = lastResults.find(({ setId }) => setId === sets[currentIndex]?.id);
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
@@ -66,6 +70,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
         />
       ) : (
         <>
+          {lastResult && <LastResultLabel result={lastResult} />}
           <SetFields
             key={currentIndex}
             form={form}
