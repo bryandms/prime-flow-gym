@@ -1,4 +1,5 @@
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
 import {
@@ -11,12 +12,18 @@ import {
   spacing,
 } from '@/shared/ui';
 
-import { listRows } from '../model/list-rows';
+import { listRows, type HistoryRow } from '../model/list-rows';
 import { useHistory } from '../model/use-history';
 import { WorkoutRow } from './workout-row';
 
 export function WorkoutList() {
   const { workouts, hasLoadError, hasNextPageError, loadWorkouts, loadNextWorkouts } = useHistory();
+  const listRef = useRef<FlashListRef<HistoryRow>>(null);
+  const newestWorkoutId = workouts?.[0]?.id;
+
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [newestWorkoutId]);
 
   if (hasLoadError) {
     return <LoadError message="No se pudo cargar tu historial." onRetry={loadWorkouts} />;
@@ -26,10 +33,12 @@ export function WorkoutList() {
 
   return (
     <FlashList
+      ref={listRef}
       testID="workout-list"
       data={listRows(workouts)}
       getItemType={(row) => row.type}
       keyExtractor={(row) => (row.type === 'month' ? row.month : row.workout.id)}
+      maintainVisibleContentPosition={{ disabled: true }}
       onEndReached={loadNextWorkouts}
       ListFooterComponent={
         hasNextPageError ? (

@@ -1,7 +1,7 @@
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
-import { startInForeground } from '../test-support/app-state';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
@@ -170,6 +170,28 @@ it('shows an error and a retry when the history cannot be loaded', async () => {
   await press('Reintentar');
   expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
   expect(screen.queryByText(nextPageError)).not.toBeOnTheScreen();
+});
+
+it('adds a workout downloaded while the history is open', async () => {
+  await openAppOnce();
+  saveWorkouts([{ routineName: 'Rutina local', finishedAt: '2026-12-27T12:00:00.000Z' }]);
+  await reopenApp();
+  await openHistory();
+  expect(await workoutLabels()).toHaveLength(1);
+
+  const listScroll = watchListScroll();
+  backUpWorkoutElsewhere({
+    routineName: 'Rutina descargada',
+    finishedAt: '2026-12-28T12:00:00.000Z',
+  });
+  await act(async () => leaveAndReturnToApp());
+
+  expect(await screen.findByText('Rutina descargada')).toBeOnTheScreen();
+  expect(await workoutLabels()).toEqual([
+    'Rutina descargada, lunes 28 de diciembre, 30 min, 1 serie',
+    'Rutina local, domingo 27 de diciembre, 30 min, 1 serie',
+  ]);
+  expect(listScroll).toHaveBeenLastCalledWith(expect.objectContaining({ y: 0 }));
 });
 
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
@@ -406,6 +428,13 @@ function hideWorkoutSets() {
 
 function restoreWorkoutSets() {
   runOnDatabase('ALTER TABLE unreachable_sets RENAME TO workout_sets');
+}
+
+// The list does not really move in Jest, so its scroll orders are what can be checked.
+function watchListScroll() {
+  const listScroll = jest.mocked(ScrollView.prototype.scrollTo);
+  listScroll.mockClear();
+  return listScroll;
 }
 
 async function press(name: string) {

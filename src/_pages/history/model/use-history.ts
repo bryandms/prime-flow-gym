@@ -3,12 +3,14 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { FinishedWorkout } from '@/entities/workout';
+import { useDownloadCount } from '@/shared/sync';
 
 import { WORKOUTS_PER_PAGE, listFinishedWorkouts } from '../api/list-finished-workouts';
 
 export function useHistory() {
   const database = useSQLiteContext();
   const isFocused = useIsFocused();
+  const downloadCount = useDownloadCount();
   const [workouts, setWorkouts] = useState<FinishedWorkout[]>();
   const [hasLoadError, setHasLoadError] = useState(false);
   const [hasNextPageError, setHasNextPageError] = useState(false);
@@ -51,7 +53,7 @@ export function useHistory() {
 
   useEffect(() => {
     if (isFocused) loadWorkouts();
-  }, [isFocused, loadWorkouts]);
+  }, [isFocused, downloadCount, loadWorkouts]);
 
   return { workouts, hasLoadError, hasNextPageError, loadWorkouts, loadNextWorkouts };
 }
