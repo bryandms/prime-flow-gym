@@ -1,5 +1,6 @@
 import { AndroidImportance } from 'expo-notifications';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { PermissionsAndroid } from 'react-native';
 
 import {
   leaveAndReturnToApp,
@@ -374,7 +375,7 @@ it('asks for permission again when the user closed the question without answerin
   await answer('dismissed');
   await completeAndSkip(2);
   expect(countPermissionRequests()).toBe(2);
-  await answer('dismissed');
+  await answer('dismissedAsDenied');
   await press('Completar serie 3');
   expect(countPermissionRequests()).toBe(3);
   expect(listScheduledAlerts()).toEqual([]);
@@ -386,6 +387,28 @@ it('asks for permission again when the user closed the question without answerin
   await press('Saltar descanso');
   await completeAndSkip(4);
   expect(countPermissionRequests()).toBe(3);
+});
+
+it('does not ask before Android 13, where the permission does not exist', async () => {
+  startWithNotifications({ isAllowed: false, androidVersion: 32 });
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await expectWorkingRest();
+  expect(PermissionsAndroid.request).not.toHaveBeenCalled();
+});
+
+it('asks once on iOS', async () => {
+  startWithNotifications({ isAllowed: false, system: 'ios' });
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 3 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expect(countPermissionRequests()).toBe(1);
+  await answer('refused');
+  await press('Saltar descanso');
+  await press('Completar serie 2');
+  await expectWorkingRest();
+  expect(countPermissionRequests()).toBe(1);
 });
 
 it('keeps the rest working without permission or when the sound cannot be scheduled', async () => {

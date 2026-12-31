@@ -11,11 +11,13 @@ import {
 } from 'expo-notifications';
 import { getItem, setItem } from 'expo-secure-store';
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 import { createTaskQueue, runInTransaction } from '@/shared/database';
 
 const CHANNEL_ID = 'rest-end';
-const ANSWERED_KEY = 'rest-alert-permission-answered';
+const ANSWERED_KEY = 'notification-permission-answered';
+const ANDROID_13 = 33;
 // Android only sounds from the default importance up. A blocked channel has none.
 const SILENT_IMPORTANCES = [AndroidImportance.NONE, AndroidImportance.MIN, AndroidImportance.LOW];
 
@@ -72,16 +74,27 @@ export async function askForAlertPermission(database: SQLiteDatabase) {
 }
 
 async function askUnlessAnswered(database: SQLiteDatabase) {
-  if (getItem(ANSWERED_KEY) !== null) return;
+  const isNeverAsked = Platform.OS === 'android' && Number(Platform.Version) < ANDROID_13;
+  if (isNeverAsked || getItem(ANSWERED_KEY) !== null) return;
 
   // Android does not show the question without a channel.
   await createChannel();
-  // False after a question closed without an answer, although Android does show the next one. Also
-  // false when the user blocked it for good, and then Android shows nothing.
-  const { canAskAgain: hasAnswered } = await requestPermissionsAsync();
+  const hasAnswered = await askForPermission();
   if (hasAnswered) setItem(ANSWERED_KEY, 'true');
   // The rest can have changed or ended while the question was open.
   await updateRestAlert(database);
+}
+
+/** Returns whether the user answered. On Android, they can also close the question. */
+async function askForPermission() {
+  if (Platform.OS !== 'android') {
+    await requestPermissionsAsync();
+    return true;
+  }
+  // Not with expo-notifications, whose reply is the same after going back as after refusing.
+  const reply = await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS');
+  // Also the reply when the user blocked it for good, and then Android shows no question.
+  return reply !== PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN;
 }
 
 /** Changes nothing if it exists, so the user keeps what they chose in the settings of the phone. */

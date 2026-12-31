@@ -9,6 +9,7 @@ import type {
   NotificationBehavior,
   NotificationRequestInput,
 } from 'expo-notifications';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 import { isAppInForeground } from './app-state';
 
@@ -22,7 +23,7 @@ type ScheduledAlert = Omit<Alert, 'channel'> & {
   delivery: DateTriggerInput['delivery'];
   timer: ReturnType<typeof setTimeout>;
 };
-type Answer = 'accepted' | 'refused' | 'dismissed';
+type Answer = 'accepted' | 'refused' | 'dismissed' | 'dismissedAsDenied';
 type Channel = NotificationChannelInput & { importance: AndroidImportance };
 
 const SHOW_AND_SOUND: NotificationBehavior = {
@@ -30,6 +31,17 @@ const SHOW_AND_SOUND: NotificationBehavior = {
   shouldShowList: true,
   shouldPlaySound: true,
   shouldSetBadge: true,
+};
+
+/**
+ * What Android returns after the question. Going back returns nothing, as seen on a Samsung with
+ * Android 17. Android asks to explain the permission only after the user refused it.
+ */
+const ANDROID_REPLIES: Record<Answer, { results: string[]; showsRationale: boolean }> = {
+  accepted: { results: ['granted'], showsRationale: false },
+  refused: { results: ['denied'], showsRationale: true },
+  dismissed: { results: [], showsRationale: false },
+  dismissedAsDenied: { results: ['denied'], showsRationale: false },
 };
 
 const channels = new Map<string, Channel>();
@@ -41,7 +53,6 @@ let playedSoundCount = 0;
 let lastIdentifier = 0;
 let isAllowed = true;
 let requestCount = 0;
-let canAskAgain = true;
 let answerRequest: ((answer: Answer) => void) | undefined;
 let isBroken = false;
 let schedulingAllowed = Promise.resolve();
@@ -58,28 +69,43 @@ export async function getNotificationChannelAsync(id: string) {
   return channels.get(id) ?? null;
 }
 
-/** Before asking, Android already says that it is denied, and that the app can ask. */
+/** Before asking, Android already says that it is denied. */
 export async function getPermissionsAsync() {
   failIfBroken();
-  return { granted: isAllowed, canAskAgain, status: isAllowed ? 'granted' : 'denied' };
+  return { granted: isAllowed, status: isAllowed ? 'granted' : 'denied' };
+}
+
+/** Only for iOS, where the system shows the question once and it cannot be closed. */
+export async function requestPermissionsAsync() {
+  failIfBroken();
+  if (Platform.OS !== 'ios') throw new Error('On Android, its reply hides a closed question.');
+  if (!isAllowed) isAllowed = (await showQuestion()) === 'accepted';
+  return getPermissionsAsync();
 }
 
 /**
- * The question stays open until the test answers it. Android does not show it without a channel.
- * After a question closed without an answer, the library says that it cannot ask again, but Android
- * does show the next one.
+ * Replaces the request of React Native, following its PermissionsModule. Android does not show the
+ * question without a channel.
  */
-export async function requestPermissionsAsync() {
+async function requestAndroidPermission() {
   failIfBroken();
-  if (!isAllowed && channels.size > 0) {
-    requestCount++;
-    const answer = await new Promise<Answer>((resolve) => {
-      answerRequest = resolve;
-    });
-    isAllowed = answer === 'accepted';
-    canAskAgain = answer !== 'dismissed';
-  }
-  return getPermissionsAsync();
+  const { GRANTED, DENIED, NEVER_ASK_AGAIN } = PermissionsAndroid.RESULTS;
+  if (Platform.OS !== 'android') return DENIED;
+  if (isAllowed) return GRANTED;
+  if (channels.size === 0) return NEVER_ASK_AGAIN;
+
+  const { results, showsRationale } = ANDROID_REPLIES[await showQuestion()];
+  isAllowed = results[0] === 'granted';
+  if (isAllowed) return GRANTED;
+  return showsRationale ? DENIED : NEVER_ASK_AGAIN;
+}
+
+/** Stays open until the test answers it. */
+function showQuestion() {
+  requestCount++;
+  return new Promise<Answer>((resolve) => {
+    answerRequest = resolve;
+  });
 }
 
 type AlertRequest = NotificationRequestInput & { trigger: DateTriggerInput };
@@ -121,11 +147,19 @@ export function setNotificationHandler(handler: Handler) {
   handleNotification = handler.handleNotification;
 }
 
-/** Allowed from the start, like before Android 13, unless the test says otherwise. */
-export function startWithNotifications(permission = { isAllowed: true }) {
-  isAllowed = permission.isAllowed;
+type Phone = { isAllowed?: boolean; system?: 'android' | 'ios'; androidVersion?: number };
+
+/** `androidVersion` is the API level: 33 is Android 13, the first one that asks. */
+export function startWithNotifications(phone: Phone = {}) {
+  const { system = 'android', androidVersion = 37 } = phone;
+  jest.replaceProperty(Platform, 'OS', system);
+  jest.spyOn(Platform, 'Version', 'get').mockReturnValue(androidVersion);
+  jest
+    .spyOn(PermissionsAndroid, 'request')
+    .mockClear()
+    .mockImplementation(requestAndroidPermission);
+  isAllowed = phone.isAllowed ?? true;
   requestCount = 0;
-  canAskAgain = true;
   isBroken = false;
   answerRequest = undefined;
   cancelAllScheduledNotificationsAsync();
