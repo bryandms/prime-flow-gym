@@ -1,7 +1,7 @@
 import { Lucide } from '@react-native-vector-icons/lucide';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import type { WorkoutSet } from '@/entities/workout';
+import { countReps, type WorkoutSet } from '@/entities/workout';
 import { colors, fonts, fontSizes, opacities, radii, spacing } from '@/shared/ui';
 import { formatWeight } from '@/shared/weight';
 
@@ -55,7 +55,7 @@ function describeValues({ plannedReps, plannedWeight, weightUnit, ...done }: Wor
   const isCompleted = done.completedAt !== null;
   const reps = isCompleted ? done.reps : plannedReps;
   const weight = isCompleted ? done.weight : plannedWeight;
-  const repsLabel = reps === 1 ? '1 rep' : `${reps} reps`;
+  const repsLabel = countReps(reps);
   return weight === null ? repsLabel : `${repsLabel} × ${formatWeight(weight)} ${weightUnit}`;
 }
 

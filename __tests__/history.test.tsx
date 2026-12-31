@@ -194,6 +194,45 @@ it('adds a workout downloaded while the history is open', async () => {
   expect(listScroll).toHaveBeenLastCalledWith(expect.objectContaining({ y: 0 }));
 });
 
+it('shows the sets done and not done of a past workout', async () => {
+  const threeSets: ExerciseValues = {
+    name: 'Press inclinado',
+    sets: [
+      { reps: '12', weight: '20' },
+      { reps: '10', weight: '25' },
+      { reps: '8', weight: '30' },
+    ],
+  };
+  const dips: ExerciseValues = { name: 'Fondos', sets: [{ reps: '8' }, { reps: '8' }] };
+  await openAppWithRoutine('Rutina A', [threeSets, flyes, dips, benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await startWorkout('Rutina A');
+  await openExercise('Press inclinado');
+  await completeSet(1, { reps: '11', weight: '22,5' });
+  await completeSet(2);
+  await returnToExercises();
+  await completeExercise(flyes);
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '1', weight: '' });
+  await returnToExercises();
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 48, 20));
+  await finishWithPendingExercises();
+  await press('Listo');
+
+  await openHistory();
+  await openPastWorkout(/^Rutina A, lunes 28 de diciembre/);
+
+  expect(screen.getByText('Lunes 28 de diciembre, 48 min 20 s')).toBeOnTheScreen();
+  expect(exerciseResults()).toEqual([
+    ['Press inclinado', '11 × 22,5 kg, 10 × 25 kg, 1 serie sin hacer'],
+    ['Aperturas', '15 reps'],
+    ['Fondos', 'Sin hacer'],
+    ['Press de banca', '1 rep, 1 serie sin hacer'],
+  ]);
+  await press('Volver');
+  expect(await workoutLabels()).toHaveLength(1);
+});
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -240,10 +279,22 @@ async function openExercise(name: string) {
   await screen.findByRole('header', { name });
 }
 
-async function completeSet(position: number) {
+/** Completes the current set, with other values than the planned ones if they are given. */
+async function completeSet(position: number, { reps, weight }: Partial<SetValues> = {}) {
+  if (reps !== undefined) {
+    await fireEvent.changeText(screen.getByLabelText('Repeticiones, toca para escribir'), reps);
+  }
+  if (weight !== undefined) {
+    await fireEvent.changeText(screen.getByLabelText('Peso en kg, toca para escribir'), weight);
+  }
   await press(`Completar serie ${position}`);
   // Right after saving, the main button ignores presses.
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+async function returnToExercises() {
+  await press('Volver');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
 }
 
 async function finishWithPendingExercises() {
@@ -388,6 +439,20 @@ async function routineNamesInWholeList() {
 async function openHistory() {
   await press('Historial');
   await screen.findByRole('header', { name: 'Historial' });
+}
+
+async function openPastWorkout(name: RegExp) {
+  await fireEvent.press(await screen.findByRole('button', { name }));
+  await screen.findByRole('header', { name: 'Rutina A' });
+}
+
+/** The name of each exercise of the open workout with what was done, from top to bottom. */
+function exerciseResults() {
+  return screen.getAllByTestId('exercise-result').map((exercise) =>
+    within(exercise)
+      .getAllByText(/./)
+      .map((text) => text.props.children),
+  );
 }
 
 /** What each workout of the history says, from top to bottom. */

@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -11,6 +12,7 @@ import { abbreviateWeekday, describeDay } from '@/shared/date';
 import { colors, fonts, fontSizes, opacities, spacing } from '@/shared/ui';
 
 export function WorkoutRow({ workout }: { workout: FinishedWorkout }) {
+  const router = useRouter();
   const { routineName, finishedAt } = workout;
   const date = new Date(finishedAt);
   const duration = describeMinutes(workout);
@@ -20,6 +22,7 @@ export function WorkoutRow({ workout }: { workout: FinishedWorkout }) {
     <Pressable
       accessibilityLabel={`${routineName}, ${describeDay(date)}, ${duration}, ${results}`}
       accessibilityRole="button"
+      onPress={() => router.push({ pathname: '/history/[id]', params: { id: workout.id } })}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.date}>

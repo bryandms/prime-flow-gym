@@ -1,3 +1,5 @@
+import { capitalize } from '@/shared/text';
+
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 const MONTHS = [
@@ -24,8 +26,7 @@ export function describeDay(date: Date) {
 
 /** For example, "Diciembre 2026". */
 export function describeMonth(date: Date) {
-  const month = MONTHS[date.getMonth()];
-  return `${month[0].toUpperCase()}${month.slice(1)} ${date.getFullYear()}`;
+  return `${capitalize(MONTHS[date.getMonth()])} ${date.getFullYear()}`;
 }
 
 /** For example, "lun". */
