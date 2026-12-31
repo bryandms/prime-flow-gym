@@ -94,6 +94,26 @@ it('sorts downloaded and local workouts by their real date', async () => {
   expect(monthsFromTopToBottom()).toEqual(['Diciembre 2026', 'Diciembre 2025']);
 });
 
+it('leaves the workout in progress out of the history', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  await press('Listo');
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
+  await startWorkout('Rutina A');
+  await completeExercise(benchPress);
+  await press('Volver');
+
+  await openHistory();
+
+  expect(await workoutLabels()).toEqual([
+    expect.stringMatching(/^Rutina A, lunes 28 de diciembre, /),
+  ]);
+  await press('Entrenar');
+  expect(await screen.findByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
