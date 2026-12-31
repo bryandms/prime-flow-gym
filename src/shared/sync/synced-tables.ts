@@ -16,6 +16,12 @@ export type SyncedTable = {
    * - `unlessCorrected`: a correction not uploaded yet, dated in `corrected_at`, if it is the newest.
    */
   serverWins?: 'always' | 'unlessDeleted' | 'unlessCorrected';
+  /**
+   * For rows that the server only adds together with their parent, which is in `table`, and never
+   * changes. A download of the parent brings all of them, so the ones of the phone are deleted first:
+   * the server can have none. `column` has the id of the parent.
+   */
+  replacedWithParent?: { table: string; column: string };
 };
 
 let syncedTables: SyncedTable[] = [];

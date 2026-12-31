@@ -1,11 +1,24 @@
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
-import { disconnectNetwork, startWithNetwork } from '../test-support/network';
-import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
+import {
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 import { listScheduledAlerts, startWithNotifications } from '../test-support/notifications';
-import { startSignedIn } from '../test-support/secure-store';
-import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
+import { readWorkoutSets } from '../test-support/read-workout-sets';
+import { startSignedIn, startSignedOut } from '../test-support/secure-store';
+import {
+  account,
+  loseConnection,
+  serverWorkoutExercises,
+  serverWorkoutIncidents,
+  serverWorkoutSets,
+  serverWorkouts,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -21,8 +34,7 @@ it('skips an exercise with a reason and notes, also after reopening the app', as
     { name: 'Press de banca', setCount: 2 },
     { name: 'Fondos', setCount: 1 },
   ]);
-  loseConnection();
-  await act(async () => disconnectNetwork());
+  await goOffline();
   await openExercise('Press de banca');
   await press('Omitir');
   expect(screen.getByRole('header', { name: 'Omitir Press de banca' })).toBeOnTheScreen();
@@ -310,6 +322,100 @@ it('shows skipped exercises in the summary and the history', async () => {
   ]);
 });
 
+it('backs up and recovers skipped exercises', async () => {
+  await openWorkout([
+    { name: 'Press de banca', setCount: 2 },
+    { name: 'Fondos', setCount: 1 },
+  ]);
+  const recoverConnection = await goOffline();
+  await openExercise('Fondos');
+  await skipOpenExercise('Otro motivo', 'De otro entrenamiento');
+  await press('Descartar entrenamiento');
+  await confirm('Descartar entrenamiento');
+  await startWorkout();
+  expect(exerciseLabels()).toEqual([
+    'Press de banca, 2 series, Pendiente',
+    'Fondos, 1 serie, Pendiente',
+  ]);
+
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await skipOpenExercise('Máquina fuera de servicio', 'Vuelve el lunes');
+  await openExercise('Fondos');
+  await skipOpenExercise('Ejercicio no realizado');
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+  expect(serverWorkoutIncidents).toEqual([]);
+
+  await recoverConnection();
+  await waitFor(() => expect(serverWorkoutIncidents).toHaveLength(2));
+  const [benchPress, dips] = serverWorkoutExercises;
+  expect(serverWorkoutIncidents).toEqual([
+    expect.objectContaining({
+      id: benchPress.id,
+      workout_exercise_id: benchPress.id,
+      reason: 'out_of_service',
+      notes: 'Vuelve el lunes',
+    }),
+    expect.objectContaining({ workout_exercise_id: dips.id, reason: 'not_done', notes: null }),
+  ]);
+
+  await signInOnAnotherDevice();
+  await press('Historial');
+  expect(await screen.findByRole('button', { name: /^Rutina A, / })).toHaveAccessibleName(
+    /, 1 serie, 2 ejercicios omitidos$/,
+  );
+  await openPastWorkout(0);
+  expect(exerciseResults()).toEqual([
+    [
+      'Press de banca',
+      '12 × 20 kg, 1 serie sin hacer',
+      'Omitido: máquina fuera de servicio',
+      'Vuelve el lunes',
+    ],
+    ['Fondos', 'Omitido: ejercicio no realizado'],
+  ]);
+});
+
+it('takes the skipped exercises of the server on a restored device', async () => {
+  await openWorkout([
+    { name: 'Press de banca', setCount: 1 },
+    { name: 'Fondos', setCount: 1 },
+  ]);
+  await openExercise('Press de banca');
+  await skipOpenExercise('Equipo ocupado', 'Mucha gente');
+  await openExercise('Fondos');
+  await skipOpenExercise('Equipo ocupado');
+
+  // Another device finished the same workout: the first one skipped for other reason, the second one
+  // done.
+  finishElsewhere();
+  const [benchPress] = serverWorkoutExercises;
+  serverWorkoutIncidents.push({
+    id: benchPress.id,
+    workout_exercise_id: benchPress.id,
+    reason: 'not_done',
+    notes: null,
+    created_at: benchPress.created_at,
+    updated_at: benchPress.updated_at,
+  });
+  const recoverConnection = await goOffline();
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+  await recoverConnection();
+  await wait(1);
+
+  await press('Historial');
+  await openPastWorkout(0);
+  expect(exerciseResults()).toEqual([
+    ['Press de banca', '9 × 20 kg', 'Omitido: ejercicio no realizado'],
+    ['Fondos', '9 × 20 kg'],
+  ]);
+  expect(serverWorkoutIncidents).toHaveLength(1);
+  // Nothing is left to upload.
+  expect(readFromDatabase('SELECT * FROM outbox')).toEqual([]);
+});
+
 type ExerciseValues = {
   name: string;
   type?: 'Repeticiones' | 'Tiempo';
@@ -363,15 +469,55 @@ async function reopenWorkout() {
 /** From the list of exercises. Leaves the summary open. */
 async function finishWithPendingExercises() {
   await press('Finalizar entrenamiento');
-  // The panel that asks repeats the label of the button that opened it.
-  await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
+  await confirm('Finalizar entrenamiento');
   await screen.findByRole('header', { name: 'Rutina A terminada' });
+}
+
+/** The panel repeats the label of the button that opened it, and is the last one on the screen. */
+async function confirm(name: string) {
+  await fireEvent.press(screen.getAllByRole('button', { name }).at(-1)!);
+  await wait(1);
 }
 
 /** From the history, where 0 is the last workout. */
 async function openPastWorkout(index: number) {
   await fireEvent.press(screen.getAllByRole('button', { name: /^Rutina A, / })[index]);
   await screen.findByRole('header', { name: 'Rutina A' });
+}
+
+/** This device was restored: another one finished its open workout, with every set done. */
+function finishElsewhere() {
+  const [workout] = readFromDatabase('SELECT * FROM workouts') as typeof serverWorkouts;
+  const finishedAt = new Date().toISOString();
+  serverWorkouts.push({ ...workout, finished_at: finishedAt });
+  serverWorkoutExercises.push(
+    ...(readFromDatabase(
+      'SELECT * FROM workout_exercises ORDER BY position',
+    ) as typeof serverWorkoutExercises),
+  );
+  const result = { reps: 9, weight: 20, completed_at: finishedAt };
+  serverWorkoutSets.push(...readWorkoutSets().map((set) => ({ ...set, ...result })));
+}
+
+/** Returns how to recover the connection. */
+async function goOffline() {
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+  };
+}
+
+async function signInOnAnotherDevice() {
+  await screen.unmount();
+  startWithEmptyDatabase();
+  startSignedOut();
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+  await press('Entrar');
 }
 
 async function openExercise(name: string) {

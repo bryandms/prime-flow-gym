@@ -102,4 +102,9 @@ export const SYNCED_TABLES: SyncedTable[] = [
     booleanColumns: ['is_to_failure'],
     serverWins: 'unlessCorrected',
   },
+  {
+    name: 'workout_incidents',
+    columns: ['id', 'workout_exercise_id', 'reason', 'notes', 'created_at', 'updated_at'],
+    replacedWithParent: { table: 'workout_exercises', column: 'workout_exercise_id' },
+  },
 ];
