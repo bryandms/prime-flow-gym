@@ -141,6 +141,14 @@ it('loads more workouts when reaching the end', async () => {
   expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
 });
 
+it('shows a message when there are no workouts', async () => {
+  await openAppOnce();
+
+  await openHistory();
+
+  expect(await screen.findByText('Aún no tienes entrenamientos.')).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');

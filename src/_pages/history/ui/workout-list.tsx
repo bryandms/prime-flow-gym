@@ -1,7 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { StyleSheet, Text } from 'react-native';
 
-import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { EmptyMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { listRows } from '../model/list-rows';
 import { useHistory } from '../model/use-history';
@@ -10,6 +10,7 @@ import { WorkoutRow } from './workout-row';
 export function WorkoutList() {
   const { workouts, loadNextWorkouts } = useHistory();
   if (!workouts) return null;
+  if (workouts.length === 0) return <EmptyMessage message="Aún no tienes entrenamientos." />;
 
   return (
     <FlashList
