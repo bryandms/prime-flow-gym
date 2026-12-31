@@ -1,0 +1,164 @@
+import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+
+import { startInForeground } from '../test-support/app-state';
+import { startWithNetwork } from '../test-support/network';
+import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { startSignedIn } from '../test-support/secure-store';
+import { startSupabaseServer } from '../test-support/supabase-server';
+
+type SetValues = { reps: string; weight: string };
+type ExerciseValues = { name: string; sets: SetValues[] };
+
+const benchPress: ExerciseValues = {
+  name: 'Press de banca',
+  sets: [
+    { reps: '12', weight: '20' },
+    { reps: '10', weight: '25' },
+  ],
+};
+const flyes: ExerciseValues = { name: 'Aperturas', sets: [{ reps: '15', weight: '' }] };
+
+beforeEach(() => {
+  startWithEmptyDatabase();
+  startSignedIn();
+  startSupabaseServer();
+  startWithNetwork();
+  startInForeground();
+});
+
+it('corrects the reps and weight of a past set', async () => {
+  await openAppWithRoutine([benchPress, flyes]);
+  await doWorkout([benchPress, flyes]);
+  await openPastWorkout();
+
+  await openCorrection('Press de banca');
+  expect(screen.getByRole('header', { name: 'Rutina A' })).toBeOnTheScreen();
+  expect(screen.getByText('Deja vacías las series que no hiciste.')).toBeOnTheScreen();
+  expect(shownSets()).toEqual([
+    ['12', '20'],
+    ['10', '25'],
+  ]);
+  for (const missing of ['Agregar serie', 'Igualar todas', 'Quitar serie 1']) {
+    expect(screen.queryByRole('button', { name: missing })).not.toBeOnTheScreen();
+  }
+  expect(screen.queryByRole('radio')).not.toBeOnTheScreen();
+  await writeSet(2, { reps: '8', weight: '27,5' });
+  await saveCorrection();
+
+  expect(exerciseResults()).toEqual([
+    ['Press de banca', '12 × 20 kg, 8 × 27,5 kg'],
+    ['Aperturas', '15 reps'],
+  ]);
+  expect(screen.getByText('Corregir este registro no cambia la rutina.')).toBeOnTheScreen();
+});
+
+async function openAppWithRoutine(exercises: ExerciseValues[]) {
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Crear rutina');
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), 'Rutina A');
+  await press('Guardar rutina');
+  await press('Editar Rutina A');
+  await screen.findByDisplayValue('Rutina A');
+  for (const exercise of exercises) await addExercise(exercise);
+  await press('Volver');
+  await screen.findByRole('header', { name: 'Tus rutinas' });
+}
+
+async function addExercise({ name, sets }: ExerciseValues) {
+  await press('Agregar ejercicio');
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
+  await press('Continuar');
+  await screen.findByRole('header', { name });
+  for (const [index, values] of sets.entries()) {
+    if (index > 0) await press('Agregar serie');
+    await writeSet(index + 1, values);
+  }
+  await press('Listo');
+  await screen.findByRole('header', { name: 'Editar rutina' });
+}
+
+/** Does the given exercises with their planned values, and returns to the routines. */
+async function doWorkout(exercises: ExerciseValues[]) {
+  await startWorkout();
+  for (const { name, sets } of exercises) {
+    await openExercise(name);
+    for (const index of sets.keys()) {
+      await press(`Completar serie ${index + 1}`);
+      // Right after saving, the main button ignores presses.
+      await act(async () => jest.advanceTimersByTimeAsync(1_000));
+    }
+    await press('Volver');
+    await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  }
+  await press('Finalizar entrenamiento');
+  // With pending exercises, a panel asks and repeats the label of the button that opened it.
+  const confirmation = screen.queryAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1);
+  if (confirmation) await fireEvent.press(confirmation);
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  await press('Listo');
+}
+
+async function startWorkout() {
+  await press('Iniciar Rutina A');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+async function openExercise(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('header', { name });
+}
+
+async function openHistory() {
+  await press('Historial');
+  await screen.findByRole('header', { name: 'Historial' });
+}
+
+async function openPastWorkout() {
+  await openHistory();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, / }));
+  await screen.findByRole('header', { name: 'Rutina A' });
+}
+
+async function openCorrection(exerciseName: string) {
+  await press(`Corregir ${exerciseName}`);
+  await screen.findByRole('header', { name: exerciseName });
+}
+
+async function writeSet(position: number, { reps, weight }: Partial<SetValues>) {
+  if (reps !== undefined) await fireEvent.changeText(repsInput(position), reps);
+  if (weight !== undefined) await fireEvent.changeText(weightInput(position), weight);
+}
+
+async function saveCorrection() {
+  await press('Listo');
+  await screen.findByRole('header', { name: 'Historial' });
+}
+
+function repsInput(position: number) {
+  return screen.getByLabelText(`Repeticiones, serie ${position}`);
+}
+
+function weightInput(position: number) {
+  return screen.getByLabelText(`Peso en kg, serie ${position}`);
+}
+
+/** The reps and weight in the fields of each set. */
+function shownSets() {
+  return screen
+    .getAllByLabelText(/^Repeticiones, serie \d+$/)
+    .map((reps, index) => [reps.props.value, weightInput(index + 1).props.value]);
+}
+
+/** The name of each exercise of the open workout with what was done, from top to bottom. */
+function exerciseResults() {
+  return screen.getAllByTestId('exercise-result').map((exercise) =>
+    within(exercise)
+      .getAllByText(/./)
+      .map((text) => text.props.children),
+  );
+}
+
+async function press(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name }));
+}

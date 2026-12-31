@@ -12,11 +12,18 @@ type SetFieldsProps = {
   /** When the sets have different units. */
   showsUnit: boolean;
   /** Runs the change of a field, or ignores it when the sets cannot change. */
-  onEdit: (edit: () => void) => void;
-  onRemove: () => void;
+  onEdit?: (edit: () => void) => void;
+  /** Without it, the set cannot be removed. */
+  onRemove?: () => void;
 };
 
-export function SetFields({ control, index, showsUnit, onEdit, onRemove }: SetFieldsProps) {
+export function SetFields({
+  control,
+  index,
+  showsUnit,
+  onEdit = (edit) => edit(),
+  onRemove,
+}: SetFieldsProps) {
   const position = index + 1;
   const reps = useController({ control, name: `sets.${index}.reps` });
   const weight = useController({ control, name: `sets.${index}.weight` });
@@ -59,12 +66,14 @@ export function SetFields({ control, index, showsUnit, onEdit, onRemove }: SetFi
           </View>
         }
         action={
-          <IconButton
-            icon="x"
-            label={`Quitar serie ${position}`}
-            variant="muted"
-            onPress={onRemove}
-          />
+          onRemove && (
+            <IconButton
+              icon="x"
+              label={`Quitar serie ${position}`}
+              variant="muted"
+              onPress={onRemove}
+            />
+          )
         }
       />
       {repsError && <ErrorMessage message={repsError.message} />}

@@ -11,7 +11,7 @@ import {
 } from '@/entities/workout';
 import { describeDay } from '@/shared/date';
 import { capitalize } from '@/shared/text';
-import { ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { describeSets } from '../model/describe-sets';
 
@@ -32,6 +32,7 @@ export function PastWorkoutScreen() {
 }
 
 function WorkoutDetail({ workout }: { workout: FinishedWorkout }) {
+  const router = useRouter();
   const day = capitalize(describeDay(new Date(workout.finishedAt)));
 
   return (
@@ -44,18 +45,38 @@ function WorkoutDetail({ workout }: { workout: FinishedWorkout }) {
       </View>
       <View>
         {workout.exercises.map((exercise) => (
-          <ExerciseResult key={exercise.id} exercise={exercise} />
+          <ExerciseResult
+            key={exercise.id}
+            exercise={exercise}
+            onCorrect={() =>
+              router.push({
+                pathname: '/history/[id]/exercises/[workoutExerciseId]',
+                params: { id: workout.id, workoutExerciseId: exercise.id },
+              })
+            }
+          />
         ))}
       </View>
+      <Text style={styles.note}>Corregir este registro no cambia la rutina.</Text>
     </ScrollView>
   );
 }
 
-function ExerciseResult({ exercise }: { exercise: WorkoutExercise }) {
+type ExerciseResultProps = { exercise: WorkoutExercise; onCorrect: () => void };
+
+function ExerciseResult({ exercise, onCorrect }: ExerciseResultProps) {
   return (
-    <View testID="exercise-result" style={styles.exercise}>
-      <Text style={styles.name}>{exercise.name}</Text>
-      <Text style={styles.description}>{describeSets(exercise)}</Text>
+    <View style={styles.exercise}>
+      <View testID="exercise-result" style={styles.result}>
+        <Text style={styles.name}>{exercise.name}</Text>
+        <Text style={styles.description}>{describeSets(exercise)}</Text>
+      </View>
+      <Button
+        accessibilityLabel={`Corregir ${exercise.name}`}
+        label="Corregir"
+        variant="link"
+        onPress={onCorrect}
+      />
     </View>
   );
 }
@@ -83,10 +104,21 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.body,
   },
   exercise: {
-    gap: spacing.tiny,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.small,
     paddingVertical: spacing.medium,
     borderTopWidth: 1,
     borderTopColor: colors.raisedSurface,
+  },
+  result: {
+    flex: 1,
+    gap: spacing.tiny,
+  },
+  note: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.small,
   },
   name: {
     color: colors.text,

@@ -8,4 +8,6 @@ export {
   type SetsValues,
 } from './model/sets-schema';
 export { useSetsForm, type SetsFormState } from './model/use-sets-form';
+export { SetFields } from './ui/set-fields';
+export { SetTableHeader } from './ui/set-table';
 export { SetsForm } from './ui/sets-form';
