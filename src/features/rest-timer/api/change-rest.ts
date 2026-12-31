@@ -4,12 +4,12 @@ import { addSeconds, runInTransaction } from '@/shared/database';
 
 type AddedTime = { workoutId: string; seconds: number };
 
-/** Negative seconds remove time. */
+/** Negative seconds remove time, down to zero. After the end, the time counts from now. */
 export function addTime(database: SQLiteDatabase, { workoutId, seconds }: AddedTime) {
   return moveEnd(database, {
     workoutId,
-    end: addSeconds('rest_ends_at', '$seconds'),
-    parameters: { $seconds: seconds },
+    end: `max($now, ${addSeconds('max($now, rest_ends_at)', '$seconds')})`,
+    parameters: { $seconds: seconds, $now: new Date().toISOString() },
   });
 }
 

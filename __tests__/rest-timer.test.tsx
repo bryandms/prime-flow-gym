@@ -305,6 +305,39 @@ it('adds, removes and restarts the time without changing the routine', async () 
   expect(shownRest()).toBe('1:30');
 });
 
+it('shows that the rest ended until the user continues', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '0:15', setCount: 3 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await wait(13);
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('0:01')).toBeOnTheScreen();
+  await wait(1);
+  expectEndedRest();
+  await wait(60);
+  expectEndedRest();
+
+  // The added time counts from now, not from when the rest ended.
+  await press('+15 s');
+  expect(screen.getByText('0:14')).toBeOnTheScreen();
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  await press('−15 s');
+  expectEndedRest();
+  await press('+15 s');
+  expect(screen.getByText('0:14')).toBeOnTheScreen();
+  await press('−15 s');
+
+  await chooseSet(3);
+  expectEndedRest();
+  expect(screen.getByRole('button', { name: 'Completar serie 3' })).toBeOnTheScreen();
+  await press('Volver');
+  expectEndedRest();
+  await openExercise('Press de banca');
+  await press('Continuar');
+  expect(screen.queryByText('Descanso terminado')).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Completar serie 2' })).toBeOnTheScreen();
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
@@ -366,6 +399,13 @@ async function openExercise(name: string) {
 
 async function chooseSet(position: number) {
   await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^Serie ${position}, `) }));
+}
+
+function expectEndedRest() {
+  expect(screen.getByText('Descanso terminado')).toBeOnTheScreen();
+  expect(screen.getByText('0:00')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Continuar' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Saltar descanso' })).not.toBeOnTheScreen();
 }
 
 /** The rest time of the open exercise of the routine. */

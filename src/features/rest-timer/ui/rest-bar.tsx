@@ -1,10 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Rest } from '@/entities/workout';
-import { formatTime } from '@/shared/date';
 import { Button, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
 
-import { useSecondsLeft } from '../model/use-seconds-left';
+import { useRestClock } from '../model/use-rest-clock';
 
 type RestBarProps = {
   rest: Rest;
@@ -15,16 +14,18 @@ type RestBarProps = {
 
 /** The rest while the user does something else. */
 export function RestBar({ rest, exerciseName, onSkip }: RestBarProps) {
-  const secondsLeft = useSecondsLeft(rest.endsAt);
+  const { label, time, skipLabel } = useRestClock(rest);
 
   return (
     <View style={styles.bar}>
       <View style={styles.description}>
-        <Text style={styles.label}>Descanso</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.label}>
+          {label}
+        </Text>
         {exerciseName !== undefined && <Text style={styles.exerciseName}>{exerciseName}</Text>}
       </View>
-      <Text style={styles.clock}>{formatTime(secondsLeft)}</Text>
-      <Button label="Saltar descanso" variant="onAccent" onPress={onSkip} />
+      <Text style={styles.clock}>{time}</Text>
+      <Button label={skipLabel} variant="onAccent" onPress={onSkip} />
     </View>
   );
 }
