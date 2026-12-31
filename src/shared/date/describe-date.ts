@@ -15,9 +15,11 @@ const MONTHS = [
   'diciembre',
 ];
 
-/** For example, "lunes 28 de diciembre". */
+/** For example, "lunes 28 de diciembre", with the year at the end when it is not the current one. */
 export function describeDay(date: Date) {
-  return `${WEEKDAYS[date.getDay()]} ${date.getDate()} de ${MONTHS[date.getMonth()]}`;
+  const day = `${WEEKDAYS[date.getDay()]} ${date.getDate()} de ${MONTHS[date.getMonth()]}`;
+  const year = date.getFullYear();
+  return year === new Date().getFullYear() ? day : `${day} de ${year}`;
 }
 
 /** For example, "Diciembre 2026". */

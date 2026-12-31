@@ -3,9 +3,16 @@ import { StyleSheet } from 'react-native';
 
 import { startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import {
+  serverExercises,
+  serverRoutines,
+  serverWorkoutExercises,
+  serverWorkoutSets,
+  serverWorkouts,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 type SetValues = { reps: string; weight?: string };
 type ExerciseValues = { name: string; sets: SetValues[] };
@@ -57,6 +64,34 @@ it('lists finished workouts from newest to oldest', async () => {
   expect(newestWorkout.getByText('48 min')).toBeOnTheScreen();
   expect(newestWorkout.getByText('2 series, 1 ejercicio sin completar')).toBeOnTheScreen();
   expect(newestWorkout.getByLabelText('Progreso: 1 de 2 ejercicios resueltos')).toBeOnTheScreen();
+});
+
+it('sorts downloaded and local workouts by their real date', async () => {
+  await openAppOnce();
+  saveWorkouts([
+    { routineName: 'Rutina local 1', finishedAt: '2026-12-28T11:00:00.000Z' },
+    { routineName: 'Rutina local 2', finishedAt: '2026-12-28T13:00:00.500Z' },
+  ]);
+  // Postgres writes the date in the time zone of its session, so this one is at 12:00 in UTC.
+  backUpWorkoutElsewhere({
+    routineName: 'Rutina descargada 1',
+    finishedAt: '2026-12-28T06:00:00-06:00',
+  });
+  backUpWorkoutElsewhere({
+    routineName: 'Rutina descargada 2',
+    finishedAt: '2025-12-31T12:00:00.000Z',
+  });
+  await reopenApp();
+
+  await openHistory();
+
+  expect(await workoutLabels()).toEqual([
+    'Rutina local 2, lunes 28 de diciembre, 30 min, 1 serie',
+    'Rutina descargada 1, lunes 28 de diciembre, 30 min, 1 serie',
+    'Rutina local 1, lunes 28 de diciembre, 30 min, 1 serie',
+    'Rutina descargada 2, miércoles 31 de diciembre de 2025, 30 min, 1 serie',
+  ]);
+  expect(monthsFromTopToBottom()).toEqual(['Diciembre 2026', 'Diciembre 2025']);
 });
 
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
@@ -116,6 +151,96 @@ async function finishWithPendingExercises() {
   // The panel repeats the label of the button that opened it, and is the last one on the screen.
   await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
   await screen.findByRole('header', { name: / terminada$/ });
+}
+
+/** Creates the database of the phone, so rows can be added to it. */
+async function openAppOnce() {
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Aún no tienes rutinas.');
+}
+
+/** Lets the sync that starts when opening end. */
+async function reopenApp() {
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  jest.setSystemTime(new Date(2026, 11, 29, 12, 0, 0));
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+type SavedWorkout = { routineName: string; finishedAt: string };
+
+/** Adds to the phone workouts of 30 minutes, with their only set done. */
+function saveWorkouts(workouts: SavedWorkout[]) {
+  const date = '2025-01-01T00:00:00.000Z';
+  runOnDatabase(`
+    INSERT OR IGNORE INTO routines (id, name, created_at, updated_at)
+      VALUES ('routine', 'Rutina', '${date}', '${date}');
+    INSERT OR IGNORE INTO exercises (id, name, created_at, updated_at)
+      VALUES ('exercise', 'Fondos', '${date}', '${date}');
+  `);
+  for (const { routineName, finishedAt } of workouts) {
+    const id = routineName;
+    runOnDatabase(`
+      INSERT INTO workouts
+        (id, routine_id, routine_name, started_at, finished_at, created_at, updated_at)
+        VALUES ('${id}', 'routine', '${routineName}', '${startOf(finishedAt)}', '${finishedAt}',
+          '${date}', '${date}');
+      INSERT INTO workout_exercises
+        (id, workout_id, exercise_id, name, position, created_at, updated_at)
+        VALUES ('${id}', '${id}', 'exercise', 'Fondos', 1, '${date}', '${date}');
+      INSERT INTO workout_sets
+        (id, workout_exercise_id, position, planned_reps, weight_unit, reps, completed_at,
+          created_at, updated_at)
+        VALUES ('${id}', '${id}', 1, 8, 'kg', 8, '${finishedAt}', '${date}', '${date}');
+    `);
+  }
+}
+
+/** The same, on the server. */
+function backUpWorkoutElsewhere({ routineName, finishedAt }: SavedWorkout) {
+  const dates = { created_at: '2025-01-01T00:00:00.000Z', updated_at: '2025-01-01T00:00:00.000Z' };
+  if (serverRoutines.length === 0) {
+    serverRoutines.push({
+      ...dates,
+      id: 'server-routine',
+      name: 'Rutina',
+      is_available: true,
+      deleted_at: null,
+    });
+    serverExercises.push({ ...dates, id: 'server-exercise', name: 'Fondos' });
+  }
+  serverWorkouts.push({
+    ...dates,
+    id: routineName,
+    routine_id: serverRoutines[0].id,
+    routine_name: routineName,
+    started_at: startOf(finishedAt),
+    finished_at: finishedAt,
+  });
+  serverWorkoutExercises.push({
+    ...dates,
+    id: routineName,
+    workout_id: routineName,
+    exercise_id: serverExercises[0].id,
+    name: 'Fondos',
+    position: 1,
+  });
+  serverWorkoutSets.push({
+    ...dates,
+    id: routineName,
+    workout_exercise_id: routineName,
+    position: 1,
+    planned_reps: 8,
+    planned_weight: null,
+    weight_unit: 'kg',
+    reps: 8,
+    weight: null,
+    completed_at: finishedAt,
+  });
+}
+
+function startOf(finishedAt: string) {
+  return new Date(Date.parse(finishedAt) - 30 * 60_000).toISOString();
 }
 
 async function openHistory() {
