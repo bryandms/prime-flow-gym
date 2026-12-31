@@ -5,6 +5,7 @@ import { startWithNetwork } from '../test-support/network';
 import { startWithEmptyDatabase } from '../test-support/node-sqlite';
 import {
   countPlayedSounds,
+  holdScheduling,
   listScheduledAlerts,
   listShownNotifications,
   startWithNotifications,
@@ -46,6 +47,43 @@ it('schedules the sound for the end of the rest', async () => {
   expect(countPlayedSounds()).toBe(1);
 });
 
+it('moves the sound when the rest is changed, restarted or replaced', async () => {
+  await openWorkout([
+    { name: 'Press de banca', rest: '1:30', setCount: 3 },
+    { name: 'Fondos', rest: '0:15', setCount: 1 },
+  ]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+
+  await press('+15 s');
+  expect(screen.getByText('1:43')).toBeOnTheScreen();
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 103 });
+  await press('−15 s');
+  expect(screen.getByText('1:27')).toBeOnTheScreen();
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 87 });
+  await press('Reiniciar');
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 89 });
+
+  // The phone is slow with the first change, so the second one arrives before it ends.
+  const resumeScheduling = holdScheduling();
+  await press('+15 s');
+  await press('+15 s');
+  expect(screen.getByText('1:57')).toBeOnTheScreen();
+  await act(async () => resumeScheduling());
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 117 });
+
+  await press('Volver');
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  expect(screen.getByText('0:14')).toBeOnTheScreen();
+  expectOnlySound({ body: 'Fondos', secondsLeft: 14 });
+
+  await press('Volver');
+  await wait(300);
+  expect(countPlayedSounds()).toBe(1);
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
@@ -80,6 +118,10 @@ async function addExercise({ name, rest, setCount }: ExerciseValues) {
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
+}
+
+function expectOnlySound(alert: { body: string; secondsLeft: number }) {
+  expect(listScheduledAlerts()).toEqual([expect.objectContaining(alert)]);
 }
 
 /** Lets a save end, and also the time when the buttons ignore presses after it. */

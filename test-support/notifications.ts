@@ -25,6 +25,7 @@ const scheduledAlerts = new Map<string, ScheduledAlert>();
 const shownNotifications = new Map<string, Alert>();
 let playedSoundCount = 0;
 let lastIdentifier = 0;
+let schedulingAllowed = Promise.resolve();
 
 export async function setNotificationChannelAsync(id: string, channel: Channel) {
   channels.set(id, channel);
@@ -35,6 +36,9 @@ type AlertRequest = NotificationRequestInput & { trigger: DateTriggerInput };
 
 /** Like the library, it accepts a date that has passed, but nothing sounds. */
 export async function scheduleNotificationAsync({ content, trigger }: AlertRequest) {
+  const turn = schedulingAllowed;
+  schedulingAllowed = Promise.resolve();
+  await turn;
   const { channelId = '', delivery } = trigger;
   const identifier = String(++lastIdentifier);
   const date = Number(trigger.date);
@@ -51,12 +55,24 @@ export async function scheduleNotificationAsync({ content, trigger }: AlertReque
   return identifier;
 }
 
-export function startWithNotifications() {
+export async function cancelAllScheduledNotificationsAsync() {
   scheduledAlerts.forEach(({ timer }) => clearTimeout(timer));
   scheduledAlerts.clear();
+}
+
+export function startWithNotifications() {
+  cancelAllScheduledNotificationsAsync();
   channels.clear();
   shownNotifications.clear();
   playedSoundCount = 0;
+  schedulingAllowed = Promise.resolve();
+}
+
+/** Makes only the next request wait, like a slow phone would, until the returned function is called. */
+export function holdScheduling() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  schedulingAllowed = promise;
+  return resolve;
 }
 
 /** With the seconds left as the screen shows them. */

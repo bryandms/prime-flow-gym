@@ -28,7 +28,10 @@ export function useRestTimer({ workoutId, onChanged }: RestTimerOptions) {
   }
 
   async function change(saveChange: () => Promise<void>) {
-    await save(saveChange);
+    await save(async () => {
+      await saveChange();
+      updateRestAlert(database);
+    });
     await onChanged();
   }
 

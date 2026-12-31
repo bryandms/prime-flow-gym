@@ -1,20 +1,33 @@
 import {
   AndroidImportance,
   SchedulableTriggerInputTypes,
+  cancelAllScheduledNotificationsAsync,
   scheduleNotificationAsync,
   setNotificationChannelAsync,
 } from 'expo-notifications';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { runInTransaction } from '@/shared/database';
+import { createTaskQueue, runInTransaction } from '@/shared/database';
 
 const CHANNEL_ID = 'rest-end';
 
 type RunningRest = { exerciseName: string; endsAt: string };
 
-/** Makes the phone sound at the end of the rest, also with the app closed. */
-export async function updateRestAlert(database: SQLiteDatabase) {
+const runInTurn = createTaskQueue();
+
+/**
+ * Makes the phone sound at the end of the rest as it is saved now, also with the app closed. Call it
+ * after every change that can move or end the rest. Each update waits for the previous one, so the
+ * last one always sees the last change.
+ */
+export function updateRestAlert(database: SQLiteDatabase) {
+  return runInTurn(database, () => replaceAlert(database));
+}
+
+async function replaceAlert(database: SQLiteDatabase) {
   const rest = await findRunningRest(database);
+  // Without the id of the alert: these are the only ones of the app.
+  await cancelAllScheduledNotificationsAsync();
   if (rest) await scheduleAlert(rest);
 }
 
