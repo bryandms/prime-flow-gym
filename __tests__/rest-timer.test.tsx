@@ -1,10 +1,10 @@
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
 import { startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import { serverPlannedSets, startSupabaseServer } from '../test-support/supabase-server';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -59,6 +59,27 @@ it('changes the rest time in steps of 15 seconds within its limits', async () =>
   expect(shownRest()).toBe('10:00');
 });
 
+it('keeps the rest time chosen on the screen when a download arrives', async () => {
+  await openNewRoutine();
+  await openNewExercise('Press de banca');
+  await press('Más descanso');
+  await press('Listo');
+  await openExercise('Press de banca');
+  await press('Más descanso');
+  expect(shownRest()).toBe('1:45');
+
+  Object.assign(serverPlannedSets[0], { reps: 8, updated_at: nextMinute() });
+  await returnToApp();
+
+  await waitFor(() =>
+    expect(screen.getByLabelText('Repeticiones, serie 1')).toHaveProp('value', '8'),
+  );
+  expect(shownRest()).toBe('1:45');
+  await press('Listo');
+  await openExercise('Press de banca');
+  expect(shownRest()).toBe('1:45');
+});
+
 /** Leaves the editor of the routine open. */
 async function openNewRoutine() {
   await renderRouter('./app', { initialUrl: '/' });
@@ -103,4 +124,15 @@ function shownRest() {
 async function press(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name }));
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+/** Lets the sync that starts when returning end. */
+async function returnToApp() {
+  await act(async () => leaveAndReturnToApp());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+/** The date of a change made elsewhere after everything on this device. */
+function nextMinute() {
+  return new Date(Date.now() + 60_000).toISOString();
 }
