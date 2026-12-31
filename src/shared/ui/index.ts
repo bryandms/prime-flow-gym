@@ -3,6 +3,7 @@ export { ConfirmationPanel } from './confirmation-panel';
 export { EmptyMessage } from './empty-message';
 export { ErrorMessage } from './error-message';
 export { FooterError } from './footer-error';
+export { FooterMessage } from './footer-message';
 export { IconButton } from './icon-button';
 export { LoadError } from './load-error';
 export { ScreenHeader } from './screen-header';

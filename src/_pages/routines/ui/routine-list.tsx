@@ -1,16 +1,7 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { StyleSheet, Text } from 'react-native';
 
-import {
-  EmptyMessage,
-  FooterError,
-  LoadError,
-  colors,
-  fonts,
-  fontSizes,
-  spacing,
-} from '@/shared/ui';
+import { EmptyMessage, FooterError, FooterMessage, LoadError } from '@/shared/ui';
 
 import type { Routine } from '../api/list-routines';
 import type { LoadedRoutines } from '../model/use-routines';
@@ -78,7 +69,7 @@ export function RoutineList({
       ListHeaderComponent={<>{header}</>}
       ListFooterComponent={
         <>
-          {isRecovering && <Text style={styles.recoveryProgress}>{RECOVERY_PROGRESS}</Text>}
+          {isRecovering && <FooterMessage message={RECOVERY_PROGRESS} />}
           {hasRecoveryError && <FooterError message={RECOVERY_ERROR} onRetry={retryLoading} />}
           {hasNextPageError && (
             <FooterError message="No se pudieron cargar más rutinas." onRetry={loadNextRoutines} />
@@ -90,13 +81,3 @@ export function RoutineList({
     />
   );
 }
-
-const styles = StyleSheet.create({
-  recoveryProgress: {
-    paddingBottom: spacing.extraLarge,
-    color: colors.mutedText,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.body,
-    textAlign: 'center',
-  },
-});

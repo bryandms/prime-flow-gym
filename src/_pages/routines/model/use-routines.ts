@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { findWorkoutInProgress, type Workout } from '@/entities/workout';
-import { isDataRecovered, recoverData, useDownloadCount } from '@/shared/sync';
+import { isDataRecovered, useDownloadCount, useRecovery } from '@/shared/sync';
 
 import { countUnavailableRoutines } from '../api/count-unavailable-routines';
 import { ROUTINES_PER_PAGE, listRoutines, type Routine } from '../api/list-routines';
@@ -14,11 +14,10 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
   const database = useSQLiteContext();
   const isFocused = useIsFocused();
   const downloadCount = useDownloadCount();
+  const { isRecovering, hasRecoveryError, showRecovery, loadAndRecover } = useRecovery();
   const [routines, setRoutines] = useState<Routine[]>();
   const [workoutInProgress, setWorkoutInProgress] = useState<Workout | null>(null);
   const [unavailableCount, setUnavailableCount] = useState(0);
-  const [isRecovering, setIsRecovering] = useState(false);
-  const [hasRecoveryError, setHasRecoveryError] = useState(false);
   const [hasLoadError, setHasLoadError] = useState(false);
   const [hasNextPageError, setHasNextPageError] = useState(false);
 
@@ -38,8 +37,7 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
       setRoutines(savedRoutines);
       setWorkoutInProgress(savedWorkout);
       setUnavailableCount(savedUnavailableCount);
-      setIsRecovering(!isRecovered);
-      setHasRecoveryError(false);
+      showRecovery(isRecovered);
       setHasLoadError(false);
       setHasNextPageError(false);
       return isRecovered;
@@ -48,7 +46,7 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
       setHasLoadError(true);
       return false;
     }
-  }, [database, isAvailable]);
+  }, [database, isAvailable, showRecovery]);
 
   async function loadNextRoutines() {
     const lastRoutine = routines?.at(-1);
@@ -71,28 +69,9 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
     }
   }
 
-  const recoverMissingRoutines = useCallback(
-    async (isRecovered: boolean) => {
-      if (isRecovered) return;
-
-      try {
-        await recoverData(database);
-        await loadRoutines();
-      } catch {
-        setIsRecovering(false);
-        setHasRecoveryError(true);
-      }
-    },
-    [database, loadRoutines],
-  );
-
   useEffect(() => {
-    if (isFocused) loadRoutines().then(recoverMissingRoutines);
-  }, [isFocused, downloadCount, loadRoutines, recoverMissingRoutines]);
-
-  async function retryLoading() {
-    await recoverMissingRoutines(await loadRoutines());
-  }
+    if (isFocused) loadAndRecover(loadRoutines);
+  }, [isFocused, downloadCount, loadRoutines, loadAndRecover]);
 
   return {
     routines,
@@ -104,7 +83,7 @@ export function useRoutines({ isAvailable }: { isAvailable: boolean }) {
     // Only one error fits under the list, and retrying the recovery reloads the pages too.
     hasNextPageError: hasNextPageError && !hasRecoveryError,
     loadRoutines,
-    retryLoading,
+    retryLoading: () => loadAndRecover(loadRoutines),
     loadNextRoutines,
   };
 }
