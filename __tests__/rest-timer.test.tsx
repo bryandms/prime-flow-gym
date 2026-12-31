@@ -34,6 +34,31 @@ it('keeps the rest time of an exercise, also after reopening the app', async () 
   expect(shownRest()).toBe('1:30');
 });
 
+it('changes the rest time in steps of 15 seconds within its limits', async () => {
+  await openNewRoutine();
+  await openNewExercise('Press de banca');
+  await press('Menos descanso');
+  expect(shownRest()).toBe('Sin descanso');
+
+  await press('Más descanso');
+  expect(shownRest()).toBe('1:30');
+  await press('Menos descanso');
+  expect(shownRest()).toBe('1:15');
+  for (let presses = 0; presses < 4; presses++) await press('Menos descanso');
+  expect(shownRest()).toBe('0:15');
+  await press('Menos descanso');
+  expect(shownRest()).toBe('Sin descanso');
+
+  await press('Más descanso');
+  for (let presses = 0; presses < 34; presses++) await press('Más descanso');
+  expect(shownRest()).toBe('10:00');
+  await press('Más descanso');
+  expect(shownRest()).toBe('10:00');
+  await press('Listo');
+  await openExercise('Press de banca');
+  expect(shownRest()).toBe('10:00');
+});
+
 /** Leaves the editor of the routine open. */
 async function openNewRoutine() {
   await renderRouter('./app', { initialUrl: '/' });
