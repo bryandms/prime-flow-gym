@@ -2,11 +2,14 @@ import { useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 
+import { useDownloadCount } from '@/shared/sync';
+
 import { findWorkout, type Workout } from '../api/find-workout';
 
 export function useWorkout(id: string) {
   const database = useSQLiteContext();
   const isFocused = useIsFocused();
+  const downloadCount = useDownloadCount();
   const [workout, setWorkout] = useState<Workout>();
   const [hasLoadError, setHasLoadError] = useState(false);
 
@@ -27,7 +30,7 @@ export function useWorkout(id: string) {
 
   useEffect(() => {
     if (isFocused) loadWorkout();
-  }, [isFocused, loadWorkout]);
+  }, [isFocused, downloadCount, loadWorkout]);
 
   return { workout, hasLoadError, loadWorkout };
 }

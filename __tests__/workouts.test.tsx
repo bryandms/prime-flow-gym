@@ -1,11 +1,28 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
-import { disconnectNetwork, startWithNetwork } from '../test-support/network';
-import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
-import { startSignedIn } from '../test-support/secure-store';
-import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
+import {
+  pauseQueries,
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
+import { startSignedIn, startSignedOut } from '../test-support/secure-store';
+import {
+  account,
+  listWorkoutUploads,
+  loseConnection,
+  loseReplies,
+  serverExercises,
+  serverPlannedSets,
+  serverRoutines,
+  serverWorkoutExercises,
+  serverWorkoutSets,
+  serverWorkouts,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 type SetValues = { reps: string; weight?: string };
 type ExerciseValues = { name: string; weightUnit?: 'kg' | 'lb'; sets: SetValues[] };
@@ -18,6 +35,9 @@ const benchPress: ExerciseValues = {
   ],
 };
 const flyes: ExerciseValues = { name: 'Aperturas', sets: [{ reps: '15' }] };
+
+const OFFLINE_NOTICE = 'Sin conexión. Tus cambios están guardados en el teléfono.';
+const PENDING_NOTICE = 'Hay cambios sin sincronizar.';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -435,7 +455,8 @@ it('shows the summary of a workout with every exercise done', async () => {
   expect(screen.getByLabelText('2 ejercicios completados')).toBeOnTheScreen();
   expect(screen.getByLabelText('3 series realizadas')).toBeOnTheScreen();
   expect(screen.queryByLabelText(/sin completar$/)).not.toBeOnTheScreen();
-  expect(screen.getByText('Guardado en este teléfono.')).toBeOnTheScreen();
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
 
   await press('Listo');
   expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
@@ -768,6 +789,496 @@ it('rejects a second workout in progress in the database', async () => {
   expect(insertAnotherWorkout).toThrow(/UNIQUE constraint failed: .*one_workout_in_progress/);
 });
 
+it('backs up a workout with its exercises and sets when it finishes', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress, flyes]);
+  jest.setSystemTime(new Date('2026-12-28T10:00:00.000Z'));
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  jest.setSystemTime(new Date('2026-12-28T10:05:00.000Z'));
+  await completeSet(1, { reps: '11', weight: '22,5' });
+  await screen.findByRole('button', { name: 'Completar serie 2' });
+
+  jest.setSystemTime(new Date('2026-12-28T10:48:20.000Z'));
+  await press('Finalizar');
+  await confirmFinish();
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+
+  await waitFor(() =>
+    expect(serverWorkouts).toEqual([
+      {
+        id: expect.any(String),
+        routine_id: serverRoutines[0].id,
+        routine_name: 'Rutina A',
+        started_at: expect.stringMatching(/^2026-12-28T10:00:0/),
+        finished_at: expect.stringMatching(/^2026-12-28T10:48:2/),
+        created_at: expect.any(String),
+        updated_at: expect.any(String),
+      },
+    ]),
+  );
+  const [benchPressId, flyesId] = ['Press de banca', 'Aperturas'].map(
+    (exerciseName) => serverExercises.find(({ name }) => name === exerciseName)!.id,
+  );
+  const dates = { created_at: expect.any(String), updated_at: expect.any(String) };
+  expect(serverWorkoutExercises).toHaveLength(2);
+  expect(serverWorkoutExercises).toEqual(
+    expect.arrayContaining([
+      {
+        ...dates,
+        id: expect.any(String),
+        workout_id: serverWorkouts[0].id,
+        exercise_id: benchPressId,
+        name: 'Press de banca',
+        position: 1,
+      },
+      {
+        ...dates,
+        id: expect.any(String),
+        workout_id: serverWorkouts[0].id,
+        exercise_id: flyesId,
+        name: 'Aperturas',
+        position: 2,
+      },
+    ]),
+  );
+  const [benchPressCopyId, flyesCopyId] = [benchPressId, flyesId].map(
+    (exerciseId) =>
+      serverWorkoutExercises.find(({ exercise_id: savedId }) => savedId === exerciseId)!.id,
+  );
+  const notDone = { reps: null, weight: null, completed_at: null };
+  expect(serverWorkoutSets).toHaveLength(3);
+  expect(serverWorkoutSets).toEqual(
+    expect.arrayContaining([
+      {
+        ...dates,
+        id: expect.any(String),
+        workout_exercise_id: benchPressCopyId,
+        position: 1,
+        planned_reps: 12,
+        planned_weight: 20,
+        weight_unit: 'kg',
+        reps: 11,
+        weight: 22.5,
+        completed_at: expect.stringMatching(/^2026-12-28T10:05:0/),
+      },
+      {
+        ...dates,
+        ...notDone,
+        id: expect.any(String),
+        workout_exercise_id: benchPressCopyId,
+        position: 2,
+        planned_reps: 10,
+        planned_weight: 25,
+        weight_unit: 'kg',
+      },
+      {
+        ...dates,
+        ...notDone,
+        id: expect.any(String),
+        workout_exercise_id: flyesCopyId,
+        position: 1,
+        planned_reps: 15,
+        planned_weight: null,
+        weight_unit: 'kg',
+      },
+    ]),
+  );
+});
+
+it('does not upload a workout in progress', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await returnToExercises();
+  await press('Volver');
+
+  await createRoutine('Rutina B', [flyes]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(3));
+  await returnToApp();
+
+  expect(listWorkoutUploads()).toEqual([]);
+  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
+});
+
+it('backs up a workout finished offline once when the connection returns', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+  await finishWithPendingExercises();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(serverWorkouts).toEqual([]);
+  const failedUploads = listWorkoutUploads().length;
+
+  recoverRequests();
+  await act(async () => reconnectNetwork());
+
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  expect(serverWorkoutExercises).toHaveLength(1);
+  expect(serverWorkoutSets).toHaveLength(2);
+  await returnToApp();
+  expect(listWorkoutUploads()).toHaveLength(failedUploads + 1);
+});
+
+it('does not duplicate a workout when the reply to its upload was lost', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  const recoverReplies = loseReplies();
+  await finishWithPendingExercises();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+
+  recoverReplies();
+  await returnToApp();
+
+  await waitFor(() => expect(listWorkoutUploads()).toHaveLength(2));
+  expect(serverWorkouts).toHaveLength(1);
+  expect(serverWorkoutExercises).toHaveLength(1);
+  expect(serverWorkoutSets).toHaveLength(2);
+  await returnToApp();
+  expect(listWorkoutUploads()).toHaveLength(2);
+});
+
+it('keeps the workout in progress when it cannot be added to the outbox', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  // The last rows to be added, so the previous ones must be undone too.
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox WHEN new.table_name = 'workout_sets'
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await press('Finalizar entrenamiento');
+  await confirmFinish();
+
+  expect(
+    await screen.findByText('No se pudo finalizar el entrenamiento. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  await reopenWorkout();
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+  await returnToApp();
+  expect(listWorkoutUploads()).toEqual([]);
+
+  runOnDatabase('DROP TRIGGER reject_entries');
+  await finishWithPendingExercises();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  expect(serverWorkoutSets).toHaveLength(2);
+});
+
+it('backs up workouts finished before this version', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  const recoverRequests = loseConnection();
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11', weight: '22,5' });
+  await returnToExercises();
+  await finishWithPendingExercises();
+  await press('Listo');
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  await screen.unmount();
+  returnToVersionWithoutBackup();
+  recoverRequests();
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await waitFor(() => expect(serverWorkouts).toHaveLength(2));
+  expect(serverWorkoutExercises).toHaveLength(2);
+  expect(serverWorkoutSets).toHaveLength(4);
+  expect(serverWorkoutSets.filter(({ completed_at: completedAt }) => completedAt)).toEqual([
+    expect.objectContaining({ planned_reps: 12, planned_weight: 20, reps: 11, weight: 22.5 }),
+  ]);
+  const uploads = listWorkoutUploads();
+  await returnToApp();
+  expect(listWorkoutUploads()).toEqual(uploads);
+});
+
+it('keeps a workout in progress when updating and backs it up when it finishes', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  const recoverRequests = loseConnection();
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  await press('Listo');
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await screen.unmount();
+  returnToVersionWithoutBackup();
+  recoverRequests();
+
+  await renderRouter('./app', { initialUrl: '/' });
+
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  expect(serverWorkoutSets).toHaveLength(2);
+  await continueWorkout();
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 de 2 series, En curso']);
+
+  await finishWithPendingExercises();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(2));
+  expect(serverWorkoutExercises).toHaveLength(2);
+  expect(serverWorkoutSets).toHaveLength(4);
+});
+
+it('recovers a finished workout on another device', async () => {
+  const benchPressInPounds: ExerciseValues = { ...benchPress, weightUnit: 'lb' };
+  await openAppWithRoutine('Rutina A', [benchPressInPounds, flyes]);
+  jest.setSystemTime(new Date('2026-12-28T10:00:00.000Z'));
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11', weight: '22,5' });
+  await returnToExercises();
+  jest.setSystemTime(new Date('2026-12-28T10:48:20.500Z'));
+  await finishWithPendingExercises();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  const [{ id }] = serverWorkouts;
+
+  await signInOnAnotherDevice();
+  await screen.findByText('Rutina A');
+  await openLink(`/workouts/${id}/summary`);
+
+  expect(await screen.findByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+  expect(screen.getByText(/^48:(19|20)$/)).toBeOnTheScreen();
+  expect(screen.getByLabelText('2 ejercicios sin completar')).toBeOnTheScreen();
+  expect(screen.getByLabelText('1 serie realizada')).toBeOnTheScreen();
+  await openLink(`/workouts/${id}`);
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  expect(exerciseLabels()).toEqual([
+    'Press de banca, 1 de 2 series, En curso',
+    'Aperturas, 1 serie, Pendiente',
+  ]);
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual([
+    'Serie 1, 11 reps × 22,5 lb, Hecha',
+    'Serie 2, 10 reps × 25 lb, Ahora',
+  ]);
+  // No screen shows the planned values of a completed set, nor the exact dates.
+  expect(
+    readFromDatabase(`
+      SELECT position, planned_reps, planned_weight, weight_unit, reps, weight,
+        julianday(completed_at) BETWEEN julianday('2026-12-28T10:00:00Z')
+          AND julianday('2026-12-28T10:00:20Z') AS has_date
+      FROM workout_sets WHERE weight_unit = 'lb' ORDER BY position
+    `),
+  ).toEqual([
+    {
+      position: 1,
+      planned_reps: 12,
+      planned_weight: 20,
+      weight_unit: 'lb',
+      reps: 11,
+      weight: 22.5,
+      has_date: 1,
+    },
+    {
+      position: 2,
+      planned_reps: 10,
+      planned_weight: 25,
+      weight_unit: 'lb',
+      reps: null,
+      weight: null,
+      has_date: null,
+    },
+  ]);
+});
+
+it('downloads a workout finished on another device', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(2));
+  await returnToApp();
+
+  backUpWorkoutElsewhere();
+  await returnToApp();
+  await openLink('/workouts/10/summary');
+
+  await expectSummaryOfWorkoutFromElsewhere();
+});
+
+it('keeps the workout in progress when others are downloaded', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1);
+  await returnToExercises();
+  await press('Volver');
+  await screen.findByRole('button', { name: 'Continuar entrenamiento' });
+
+  backUpWorkoutElsewhere();
+  await returnToApp();
+
+  await continueWorkout();
+  expect(screen.getByRole('header', { name: 'Rutina A' })).toBeOnTheScreen();
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 de 2 series, En curso']);
+  await openLink('/workouts/10/summary');
+  await expectSummaryOfWorkoutFromElsewhere();
+});
+
+it('downloads workouts uploaded before this device was updated', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await waitFor(() => expect(serverPlannedSets).toHaveLength(2));
+  backUpWorkoutElsewhere();
+  serverRoutines.push({ ...serverRoutines[0], id: '20', name: 'Rutina B' });
+  await returnToApp();
+  await screen.findByText('Rutina B');
+  await screen.unmount();
+  // Its cursor is after the workout, which the previous version did not ask for.
+  runOnDatabase('DELETE FROM workout_sets; DELETE FROM workout_exercises; DELETE FROM workouts;');
+  returnToVersionWithoutBackup();
+
+  await renderRouter('./app', { initialUrl: '/' });
+  await screen.findByText('Rutina B');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  await openLink('/workouts/10/summary');
+
+  await expectSummaryOfWorkoutFromElsewhere();
+});
+
+it('shows in the summary that there is no connection until it returns', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+
+  await finishWithPendingExercises();
+  expect(await screen.findByText(OFFLINE_NOTICE)).toBeOnTheScreen();
+  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
+
+  recoverRequests();
+  await act(async () => reconnectNetwork());
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  await waitFor(() => expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen());
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+});
+
+it('shows in the summary that changes are pending until they are backed up', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  const recoverRequests = loseConnection();
+
+  await finishWithPendingExercises();
+  expect(await screen.findByText(PENDING_NOTICE)).toBeOnTheScreen();
+  expect(screen.queryByText(OFFLINE_NOTICE)).not.toBeOnTheScreen();
+
+  recoverRequests();
+  await returnToApp();
+  await waitFor(() => expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen());
+  expect(serverWorkouts).toHaveLength(1);
+  expect(screen.getByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
+});
+
+it('takes the finished version of a workout that a restored device still has in progress', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await press('Volver');
+  await screen.findByRole('button', { name: 'Continuar entrenamiento' });
+
+  backUpFinishedVersion();
+  Object.assign(serverWorkoutExercises[0], { name: 'Press inclinado' });
+  await returnToApp();
+
+  expect(await screen.findByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Continuar entrenamiento' })).not.toBeOnTheScreen();
+  await openLink(`/workouts/${serverWorkouts[0].id}/summary`);
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  expect(screen.getByLabelText('1 ejercicio completado')).toBeOnTheScreen();
+  expect(screen.getByLabelText('2 series realizadas')).toBeOnTheScreen();
+  await openLink(`/workouts/${serverWorkouts[0].id}`);
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  expect(exerciseLabels()).toEqual(['Press inclinado, 2 de 2 series, Hecho']);
+  await press('Volver');
+  await press('Listo');
+  await startWorkout('Rutina A');
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+});
+
+it('takes the finished version of a workout that a restored device finished again', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+  backUpFinishedVersion();
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '5', weight: '50' });
+  await returnToExercises();
+  await finishWithPendingExercises();
+  await press('Listo');
+
+  recoverRequests();
+  await act(async () => reconnectNetwork());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  const [{ id }] = serverWorkouts;
+  await openLink(`/workouts/${id}/summary`);
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  expect(screen.getByText('30:15')).toBeOnTheScreen();
+  expect(screen.getByLabelText('2 series realizadas')).toBeOnTheScreen();
+  await openLink(`/workouts/${id}`);
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual([
+    'Serie 1, 9 reps × 42,5 kg, Hecha',
+    'Serie 2, 9 reps × 42,5 kg, Hecha',
+  ]);
+  expect(serverWorkouts).toHaveLength(1);
+  expect(serverWorkouts[0].finished_at).toBe('2026-12-27T18:30:15.000Z');
+  expect(serverWorkoutSets).toEqual([
+    expect.objectContaining({ position: 1, reps: 9, weight: 42.5 }),
+    expect.objectContaining({ position: 2, reps: 9, weight: 42.5 }),
+  ]);
+});
+
+it('does not change a set of a finished workout', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await finishWithPendingExercises();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(1));
+  await openLink(`/workouts/${serverWorkouts[0].id}`);
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  await openExercise('Press de banca');
+
+  await completeSet(1, { reps: '11', weight: '22,5' });
+
+  expect(
+    await screen.findByText('No se pudo guardar la serie. Inténtalo de nuevo.'),
+  ).toBeOnTheScreen();
+  await returnToExercises();
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+});
+
+it('updates an open workout when its finished version is downloaded', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  backUpFinishedVersion();
+  await returnToApp();
+
+  await waitFor(() =>
+    expect(setLabels()).toEqual([
+      'Serie 1, 9 reps × 42,5 kg, Hecha',
+      'Serie 2, 9 reps × 42,5 kg, Hecha',
+    ]),
+  );
+  expect(screen.queryByRole('button', { name: /^Completar serie/ })).not.toBeOnTheScreen();
+});
+
+it('keeps the value being written in a set when a download arrives', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(), '9');
+  await fireEvent.changeText(weightInput(), '22,5');
+
+  backUpWorkoutElsewhere();
+  await returnToApp();
+
+  expect(readFromDatabase("SELECT id FROM workouts WHERE id = '10'")).toHaveLength(1);
+  expect(setValues()).toEqual({ reps: '9', weight: '22,5', weightUnit: 'kg' });
+  await completeSet(1);
+  await waitFor(() => expect(setLabels()[0]).toBe('Serie 1, 9 reps × 22,5 kg, Hecha'));
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -829,6 +1340,14 @@ function startWithPreviousVersion() {
       ('4', '3', 1, 12, 20, '${date}', '${date}'),
       ('5', '3', 2, 10, NULL, '${date}', '${date}');
     PRAGMA user_version = 9;
+  `);
+}
+
+/** Leaves the device as the version that did workouts but did not back them up. */
+function returnToVersionWithoutBackup() {
+  runOnDatabase(`
+    DELETE FROM outbox WHERE table_name IN ('workouts', 'workout_exercises', 'workout_sets');
+    PRAGMA user_version = 10;
   `);
 }
 
@@ -965,6 +1484,105 @@ async function expectQuestion(message: string) {
 /** The panel can repeat the label of the button that opened it, and is the last one on the screen. */
 async function confirmFinish() {
   await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
+}
+
+/** Lets the sync that starts when returning end. */
+async function returnToApp() {
+  await act(async () => leaveAndReturnToApp());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+/** From the list of exercises. */
+async function finishWithPendingExercises() {
+  await press('Finalizar entrenamiento');
+  await confirmFinish();
+  await screen.findByRole('header', { name: / terminada$/ });
+}
+
+async function signInOnAnotherDevice() {
+  await screen.unmount();
+  startWithEmptyDatabase();
+  startSignedOut();
+  await renderRouter('./app', { initialUrl: '/' });
+  await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+  await press('Entrar');
+}
+
+async function openLink(address: Href) {
+  await act(async () => router.push(address));
+}
+
+/** Another device backs up a workout of the first routine and exercise, with one of its two sets. */
+function backUpWorkoutElsewhere() {
+  const dates = {
+    created_at: '2026-12-27T18:00:00.000Z',
+    updated_at: '2026-12-27T18:30:00.000Z',
+  };
+  const plannedSet = { ...dates, planned_reps: 8, planned_weight: 40, weight_unit: 'kg' };
+  serverWorkouts.push({
+    ...dates,
+    id: '10',
+    routine_id: serverRoutines[0].id,
+    routine_name: 'Rutina de pierna',
+    started_at: '2026-12-27T18:00:00.000Z',
+    finished_at: '2026-12-27T18:30:15.000Z',
+  });
+  serverWorkoutExercises.push({
+    ...dates,
+    id: '11',
+    workout_id: '10',
+    exercise_id: serverExercises[0].id,
+    name: 'Sentadilla',
+    position: 1,
+  });
+  serverWorkoutSets.push(
+    {
+      ...plannedSet,
+      id: '12',
+      workout_exercise_id: '11',
+      position: 1,
+      reps: 8,
+      weight: 40,
+      completed_at: '2026-12-27T18:10:00.000Z',
+    },
+    {
+      ...plannedSet,
+      id: '13',
+      workout_exercise_id: '11',
+      position: 2,
+      reps: null,
+      weight: null,
+      completed_at: null,
+    },
+  );
+}
+
+/** The server has the workout of this device already finished, with every set done. */
+function backUpFinishedVersion() {
+  const [workout] = readFromDatabase('SELECT * FROM workouts') as typeof serverWorkouts;
+  serverWorkouts.push({
+    ...workout,
+    started_at: '2026-12-27T18:00:00.000Z',
+    finished_at: '2026-12-27T18:30:15.000Z',
+  });
+  serverWorkoutExercises.push(
+    ...(readFromDatabase('SELECT * FROM workout_exercises') as typeof serverWorkoutExercises),
+  );
+  const sets = readFromDatabase(
+    'SELECT * FROM workout_sets ORDER BY position',
+  ) as typeof serverWorkoutSets;
+  const result = { reps: 9, weight: 42.5, completed_at: '2026-12-27T18:10:00.000Z' };
+  serverWorkoutSets.push(...sets.map((set) => ({ ...set, ...result })));
+}
+
+async function expectSummaryOfWorkoutFromElsewhere() {
+  expect(
+    await screen.findByRole('header', { name: 'Rutina de pierna terminada' }),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('30:15')).toBeOnTheScreen();
+  expect(screen.getByLabelText('1 ejercicio sin completar')).toBeOnTheScreen();
+  expect(screen.getByLabelText('1 serie realizada')).toBeOnTheScreen();
 }
 
 /** The reps and weight of each set in the editor of the routine. */

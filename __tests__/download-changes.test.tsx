@@ -26,7 +26,15 @@ const laterDate = '2026-01-02T00:00:00.000Z';
 
 const DELETED_ROUTINE = 'Esta rutina se eliminó en otro dispositivo.';
 
-const noChanges = { routines: [], exercises: [], routine_exercises: [], planned_sets: [] };
+const noChanges = {
+  routines: [],
+  exercises: [],
+  routine_exercises: [],
+  planned_sets: [],
+  workouts: [],
+  workout_exercises: [],
+  workout_sets: [],
+};
 
 const backedUpRoutine = {
   id: '1',
@@ -78,6 +86,7 @@ it('downloads only what changed since the last time', async () => {
   backUpExercise();
   await openAppWithRoutine();
   expect(lastDownload()).toEqual({
+    ...noChanges,
     routines: [expect.objectContaining({ id: '1' })],
     exercises: [expect.objectContaining({ id: '2' })],
     routine_exercises: [expect.objectContaining({ id: '3' })],

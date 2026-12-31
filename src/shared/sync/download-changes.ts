@@ -93,14 +93,14 @@ async function saveRows(database: SQLiteDatabase, { table, rows }: DownloadedRow
 }
 
 // A deletion always wins. Otherwise, a change made on the phone and not uploaded yet follows the rule
-// of gym.push_changes_v3, and without one the server is right even if its date is older: that is how
+// of gym.push_changes_v4, and without one the server is right even if its date is older: that is how
 // it corrects a phone whose clock was ahead.
 // The server and the phone write dates differently, so they are not compared as text.
-function conflictRule({ name, editableColumns }: SyncedTable) {
+function conflictRule({ name, columns, editableColumns, isServerAlwaysRight }: SyncedTable) {
+  if (isServerAlwaysRight) return `DO UPDATE SET ${listNewValues(columns)}`;
   if (!editableColumns) return 'DO NOTHING';
 
-  const newValues = editableColumns.map((column) => `${column} = excluded.${column}`);
-  return `DO UPDATE SET ${newValues.join(', ')}
+  return `DO UPDATE SET ${listNewValues(editableColumns)}
     WHERE ${name}.deleted_at IS NULL AND (
       excluded.deleted_at IS NOT NULL
       OR julianday(excluded.updated_at) > julianday(${name}.updated_at)
@@ -108,12 +108,16 @@ function conflictRule({ name, editableColumns }: SyncedTable) {
     )`;
 }
 
+function listNewValues(columns: string[]) {
+  return columns.map((column) => `${column} = excluded.${column}`).join(', ');
+}
+
 type Reply = { cursor: number } & Record<string, unknown[]>;
 
 async function requestChanges(previousCursor: number): Promise<Reply> {
   const { data, error } = await getSupabaseClient()
     .schema('gym')
-    .rpc('pull_changes_v3', { previous_cursor: previousCursor });
+    .rpc('pull_changes_v4', { previous_cursor: previousCursor });
   if (error) throw error;
   return data;
 }

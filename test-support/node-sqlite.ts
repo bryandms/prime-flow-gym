@@ -114,10 +114,20 @@ export function pauseQueries({ after = 0 } = {}) {
 }
 
 export function runOnDatabase(source: string) {
-  const databasePath = join(nodeSQLite.defaultDatabaseDirectory, 'prime-flow-gym.db');
-  const connection = new DatabaseSync(databasePath);
+  const connection = openConnection();
   connection.exec(source);
   connection.close();
+}
+
+export function readFromDatabase(query: string) {
+  const connection = openConnection();
+  const rows = connection.prepare(query).all();
+  connection.close();
+  return rows.map((row) => ({ ...row }));
+}
+
+function openConnection() {
+  return new DatabaseSync(join(nodeSQLite.defaultDatabaseDirectory, 'prime-flow-gym.db'));
 }
 
 function rejectVersionChange(action: number, pragma: string | null, value: string | null) {

@@ -61,12 +61,12 @@ The sections below are agreed direction, not work to do up front. Build each pie
 
 ## Offline and sync
 
-- Changes to routines and exercises are saved with `saveWithBackup` (`shared/sync`), which adds their rows to the `outbox` table and uploads them in one batch with the RPC `gym.push_changes_v3`, all or nothing.
+- Changes to routines and exercises, and the end of a workout, are saved with `saveWithBackup` (`shared/sync`), which adds their rows to the `outbox` table and uploads them in one batch with the RPC `gym.push_changes_v4`, all or nothing.
 - `syncChanges` runs when opening the app, when returning to it and when the connection returns: first it downloads, then it uploads. A failed download does not prevent the upload. A download and an upload never run at the same time (`runTransfer`), because a download read before an upload and saved after it would undo the edit.
-- The RPC `gym.pull_changes_v3` returns, in one reply, the rows changed after a cursor (deleted ones included) and the next cursor. The phone saves both in one transaction; the cursor lives in `recoveries`. The first download after signing in brings everything, and it is the only one whose progress and errors are shown.
+- The RPC `gym.pull_changes_v4` returns, in one reply, the rows changed after a cursor (deleted ones included) and the next cursor. The phone saves both in one transaction; the cursor lives in `recoveries`. The first download after signing in brings everything, and it is the only one whose progress and errors are shown.
 - Screens load their data again when `useDownloadCount` changes. Open forms keep what the user wrote.
-- A new synced table is added to `SYNCED_TABLES` (`src/_app/database`), after its parents, and to both RPCs. The server only adds the names of exercises; their place in a routine and their sets can also change and be deleted.
-- A change in what an RPC accepts or returns needs a new name. The RPCs of older APKs were deleted, because those do not know the unit of each set: their changes stay pending until the app is updated. `push_changes_v3` uses `gym.push_routines`. `routine_exercises.weight_unit` stays in Supabase, unused.
+- A new synced table is added to `SYNCED_TABLES` (`src/_app/database`), after its parents, and to both RPCs. The server only adds the names of exercises; their place in a routine and their sets can also change and be deleted. Finished workouts, with their exercises and sets, are also only added, and one in progress is rejected.
+- A change in what an RPC accepts or returns needs a new name. The RPCs of older APKs were deleted, because those do not know the unit of each set: their changes stay pending until the app is updated. `push_changes_v3` and `pull_changes_v3` stay for the APK from before workouts were backed up, until they are deleted. `push_changes_v3` and `push_changes_v4` use `gym.push_routines`. `routine_exercises.weight_unit` stays in Supabase, unused.
 - Undoing a saved deletion creates a copy with new ids, because deletions always win.
 - Deleted routines, exercises of a routine and sets keep their row with `deleted_at`, on the phone and in Supabase. Every query that shows them leaves the deleted ones out. Removing an exercise from a routine deletes only its `routine_exercises` row.
 - Login is required once, with email and password; after that the app works offline. The app has a single user, so it keeps one SQLite file.
@@ -74,7 +74,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Synced rows have: UUID `id`, `user_id`, `created_at`, `updated_at`, `deleted_at`, `server_seq`.
 - Push: idempotent batch RPC, parents before children, with a per-user lock. Pull: rows with `server_seq` above the local cursor. A trigger assigns `server_seq` while holding that lock, or a batch could be skipped for ever.
 - Conflicts: last `updated_at` wins per row; deletes always win; the server caps future timestamps. On the phone, a row without an outbox entry takes the version of the server.
-- Workouts sync when finished, not while in progress.
+- Workouts (`workouts`, `workout_exercises`, `workout_sets`) sync when finished, not while in progress.
 - Timers persist timestamps, never a counter.
 
 ## Security
