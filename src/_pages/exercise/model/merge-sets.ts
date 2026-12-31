@@ -38,6 +38,11 @@ export function mergeSets({ previous, shown, unwrittenWeights, incoming }: Merge
     }
     if (!shownSet) return [];
 
+    // The mark takes the place of the reps or the time, so writing one keeps the other as it is shown.
+    const hasWrittenResult =
+      shownSet.reps !== previousSet.reps ||
+      shownSet.duration !== previousSet.duration ||
+      shownSet.isToFailure !== previousSet.isToFailure;
     const hasChosenUnit = shownSet.weightUnit !== previousSet.weightUnit;
     const keepsUnit = hasChosenUnit || isWritten(shownSet);
     const weightUnit = keepsUnit ? shownSet.weightUnit : incomingSet.weightUnit;
@@ -52,7 +57,7 @@ export function mergeSets({ previous, shown, unwrittenWeights, incoming }: Merge
         reps: shownSet.reps === previousSet.reps ? incomingSet.reps : shownSet.reps,
         duration:
           shownSet.duration === previousSet.duration ? incomingSet.duration : shownSet.duration,
-        isToFailure: shownSet.isToFailure,
+        isToFailure: hasWrittenResult ? shownSet.isToFailure : incomingSet.isToFailure,
         weight: isWritten(shownSet) ? shownSet.weight : unwrittenWeight,
         weightUnit,
       },
