@@ -49,6 +49,25 @@ it('counts down from the target and saves the set at the end', async () => {
   expect(setLabels()).toEqual(['Serie 1, 20:00, Hecha']);
 });
 
+it('saves the weight and the target written before starting', async () => {
+  await openWorkout([{ name: 'Plancha', sets: [{ time: '100', weight: '10' }, { time: '45' }] }]);
+  await openExercise('Plancha');
+  await fireEvent.changeText(timeInput(), '');
+  await press('Iniciar serie 1');
+  expect(screen.getByText('Escribe un tiempo entre 0:01 y 9:59:59.')).toBeOnTheScreen();
+  await fireEvent.changeText(timeInput(), '130');
+  await fireEvent.changeText(weightInput(), '12,5');
+  await press('Iniciar serie 1');
+  expect(screen.getByText('de 1:30')).toBeOnTheScreen();
+  await wait(89);
+  expect(setLabels()).toEqual(['Serie 1, 1:30 × 12,5 kg, Hecha', 'Serie 2, 0:45, Ahora']);
+
+  // What was planned does not change.
+  await chooseSet(1);
+  await press('Marcar como no hecha');
+  expect(setLabels()[0]).toBe('Serie 1, 1:00 × 10 kg, Ahora');
+});
+
 it('shows the stopwatch in the list and in other exercises', async () => {
   await openWorkout([
     { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
@@ -152,6 +171,18 @@ async function openExercise(name: string) {
 /** The position, values and status of each set of the open exercise, from top to bottom. */
 function setLabels() {
   return screen.getAllByLabelText(/^Serie \d+, /).map((set) => set.props.accessibilityLabel);
+}
+
+async function chooseSet(position: number) {
+  await press(setLabels()[position - 1]);
+}
+
+function timeInput() {
+  return screen.getByLabelText('Tiempo, toca para escribir');
+}
+
+function weightInput() {
+  return screen.getByLabelText('Peso en kg, toca para escribir');
 }
 
 /** Lets a save end, and also the time when the buttons ignore presses after it. */
