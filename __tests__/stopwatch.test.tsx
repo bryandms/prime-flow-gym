@@ -942,6 +942,35 @@ it('keeps counting up after reopening the app, in the list and in other exercise
   expect(setLabels()[0]).toBe('Serie 1, 2:15 × 10 kg, Hecha');
 });
 
+it('does not sound while counting up, except for the rest of another exercise', async () => {
+  await openOlderWorkout([
+    { name: 'Plancha', sets: [{}, { time: '45' }], rest: '1:30' },
+    { name: 'Remo', type: 'Repeticiones', sets: [{ time: '12' }], rest: '0:15' },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await wait(600);
+  expect(countPlayedSounds()).toBe(0);
+  await press('Volver');
+
+  await openExercise('Remo');
+  await press('Completar serie 1');
+  await wait(13);
+  expect(countPlayedSounds()).toBe(0);
+  await wait(1);
+  expect(countPlayedSounds()).toBe(1);
+  await closeApp();
+  await wait(3_600);
+  expect(countPlayedSounds()).toBe(1);
+  expect(listShownNotifications()).toEqual([]);
+
+  // Finishing the set takes the sound of its end away, and leaves only the one of its rest.
+  await reopenWorkout();
+  await press('Ver');
+  await press(savingLabel());
+  expectSounds([{ title: 'Descanso terminado', body: 'Plancha', secondsLeft: 89 }]);
+});
+
 it('keeps workouts and pending changes when updating from the previous version', async () => {
   await openWorkout([{ name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' }]);
   const recoverRequests = loseConnection();
@@ -1023,6 +1052,11 @@ function expectSounds(alerts: { title: string; body: string; secondsLeft?: numbe
 /** What was done in every set of the phone, in the order they were added. */
 function savedResults() {
   return readFromDatabase('SELECT duration_seconds, weight FROM workout_sets ORDER BY rowid');
+}
+
+/** The button that ends the stopwatch, with the time that it shows now. */
+function savingLabel() {
+  return screen.getByRole('button', { name: /^Terminar y guardar / }).props.accessibilityLabel;
 }
 
 /** The panel repeats the label of the button that opened it, and is the last one on the screen. */
