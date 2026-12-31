@@ -95,6 +95,19 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     });
   }
 
+  const restBar = (
+    <>
+      <RestError restTimer={restTimer} />
+      {rest && !showsRestPanel && (
+        <RestBar
+          rest={rest}
+          exerciseName={isRestingHere ? undefined : restingExercise?.name}
+          onSkip={() => pressButton(skipRest)}
+        />
+      )}
+    </>
+  );
+
   if (stopwatch && timedExercise?.id === exercise.id) {
     return (
       <View style={styles.keyboardArea}>
@@ -104,6 +117,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           stopwatch={stopwatch}
           lastResults={lastResults}
         />
+        {restBar}
         <StopwatchError controls={stopwatchControls} />
         <StopwatchButtons
           stopwatch={stopwatch}
@@ -170,14 +184,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           onOpen={() => pressButton(() => openTimedExercise(timedExercise.id))}
         />
       )}
-      <RestError restTimer={restTimer} />
-      {rest && !showsRestPanel && (
-        <RestBar
-          rest={rest}
-          exerciseName={isRestingHere ? undefined : restingExercise?.name}
-          onSkip={() => pressButton(skipRest)}
-        />
-      )}
+      {restBar}
       {rest && showsRestPanel ? (
         <RestPanel
           rest={rest}

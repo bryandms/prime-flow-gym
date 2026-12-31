@@ -5,7 +5,7 @@ import { addSeconds, runInTransaction } from '@/shared/database';
 
 type NewStopwatch = Pick<Stopwatch, 'setId' | 'target' | 'weight'> & { workoutId: string };
 
-/** Fails if there is another one. */
+/** Ends the rest. Fails if there is another stopwatch. */
 export async function startStopwatch(
   database: SQLiteDatabase,
   { workoutId, setId, target, weight }: NewStopwatch,
@@ -14,7 +14,8 @@ export async function startStopwatch(
     database.runAsync(
       `UPDATE workouts
        SET stopwatch_set_id = $setId, stopwatch_target_seconds = $target,
-         stopwatch_weight = $weight, stopwatch_ends_at = ${addSeconds('$now', '$target')}
+         stopwatch_weight = $weight, stopwatch_ends_at = ${addSeconds('$now', '$target')},
+         rest_exercise_id = NULL, rest_ends_at = NULL
        WHERE id = $workoutId AND finished_at IS NULL AND stopwatch_set_id IS NULL`,
       {
         $workoutId: workoutId,

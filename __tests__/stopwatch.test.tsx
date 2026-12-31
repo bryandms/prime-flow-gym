@@ -421,6 +421,36 @@ it('allows only one stopwatch at a time', async () => {
   expect(screen.getByText('0:29')).toBeOnTheScreen();
 });
 
+it('ends the rest when the stopwatch starts', async () => {
+  await openWorkout([
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }, { time: '12' }], rest: '1:30' },
+    { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
+  ]);
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  await press('Volver');
+  await openExercise('Plancha');
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+
+  await press('Iniciar serie 1');
+  expect(screen.getByText('0:59')).toBeOnTheScreen();
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  await press('Volver');
+  expect(screen.getByText('Cronómetro')).toBeOnTheScreen();
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+
+  // Logging a set by hand meanwhile starts its rest, which the stopwatch replaces at its end.
+  await openExercise('Fondos');
+  await press('Completar serie 2');
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  await press('Ver');
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('Fondos')).toBeOnTheScreen();
+  await wait(60);
+  expect(setLabels()[0]).toBe('Serie 1, 1:00, Hecha');
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+});
+
 type SetValues = { time: string; weight?: string };
 type ExerciseValues = {
   name: string;
