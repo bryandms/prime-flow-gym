@@ -398,6 +398,14 @@ it('does not ask before Android 13, where the permission does not exist', async 
   expect(PermissionsAndroid.request).not.toHaveBeenCalled();
 });
 
+it('asks from Android 13 on', async () => {
+  startWithNotifications({ isAllowed: false, androidVersion: 33 });
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expect(countPermissionRequests()).toBe(1);
+});
+
 it('asks once on iOS', async () => {
   startWithNotifications({ isAllowed: false, system: 'ios' });
   await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 3 }]);
