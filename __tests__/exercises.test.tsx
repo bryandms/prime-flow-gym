@@ -1076,6 +1076,7 @@ it('restores a removed exercise in its place with its sets', async () => {
   await openExercise('Aperturas');
   await fireEvent.press(screen.getByRole('radio', { name: 'lb' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Quitar serie 1' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Más descanso' }));
   await saveSets();
   const restoredSets = [
     ['1', '12', '12,5', 'lb'],
@@ -1093,11 +1094,13 @@ it('restores a removed exercise in its place with its sets', async () => {
   expect(screen.queryByText('Aperturas quitado')).not.toBeOnTheScreen();
   await openExercise('Aperturas');
   expect(savedSets()).toEqual(restoredSets);
+  expect(screen.getByText('1:30')).toBeOnTheScreen();
   await reopenRoutine('Rutina A');
   await screen.findByText('Aperturas');
   expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos']);
   await openExercise('Aperturas');
   expect(savedSets()).toEqual(restoredSets);
+  expect(screen.getByText('1:30')).toBeOnTheScreen();
 });
 
 it('hides the undo message after a few seconds', async () => {
