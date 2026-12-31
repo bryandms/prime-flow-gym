@@ -1,5 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 
+import { addTime, restartRest } from '../api/change-rest';
 import { endRest } from '../api/end-rest';
 import { startRest } from '../api/start-rest';
 
@@ -17,10 +18,15 @@ export function useRestTimer({ workoutId, onChanged }: RestTimerOptions) {
     await startRest(database, { workoutId, setId });
   }
 
-  async function skip() {
-    await endRest(database, workoutId);
+  async function change(save: () => Promise<void>) {
+    await save();
     await onChanged();
   }
 
-  return { start, skip };
+  return {
+    start,
+    skip: () => change(() => endRest(database, workoutId)),
+    restart: () => change(() => restartRest(database, workoutId)),
+    addTime: (seconds: number) => change(() => addTime(database, { workoutId, seconds })),
+  };
 }

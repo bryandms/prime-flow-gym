@@ -79,6 +79,10 @@ const variants = {
     },
     label: { color: colors.text, fontSize: fontSizes.body },
   },
+  outlinedOnAccent: {
+    button: { minHeight: 52, borderWidth: 2, borderColor: colors.textOnAccent },
+    label: { color: colors.textOnAccent, fontSize: fontSizes.body },
+  },
   plain: {
     button: { minHeight: 48 },
     label: { color: colors.text, fontSize: fontSizes.body },

@@ -7,10 +7,17 @@ import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { useSecondsLeft } from '../model/use-seconds-left';
 
-type RestPanelProps = { rest: Rest; onSkip: () => void };
+const TIME_STEP = 15;
+
+type RestPanelProps = {
+  rest: Rest;
+  onSkip: () => void;
+  onAddTime: (seconds: number) => void;
+  onRestart: () => void;
+};
 
 /** Covers the bottom of the screen, up to its edges. */
-export function RestPanel({ rest, onSkip }: RestPanelProps) {
+export function RestPanel({ rest, onSkip, onAddTime, onRestart }: RestPanelProps) {
   const insets = useSafeAreaInsets();
   const secondsLeft = useSecondsLeft(rest.endsAt);
   const bottomSpace = spacing.extraLarge + insets.bottom;
@@ -24,12 +31,32 @@ export function RestPanel({ rest, onSkip }: RestPanelProps) {
         </View>
         <Button label="Saltar descanso" variant="onAccent" onPress={onSkip} />
       </View>
+      <View style={styles.actions}>
+        <View style={styles.action}>
+          <Button
+            label={`−${TIME_STEP} s`}
+            variant="outlinedOnAccent"
+            onPress={() => onAddTime(-TIME_STEP)}
+          />
+        </View>
+        <View style={styles.action}>
+          <Button
+            label={`+${TIME_STEP} s`}
+            variant="outlinedOnAccent"
+            onPress={() => onAddTime(TIME_STEP)}
+          />
+        </View>
+        <View style={styles.action}>
+          <Button label="Reiniciar" variant="outlinedOnAccent" onPress={onRestart} />
+        </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   panel: {
+    gap: spacing.medium,
     marginHorizontal: -spacing.extraLarge,
     paddingHorizontal: spacing.extraLarge,
     paddingTop: spacing.large,
@@ -39,6 +66,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.medium,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.small,
+  },
+  action: {
+    flex: 1,
   },
   time: {
     flex: 1,

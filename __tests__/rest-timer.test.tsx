@@ -281,6 +281,30 @@ it('replaces the rest when another set is completed', async () => {
   expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
 });
 
+it('adds, removes and restarts the time without changing the routine', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+
+  await tap('+15 s');
+  await tap('+15 s');
+  await wait(1);
+  expect(screen.getByText('1:58')).toBeOnTheScreen();
+  await press('−15 s');
+  expect(screen.getByText('1:42')).toBeOnTheScreen();
+  await press('Reiniciar');
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  await press('+15 s');
+  await press('Volver');
+  expect(screen.getByText('1:42')).toBeOnTheScreen();
+
+  await press('Volver');
+  await openEditor();
+  await openExercise('Press de banca');
+  expect(shownRest()).toBe('1:30');
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */

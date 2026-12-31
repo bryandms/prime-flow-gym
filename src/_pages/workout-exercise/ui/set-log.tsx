@@ -109,7 +109,12 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
         />
       )}
       {rest && showsRestPanel ? (
-        <RestPanel rest={rest} onSkip={() => pressButton(skipRest)} />
+        <RestPanel
+          rest={rest}
+          onSkip={() => pressButton(skipRest)}
+          onAddTime={(seconds) => pressButton(() => restTimer.addTime(seconds))}
+          onRestart={() => pressButton(restTimer.restart)}
+        />
       ) : !currentSet ? (
         <Button label="Elegir otro ejercicio" onPress={() => pressButton(() => router.back())} />
       ) : (
