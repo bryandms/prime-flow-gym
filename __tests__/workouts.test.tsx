@@ -1174,6 +1174,7 @@ it('takes the finished version of a workout that a restored device still has in 
   await screen.findByRole('button', { name: 'Continuar entrenamiento' });
 
   backUpFinishedVersion();
+  Object.assign(serverWorkoutExercises[0], { name: 'Press inclinado' });
   await returnToApp();
 
   expect(await screen.findByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
@@ -1182,6 +1183,10 @@ it('takes the finished version of a workout that a restored device still has in 
   await screen.findByRole('header', { name: 'Rutina A terminada' });
   expect(screen.getByLabelText('1 ejercicio completado')).toBeOnTheScreen();
   expect(screen.getByLabelText('2 series realizadas')).toBeOnTheScreen();
+  await openLink(`/workouts/${serverWorkouts[0].id}`);
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  expect(exerciseLabels()).toEqual(['Press inclinado, 2 de 2 series, Hecho']);
+  await press('Volver');
   await press('Listo');
   await startWorkout('Rutina A');
   expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
