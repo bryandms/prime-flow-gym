@@ -281,6 +281,37 @@ it('replaces the rest when another set is completed', async () => {
   expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
 });
 
+it('ends the rest when removing the last pending set of the workout', async () => {
+  await openWorkout([
+    { name: 'Press de banca', rest: '1:30', setCount: 1 },
+    { name: 'Fondos', rest: '1:30', setCount: 1 },
+  ]);
+  await openExercise('Press de banca');
+  await press('Agregar serie');
+  await chooseSet(1);
+  await press('Completar serie 1');
+  await chooseSet(2);
+  await press('Quitar serie');
+  // The other exercise still has a pending set.
+  expect(setLabels()).toEqual(['Serie 1, 12 reps, Hecha']);
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('1:28')).toBeOnTheScreen();
+
+  await press('Agregar serie');
+  await press('Volver');
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  await press('Volver');
+  await openExercise('Press de banca');
+  await chooseSet(2);
+  await press('Quitar serie');
+
+  expect(setLabels()).toEqual(['Serie 1, 12 reps, Hecha']);
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Elegir otro ejercicio' })).toBeOnTheScreen();
+});
+
 it('adds, removes and restarts the time without changing the routine', async () => {
   await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
   await openExercise('Press de banca');

@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { addSeconds, runInTransaction } from '@/shared/database';
 
 import { clearRest } from './end-rest';
+import { PENDING_SETS } from './pending-sets';
 
 type CompletedSet = { workoutId: string; setId: string };
 
@@ -23,11 +24,7 @@ export async function startRest(database: SQLiteDatabase, { workoutId, setId }: 
        JOIN workout_sets ON workout_sets.workout_exercise_id = exercises.id
        WHERE workouts.id = $workoutId AND workouts.finished_at IS NULL
          AND workout_sets.id = $setId AND exercises.rest_seconds IS NOT NULL
-         AND EXISTS (
-           SELECT 1 FROM workout_sets AS pending_sets
-           JOIN workout_exercises ON workout_exercises.id = pending_sets.workout_exercise_id
-           WHERE workout_exercises.workout_id = $workoutId AND pending_sets.completed_at IS NULL
-         )`,
+         AND EXISTS (${PENDING_SETS})`,
       { $workoutId: workoutId, $setId: setId, $now: now },
     );
   });
