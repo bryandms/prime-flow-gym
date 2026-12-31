@@ -1,4 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
+import { useState } from 'react';
 
 import { addTime, restartRest } from '../api/change-rest';
 import { endRest } from '../api/end-rest';
@@ -10,20 +11,33 @@ type RestTimerOptions = {
   onChanged: () => Promise<unknown>;
 };
 
+export type RestTimer = ReturnType<typeof useRestTimer>;
+
 export function useRestTimer({ workoutId, onChanged }: RestTimerOptions) {
   const database = useSQLiteContext();
+  const [hasFailed, setHasFailed] = useState(false);
 
-  /** Without loading the workout, because the set that starts it does it later. */
-  async function start(setId: string) {
-    await startRest(database, { workoutId, setId });
+  /** Never fails, because the set is already saved. The caller loads the workout. */
+  function start(setId: string) {
+    return save(() => startRest(database, { workoutId, setId }));
   }
 
-  async function change(save: () => Promise<void>) {
-    await save();
+  async function change(saveChange: () => Promise<void>) {
+    await save(saveChange);
     await onChanged();
   }
 
+  async function save(saveChange: () => Promise<void>) {
+    setHasFailed(false);
+    try {
+      await saveChange();
+    } catch {
+      setHasFailed(true);
+    }
+  }
+
   return {
+    hasFailed,
     start,
     skip: () => change(() => endRest(database, workoutId)),
     restart: () => change(() => restartRest(database, workoutId)),

@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { returnToVersionWithoutRest } from '../test-support/previous-versions';
 import { startSignedIn } from '../test-support/secure-store';
 import {
@@ -365,6 +365,52 @@ it('keeps the right time in the background and after reopening the app', async (
   expectEndedRest();
 });
 
+it('keeps the set completed when its rest cannot be saved or changed', async () => {
+  const restError = 'No se pudo cambiar el descanso. Inténtalo de nuevo.';
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 3 }]);
+  await openExercise('Press de banca');
+  rejectRestChanges();
+
+  await press('Completar serie 1');
+  expect(screen.getByText(restError)).toBeOnTheScreen();
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps, Hecha',
+    'Serie 2, 12 reps, Ahora',
+    'Serie 3, 12 reps, Pendiente',
+  ]);
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  expect(
+    screen.queryByText('No se pudo guardar la serie. Inténtalo de nuevo.'),
+  ).not.toBeOnTheScreen();
+
+  acceptRestChanges();
+  await press('Completar serie 2');
+  expect(screen.queryByText(restError)).not.toBeOnTheScreen();
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+
+  rejectRestChanges();
+  await press('+15 s');
+  expect(screen.getByText(restError)).toBeOnTheScreen();
+  expect(screen.getByText('1:28')).toBeOnTheScreen();
+  acceptRestChanges();
+  await press('+15 s');
+  expect(screen.queryByText(restError)).not.toBeOnTheScreen();
+  expect(screen.getByText('1:42')).toBeOnTheScreen();
+
+  await press('Volver');
+  rejectRestChanges();
+  await press('Saltar descanso');
+  expect(screen.getByText(restError)).toBeOnTheScreen();
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  acceptRestChanges();
+  await press('Saltar descanso');
+  expect(screen.queryByText(restError)).not.toBeOnTheScreen();
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  expect(
+    screen.getByRole('button', { name: 'Press de banca, 2 de 3 series, En curso' }),
+  ).toBeOnTheScreen();
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
@@ -433,6 +479,17 @@ function expectEndedRest() {
   expect(screen.getByText('0:00')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Continuar' })).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: 'Saltar descanso' })).not.toBeOnTheScreen();
+}
+
+function rejectRestChanges() {
+  runOnDatabase(`
+    CREATE TRIGGER reject_rest BEFORE UPDATE OF rest_ends_at ON workouts
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+}
+
+function acceptRestChanges() {
+  runOnDatabase('DROP TRIGGER reject_rest');
 }
 
 /** The rest time of the open exercise of the routine. */

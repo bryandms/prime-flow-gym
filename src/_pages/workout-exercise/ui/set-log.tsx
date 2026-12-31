@@ -7,7 +7,7 @@ import {
   type SavedWorkout,
   type WorkoutExercise,
 } from '@/entities/workout';
-import { RestBar, RestPanel, useRestTimer } from '@/features/rest-timer';
+import { RestBar, RestError, RestPanel, useRestTimer } from '@/features/rest-timer';
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
@@ -101,6 +101,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           )}
         </View>
       </ScrollView>
+      <RestError restTimer={restTimer} />
       {rest && !showsRestPanel && (
         <RestBar
           rest={rest}

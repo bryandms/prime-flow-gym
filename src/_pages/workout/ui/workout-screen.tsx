@@ -11,7 +11,7 @@ import {
   useWorkout,
 } from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
-import { RestBar, useRestTimer } from '@/features/rest-timer';
+import { RestBar, RestError, useRestTimer } from '@/features/rest-timer';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { DiscardWorkout } from './discard-workout';
@@ -77,6 +77,7 @@ export function WorkoutScreen() {
           </ScrollView>
           {workout.rest && (
             <View style={styles.rest}>
+              <RestError restTimer={restTimer} />
               <RestBar
                 rest={workout.rest}
                 exerciseName={restingExercise?.name}
@@ -111,6 +112,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.medium,
   },
   rest: {
+    gap: spacing.medium,
     marginBottom: spacing.medium,
   },
   title: {
