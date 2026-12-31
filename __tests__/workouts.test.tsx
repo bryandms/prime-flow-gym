@@ -1346,6 +1346,28 @@ it('shows nothing when the set has no previous result', async () => {
   expect(screen.queryByText(/^Última vez/)).not.toBeOnTheScreen();
 });
 
+it('keeps the unit used last time', async () => {
+  await openAppWithRoutine('Rutina A', [{ ...benchPress, weightUnit: 'lb' }]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11', weight: '45' });
+  await returnToExercises();
+  await finishWithPendingExercises();
+  await press('Listo');
+  await openEditor('Rutina A');
+  await openExerciseEditor(benchPress);
+  await fireEvent.press(screen.getByRole('radio', { name: 'kg' }));
+  await press('Listo');
+  await screen.findByRole('header', { name: 'Editar rutina' });
+  await press('Volver');
+
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  expect(await screen.findByText('Última vez: 11 reps × 45 lb')).toBeOnTheScreen();
+  expect(setValues()).toEqual({ reps: '12', weight: '20', weightUnit: 'kg' });
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
