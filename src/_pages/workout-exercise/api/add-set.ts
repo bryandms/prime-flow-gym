@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { updateRestAlert } from '@/entities/workout';
 import { runInTransaction } from '@/shared/database';
 
 /**
@@ -30,5 +31,7 @@ export async function addSet(database: SQLiteDatabase, workoutExerciseId: string
     ),
   );
   if (changes === 0) throw new Error('The exercise is not in a workout in progress.');
+  // With another pending set, a rest can follow the one of the stopwatch.
+  updateRestAlert(database);
   return id;
 }

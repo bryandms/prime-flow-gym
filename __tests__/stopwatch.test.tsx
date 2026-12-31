@@ -523,6 +523,47 @@ it('sounds at the end of the set and of its rest, also with the app closed', asy
   expect(countPlayedSounds()).toBe(4);
 });
 
+it('moves or cancels the sound when pausing, resuming or finishing early', async () => {
+  const setAlert = { title: 'Serie terminada', body: 'Plancha' };
+  const restAlert = { title: 'Descanso terminado', body: 'Plancha' };
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100' }], rest: '1:30' },
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }] },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await press('Pausar');
+  expect(listScheduledAlerts()).toEqual([]);
+  await wait(300);
+  expect(countPlayedSounds()).toBe(0);
+  await press('Reanudar');
+  expectSounds([
+    { ...setAlert, secondsLeft: 58 },
+    { ...restAlert, secondsLeft: 148 },
+  ]);
+
+  // What follows the set depends on whether another one is pending.
+  await press('Volver');
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  expectSounds([setAlert]);
+  await press('Agregar serie');
+  expectSounds([setAlert, restAlert]);
+  await press('Quitar serie');
+  expectSounds([setAlert]);
+  await chooseSet(1);
+  await press('Marcar como no hecha');
+  expectSounds([setAlert, restAlert]);
+
+  await press('Ver');
+  await press('Terminar y guardar 0:09');
+  expectSounds([{ ...restAlert, secondsLeft: 89 }]);
+  await press('Saltar descanso');
+  await wait(300);
+  expect(countPlayedSounds()).toBe(0);
+  expect(listShownNotifications()).toEqual([]);
+});
+
 type SetValues = { time: string; weight?: string };
 type ExerciseValues = {
   name: string;
@@ -544,6 +585,10 @@ async function openWorkout(exercises: ExerciseValues[]) {
   await press('Volver');
   await press('Iniciar Rutina A');
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+function expectSounds(alerts: { title: string; body: string; secondsLeft?: number }[]) {
+  expect(listScheduledAlerts()).toEqual(alerts.map((alert) => expect.objectContaining(alert)));
 }
 
 async function closeApp() {
