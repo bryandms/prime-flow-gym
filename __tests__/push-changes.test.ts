@@ -772,7 +772,7 @@ it('does not let a user read the workouts of another or add to them', async () =
   ]);
 });
 
-it('still accepts changes from the previous app', async () => {
+it('still accepts changes from the app without workouts in the backup', async () => {
   await pushChanges(users.owner, changesWithWorkout);
   const newRoutine = { ...routine, id: '00000000-0000-4000-8000-00000000000f', name: 'Rutina B' };
   const batchOfPreviousApp = {
@@ -801,6 +801,68 @@ it('still accepts changes from the previous app', async () => {
     planned_sets: expect.arrayContaining([
       { ...firstSet, ...serverDates, reps: 8, updated_at: '2026-01-02T00:00:00+00:00' },
       { ...secondSet, ...serverDates },
+    ]),
+  });
+});
+
+it('still accepts changes from the previous app', async () => {
+  const { deleted_at: _deletedAt, ...workoutOfPreviousApp } = workout;
+  const [completedSetOfPreviousApp, pendingSetOfPreviousApp] = [completedSet, pendingSet].map(
+    ({ corrected_at: _correctedAt, ...set }) => set,
+  );
+  const batchOfPreviousApp = {
+    ...changesWithWorkout,
+    workouts: [workoutOfPreviousApp],
+    workout_sets: [completedSetOfPreviousApp, pendingSetOfPreviousApp],
+  };
+  await pushChangesOfPreviousApp(batchOfPreviousApp);
+  const laterDate = '2026-01-03T00:00:00.000Z';
+  await pushChanges(users.owner, {
+    ...noChanges,
+    workouts: [{ ...workout, updated_at: laterDate, deleted_at: laterDate }],
+    workout_sets: [correct(completedSet, { reps: 9 }, laterDate)],
+  });
+
+  // It uploads them again when the reply was lost, and restores nothing.
+  await pushChangesOfPreviousApp(batchOfPreviousApp);
+
+  const { workouts, workout_sets: savedSets } = await pullChanges(users.owner, 0);
+  expect(workouts).toEqual([
+    expect.objectContaining({ id: workout.id, deleted_at: '2026-01-03T00:00:00+00:00' }),
+  ]);
+  expect(savedSets).toHaveLength(2);
+  expect(savedSets).toContainEqual(expect.objectContaining({ id: completedSet.id, reps: 9 }));
+  const laterServerDate = '2026-01-03T00:00:00+00:00';
+  const [{ reply }] = await runAsUser(
+    users.owner,
+    'SELECT gym.pull_changes_v4(previous_cursor => 0) AS reply',
+  );
+  expect(reply).toEqual({
+    cursor: expect.any(Number),
+    routines: [{ ...routine, ...serverDates }],
+    exercises: [{ ...exercise, ...serverDates }],
+    routine_exercises: [{ ...routineExercise, ...serverDates }],
+    planned_sets: expect.any(Array),
+    // It does not know deletions, so it keeps showing the workout.
+    workouts: [
+      {
+        ...workoutOfPreviousApp,
+        ...serverDates,
+        started_at: '2026-01-01T10:00:00+00:00',
+        finished_at: '2026-01-01T10:48:20.12+00:00',
+        updated_at: laterServerDate,
+      },
+    ],
+    workout_exercises: [{ ...workoutExercise, ...serverDates }],
+    workout_sets: expect.arrayContaining([
+      {
+        ...completedSetOfPreviousApp,
+        ...serverDates,
+        reps: 9,
+        completed_at: '2026-01-01T10:05:00+00:00',
+        updated_at: laterServerDate,
+      },
+      { ...pendingSetOfPreviousApp, ...serverDates },
     ]),
   });
 });
@@ -1002,6 +1064,12 @@ function correct(set: object, result: object, date: string) {
 
 function pushChanges(userId: string, batch: Changes) {
   return runAsUser(userId, 'SELECT gym.push_changes_v5(changes => $1)', [JSON.stringify(batch)]);
+}
+
+function pushChangesOfPreviousApp(batch: Changes) {
+  return runAsUser(users.owner, 'SELECT gym.push_changes_v4(changes => $1)', [
+    JSON.stringify(batch),
+  ]);
 }
 
 function pushChangesWithUnitPerExercise(userId: string, batch: Changes) {
