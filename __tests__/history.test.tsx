@@ -266,6 +266,25 @@ it('keeps a past workout unchanged when its routine changes', async () => {
   ]);
 });
 
+it('shows an error and a retry when a past workout cannot be loaded', async () => {
+  const loadError = 'No se pudo cargar el entrenamiento.';
+  await openAppOnce();
+  saveWorkouts([{ routineName: 'Rutina A', finishedAt: '2026-12-28T12:00:00.000Z' }]);
+  await reopenApp();
+  await openHistory();
+  await workoutLabels();
+
+  hideWorkoutSets();
+  await press('Rutina A, lunes 28 de diciembre, 30 min, 1 serie');
+  expect(await screen.findByText(loadError)).toBeOnTheScreen();
+
+  restoreWorkoutSets();
+  await press('Reintentar');
+  expect(await screen.findByText('Lunes 28 de diciembre, 30 min 0 s')).toBeOnTheScreen();
+  expect(exerciseResults()).toEqual([['Fondos', '8 reps']]);
+  expect(screen.queryByText(loadError)).not.toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
