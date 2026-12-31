@@ -8,14 +8,19 @@ export type {
   WorkoutSet,
 } from './api/find-workout';
 export { findWorkoutInProgress } from './api/find-workout-in-progress';
+export { PENDING_SETS } from './api/pending-sets';
+export { clearRest, replaceRest } from './api/replace-rest';
 export { askForAlertPermission, isAlertSoundOn, updateRestAlert } from './api/rest-alert';
+export { completeStopwatch, findStopwatch, type Stopwatch } from './api/stopwatch';
 export { describeResult } from './model/describe-result';
 export {
   countCompletedSets,
   countDoneExercises,
   countWorkoutSets,
+  findExerciseOfSet,
   findExerciseStatus,
 } from './model/exercise-progress';
+export { countSecondsDone, countSecondsLeft } from './model/stopwatch-time';
 export { useWorkout } from './model/use-workout';
 export { describeMinutes, describeSeconds, formatDuration } from './model/workout-duration';
 export { DeletedWorkoutMessage } from './ui/deleted-workout-message';

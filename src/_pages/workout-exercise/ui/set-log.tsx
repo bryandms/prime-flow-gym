@@ -4,10 +4,12 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-
 import {
   PlatesBar,
   countDoneExercises,
+  findExerciseOfSet,
   type SavedWorkout,
   type WorkoutExercise,
 } from '@/entities/workout';
 import { RestBar, RestError, RestPanel, useRestTimer } from '@/features/rest-timer';
+import { StopwatchBar, StopwatchButtons, StopwatchError, useStopwatch } from '@/features/stopwatch';
 import {
   Button,
   ErrorMessage,
@@ -24,6 +26,7 @@ import { useSetLog, type SetLogOptions } from '../model/use-set-log';
 import { LastResultLabel } from './last-result-label';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
+import { SetStopwatch } from './set-stopwatch';
 
 type SetLogProps = SetLogOptions & { workout: SavedWorkout; exercise: WorkoutExercise };
 
@@ -34,6 +37,11 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const isInProgress = workout.finishedAt === null;
   const doneCount = countDoneExercises(workout.exercises);
   const restTimer = useRestTimer({ workoutId: workout.id, onChanged: options.onSaved });
+  const stopwatchControls = useStopwatch({
+    workoutId: workout.id,
+    workout,
+    onChanged: loadChangedStopwatch,
+  });
   const {
     form,
     currentIndex,
@@ -44,25 +52,88 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     pausePresses,
     chooseSet,
     saveCurrentSet,
+    startCurrentSet,
     markCurrentSetAsNotDone,
     addExtraSet,
     removeCurrentSet,
-  } = useSetLog(exercise, { ...options, onCompleted: restTimer.start });
+  } = useSetLog(exercise, {
+    ...options,
+    onCompleted: restTimer.start,
+    onStarted: stopwatchControls.start,
+  });
   // Apart from the pause after a save, when the fields can be edited at once.
   const pauseAfterSkip = usePressPause();
-  const { rest } = workout;
+  const { rest, stopwatch } = workout;
   const restingExercise = workout.exercises.find(({ id }) => id === rest?.exerciseId);
   const isRestingHere = restingExercise?.id === exercise.id;
   const showsRestPanel = isRestingHere && !isSetChosen;
   const currentSet = currentIndex === -1 ? undefined : sets[currentIndex];
   const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
+  const canUseStopwatch = type !== 'reps' && !isCompleted;
   const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
+
+  /** The buttons change with the stopwatch, and at its end even without a press. */
+  async function loadChangedStopwatch() {
+    await options.onSaved();
+    pausePresses();
+    pauseAfterSkip.pausePresses();
+  }
+
+  /** Until it is saved, the list would still show the previous stopwatch. */
+  async function changeStopwatch(change: () => Promise<boolean>) {
+    options.onSavingChange(true);
+    await change();
+    options.onSavingChange(false);
+  }
 
   function skipRest() {
     pausePresses();
     pauseAfterSkip.pausePresses();
     restTimer.skip();
+  }
+
+  const timedExercise = stopwatch && findExerciseOfSet(workout.exercises, stopwatch.setId);
+
+  function openTimedExercise(workoutExerciseId: string) {
+    router.replace({
+      pathname: '/workouts/[id]/exercises/[workoutExerciseId]',
+      params: { id: workout.id, workoutExerciseId },
+    });
+  }
+
+  const restBar = (
+    <>
+      <RestError restTimer={restTimer} />
+      {rest && !showsRestPanel && (
+        <RestBar
+          rest={rest}
+          exerciseName={isRestingHere ? undefined : restingExercise?.name}
+          onSkip={() => pressButton(skipRest)}
+        />
+      )}
+    </>
+  );
+
+  if (stopwatch && timedExercise?.id === exercise.id) {
+    return (
+      <View style={styles.keyboardArea}>
+        <SetStopwatch
+          workout={workout}
+          exercise={exercise}
+          stopwatch={stopwatch}
+          lastResults={lastResults}
+        />
+        {restBar}
+        <StopwatchError controls={stopwatchControls} />
+        <StopwatchButtons
+          stopwatch={stopwatch}
+          onPause={() => pressButton(() => changeStopwatch(stopwatchControls.pause))}
+          onResume={() => pressButton(() => changeStopwatch(stopwatchControls.resume))}
+          onFinish={() => pressButton(() => changeStopwatch(stopwatchControls.finish))}
+        />
+      </View>
+    );
   }
 
   return (
@@ -112,14 +183,15 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           )}
         </View>
       </ScrollView>
-      <RestError restTimer={restTimer} />
-      {rest && !showsRestPanel && (
-        <RestBar
-          rest={rest}
-          exerciseName={isRestingHere ? undefined : restingExercise?.name}
-          onSkip={() => pressButton(skipRest)}
+      {stopwatchControls.failure === 'save' && <StopwatchError controls={stopwatchControls} />}
+      {stopwatch && timedExercise && (
+        <StopwatchBar
+          stopwatch={stopwatch}
+          exerciseName={timedExercise.name}
+          onOpen={() => pressButton(() => openTimedExercise(timedExercise.id))}
         />
       )}
+      {restBar}
       {rest && showsRestPanel ? (
         <RestPanel
           rest={rest}
@@ -152,11 +224,27 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               style={styles.error}
             />
           )}
-          <Button
-            label={isCompleted ? 'Guardar corrección' : `Completar serie ${currentIndex + 1}`}
-            isLoading={options.isSaving}
-            onPress={() => pressButton(saveCurrentSet)}
-          />
+          {stopwatchControls.failure !== 'save' && <StopwatchError controls={stopwatchControls} />}
+          {canUseStopwatch && (
+            <Button
+              label={`Iniciar serie ${currentIndex + 1}`}
+              isLoading={options.isSaving}
+              onPress={() => pressButton(startCurrentSet)}
+            />
+          )}
+          {canUseStopwatch ? (
+            <Button
+              label="Registrar sin cronómetro"
+              variant="plain"
+              onPress={() => pressButton(saveCurrentSet)}
+            />
+          ) : (
+            <Button
+              label={isCompleted ? 'Guardar corrección' : `Completar serie ${currentIndex + 1}`}
+              isLoading={options.isSaving}
+              onPress={() => pressButton(saveCurrentSet)}
+            />
+          )}
           {isCompleted && (
             <Button
               label="Marcar como no hecha"

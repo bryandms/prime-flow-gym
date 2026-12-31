@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { WorkoutSet } from '@/entities/workout';
+import { updateRestAlert, type WorkoutSet } from '@/entities/workout';
 import { runInTransaction } from '@/shared/database';
 
 type LoggedSet = Pick<WorkoutSet, 'id' | 'reps' | 'duration' | 'weight'>;
@@ -40,4 +40,6 @@ async function updateSet(database: SQLiteDatabase, { id, values, parameters }: S
     ),
   );
   if (changes === 0) throw new Error('The set is not in a workout in progress.');
+  // Whether a rest follows the set of the stopwatch depends on the pending ones.
+  updateRestAlert(database);
 }

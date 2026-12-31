@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 15;
+const DATABASE_VERSION = 16;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -43,6 +43,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await restartDownloads(database);
     }
     if (currentVersion < 15) await addExerciseTypes(database);
+    if (currentVersion < 16) await addStopwatch(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -299,5 +300,17 @@ function addExerciseTypes(database: SQLiteDatabase) {
     UPDATE workout_sets SET optional_planned_reps = planned_reps;
     ALTER TABLE workout_sets DROP COLUMN planned_reps;
     ALTER TABLE workout_sets RENAME COLUMN optional_planned_reps TO planned_reps;
+  `);
+}
+
+// Not synced, like the rest. Without a reference to the set for the same reason. The end is null while
+// it is paused, and the time left is null while it runs.
+function addStopwatch(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE workouts ADD COLUMN stopwatch_set_id TEXT;
+    ALTER TABLE workouts ADD COLUMN stopwatch_target_seconds INTEGER;
+    ALTER TABLE workouts ADD COLUMN stopwatch_weight REAL;
+    ALTER TABLE workouts ADD COLUMN stopwatch_ends_at TEXT;
+    ALTER TABLE workouts ADD COLUMN stopwatch_milliseconds_left INTEGER;
   `);
 }

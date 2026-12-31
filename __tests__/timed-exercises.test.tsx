@@ -200,14 +200,14 @@ it('logs the time and weight done, also after reopening the app', async () => {
   expect(setLabels()).toEqual(['Serie 1, 1:00 × 10 kg, Ahora', 'Serie 2, 0:45, Pendiente']);
   await fireEvent.changeText(timeInput(), '52');
   await fireEvent.changeText(screen.getByLabelText('Peso en kg, toca para escribir'), '12,5');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
 
   const loggedSets = ['Serie 1, 0:52 × 12,5 kg, Hecha', 'Serie 2, 0:45, Ahora'];
   expect(setLabels()).toEqual(loggedSets);
   await reopenWorkout();
   await openExercise('Plancha');
   expect(setLabels()).toEqual(loggedSets);
-  await press('Completar serie 2');
+  await press('Registrar sin cronómetro');
   expect(screen.getByText('1 de 2 ejercicios completados')).toBeOnTheScreen();
 
   await press('Volver');
@@ -215,10 +215,10 @@ it('logs the time and weight done, also after reopening the app', async () => {
   expect(timeInput()).toHaveDisplayValue('20:00');
   expect(screen.queryByLabelText(/^Peso/)).not.toBeOnTheScreen();
   await fireEvent.changeText(timeInput(), '');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   expect(screen.getByText(INVALID_TIME)).toBeOnTheScreen();
   await fireEvent.changeText(timeInput(), '1890');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   expect(setLabels()).toEqual(['Serie 1, 19:30, Hecha']);
 
   await press('Volver');
@@ -265,7 +265,7 @@ it('changes the time in steps', async () => {
   await fireEvent.changeText(timeInput(), '');
   await press('Más tiempo');
   expect(timeInput()).toHaveDisplayValue('0:05');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   expect(setLabels()[0]).toBe('Serie 1, 0:05 × 10 kg, Hecha');
 
   await press('Volver');
@@ -283,9 +283,9 @@ it('changes the time in steps', async () => {
 it('adds an extra timed set, but not to cardio', async () => {
   await openWorkout();
   await openExercise('Plancha');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   await fireEvent.changeText(timeInput(), '50');
-  await press('Completar serie 2');
+  await press('Registrar sin cronómetro');
   await press('Agregar serie');
   expect(setLabels()).toEqual([
     'Serie 1, 1:00 × 10 kg, Hecha',
@@ -316,13 +316,13 @@ it('starts the rest after a timed set', async () => {
   await startWorkout();
 
   await openExercise('Plancha');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   expect(screen.getByText('Descanso')).toBeOnTheScreen();
   expect(screen.getByText('1:29')).toBeOnTheScreen();
 
   await press('Volver');
   await openExercise('Caminadora');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   expect(screen.getByText('1:44')).toBeOnTheScreen();
 });
 
@@ -346,11 +346,11 @@ it('shows the times in the history and as last results', async () => {
   await openWorkout();
   await openExercise('Plancha');
   await fireEvent.changeText(timeInput(), '52');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   await press('Volver');
   await openExercise('Caminadora');
   await fireEvent.changeText(timeInput(), '1930');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   await press('Volver');
   await finishWithPendingSets();
 
@@ -369,7 +369,7 @@ it('shows the times in the history and as last results', async () => {
   await press('Iniciar Rutina A');
   await openExercise('Plancha');
   expect(screen.getByText('Última vez: 0:52 × 10 kg')).toBeOnTheScreen();
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   expect(screen.queryByText(/^Última vez/)).not.toBeOnTheScreen();
   await press('Volver');
   await openExercise('Caminadora');
@@ -379,11 +379,11 @@ it('shows the times in the history and as last results', async () => {
 it('corrects the time of a past set, or marks it as not done', async () => {
   await openWorkout();
   await openExercise('Plancha');
-  await press('Completar serie 1');
-  await press('Completar serie 2');
+  await press('Registrar sin cronómetro');
+  await press('Registrar sin cronómetro');
   await press('Volver');
   await openExercise('Caminadora');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   await press('Volver');
   await press('Finalizar entrenamiento');
   await press('Listo');
@@ -472,7 +472,7 @@ it('keeps routines, workouts and pending changes when updating from the previous
 it('uploads a timed set marked as not done without results', async () => {
   await openWorkout();
   await openExercise('Plancha');
-  await press('Completar serie 1');
+  await press('Registrar sin cronómetro');
   await chooseSet(1);
   await press('Marcar como no hecha');
   expect(setLabels()[0]).toBe('Serie 1, 1:00 × 10 kg, Ahora');
@@ -501,8 +501,8 @@ it('tidies the time of a workout when leaving its field', async () => {
 it('shows a newer time in an open correction, but keeps the written one', async () => {
   await openWorkout();
   await openExercise('Plancha');
-  await press('Completar serie 1');
-  await press('Completar serie 2');
+  await press('Registrar sin cronómetro');
+  await press('Registrar sin cronómetro');
   await press('Volver');
   await finishWithPendingSets();
   await openPastWorkout();

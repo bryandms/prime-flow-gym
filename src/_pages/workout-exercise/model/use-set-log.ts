@@ -5,6 +5,7 @@ import { useFieldArray } from 'react-hook-form';
 
 import { findResultField, setSchemas, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
+import type { TimedSet } from '@/features/stopwatch';
 import { usePressPause } from '@/shared/ui';
 
 import { addSet } from '../api/add-set';
@@ -24,6 +25,8 @@ export type SetLogOptions = {
 type SetLogEvents = SetLogOptions & {
   /** Runs before `onSaved`, only when the set was pending. */
   onCompleted: (setId: string) => Promise<void>;
+  /** Starts the stopwatch and loads the workout. Returns whether it started. */
+  onStarted: (timedSet: TimedSet) => Promise<boolean>;
 };
 
 /**
@@ -32,7 +35,7 @@ type SetLogEvents = SetLogOptions & {
  */
 export function useSetLog(
   { id: exerciseId, type, sets }: WorkoutExercise,
-  { isSaving, onSavingChange, onSaved, onCompleted }: SetLogEvents,
+  { isSaving, onSavingChange, onSaved, onCompleted, onStarted }: SetLogEvents,
 ) {
   const database = useSQLiteContext();
   const form = useSetsForm(type, toSetsInput(sets));
@@ -69,7 +72,8 @@ export function useSetLog(
     form.clearErrors(`sets.${index}`);
   }
 
-  async function saveCurrentSet() {
+  /** The set with the values of its fields, or nothing if they are not valid. */
+  async function readCurrentSet() {
     const isValid = await form.trigger([
       `sets.${currentIndex}.${findResultField(type)}`,
       `sets.${currentIndex}.weight`,
@@ -79,13 +83,34 @@ export function useSetLog(
     const { reps, duration, weight } = setSchemas[type].parse(
       form.getValues(`sets.${currentIndex}`),
     );
-    const { id, completedAt } = sets[currentIndex];
+    return { id: sets[currentIndex].id, reps, duration, weight };
+  }
+
+  async function saveCurrentSet() {
+    const set = await readCurrentSet();
+    if (!set) return;
+
+    const { completedAt } = sets[currentIndex];
     await runSave('save', async () => {
-      await saveSet(database, { id, reps, duration, weight });
-      if (completedAt === null) await onCompleted(id);
+      await saveSet(database, set);
+      if (completedAt === null) await onCompleted(set.id);
       await onSaved();
       setChosenSetId(undefined);
     });
+  }
+
+  async function startCurrentSet() {
+    const set = await readCurrentSet();
+    if (!set || set.duration === null) return;
+
+    onSavingChange(true);
+    const hasStarted = await onStarted({
+      setId: set.id,
+      target: set.duration,
+      weight: set.weight,
+    });
+    if (hasStarted) setChosenSetId(undefined);
+    onSavingChange(false);
   }
 
   /** It stays open with the values that were in its fields. */
@@ -140,6 +165,7 @@ export function useSetLog(
     pausePresses,
     chooseSet,
     saveCurrentSet,
+    startCurrentSet,
     markCurrentSetAsNotDone,
     addExtraSet,
     removeCurrentSet,

@@ -17,10 +17,13 @@ export { AndroidImportance } from 'expo-notifications/build/NotificationChannelM
 export { SchedulableTriggerInputTypes } from 'expo-notifications/build/Notifications.types';
 
 type Alert = { title: string; body: string; channel?: string };
+type AlertData = NotificationRequestInput['content']['data'];
+type ShownNotification = Alert & { data: AlertData };
 type ScheduledAlert = Omit<Alert, 'channel'> & {
   channelId: string;
   date: number;
   delivery: DateTriggerInput['delivery'];
+  data: AlertData;
   timer: ReturnType<typeof setTimeout>;
 };
 type Answer = 'accepted' | 'refused' | 'dismissed' | 'dismissedAsDenied';
@@ -46,9 +49,9 @@ const ANDROID_REPLIES: Record<Answer, { results: string[]; showsRationale: boole
 
 const channels = new Map<string, Channel>();
 const scheduledAlerts = new Map<string, ScheduledAlert>();
-const shownNotifications = new Map<string, Alert>();
+const shownNotifications = new Map<string, ShownNotification>();
 // The library does this too in the foreground, until the app says otherwise.
-let handleNotification: () => Promise<NotificationBehavior> = async () => SHOW_AND_SOUND;
+let handleNotification: Handler['handleNotification'] = async () => SHOW_AND_SOUND;
 let playedSoundCount = 0;
 let lastIdentifier = 0;
 let isAllowed = true;
@@ -56,6 +59,7 @@ let requestCount = 0;
 let answerRequest: ((answer: Answer) => void) | undefined;
 let isBroken = false;
 let schedulingAllowed = Promise.resolve();
+let alarmDelay = 0;
 
 export async function setNotificationChannelAsync(id: string, channel: Channel) {
   // Only the name of an existing one can change. The rest belongs to the user.
@@ -127,21 +131,40 @@ export async function scheduleNotificationAsync({ content, trigger }: AlertReque
     channelId,
     date,
     delivery,
-    timer: setTimeout(() => deliver(identifier), date - Date.now()),
+    data: content.data,
+    timer: setTimeout(() => deliver(identifier), date - Date.now() + alarmDelay),
   });
   return identifier;
 }
 
-export async function cancelAllScheduledNotificationsAsync() {
-  scheduledAlerts.forEach(({ timer }) => clearTimeout(timer));
-  scheduledAlerts.clear();
+/** An alarm stays here until it rings, also when Android is late. Cancelled then, it never sounds. */
+export async function getAllScheduledNotificationsAsync() {
+  return Array.from(scheduledAlerts, ([identifier, { data }]) => ({
+    identifier,
+    content: { data },
+  }));
 }
 
-export async function dismissAllNotificationsAsync() {
-  shownNotifications.clear();
+export async function cancelScheduledNotificationAsync(identifier: string) {
+  clearTimeout(scheduledAlerts.get(identifier)?.timer);
+  scheduledAlerts.delete(identifier);
 }
 
-type Handler = { handleNotification: () => Promise<NotificationBehavior> };
+export async function getPresentedNotificationsAsync() {
+  return Array.from(shownNotifications, ([identifier, { data }]) => ({
+    request: { identifier, content: { data } },
+  }));
+}
+
+export async function dismissNotificationAsync(identifier: string) {
+  shownNotifications.delete(identifier);
+}
+
+/** The part that the app reads. On Android, the trigger has the channel. */
+type DeliveredNotification = { request: { trigger: { channelId: string } } };
+type Handler = {
+  handleNotification: (notification: DeliveredNotification) => Promise<NotificationBehavior>;
+};
 
 export function setNotificationHandler(handler: Handler) {
   handleNotification = handler.handleNotification;
@@ -162,11 +185,13 @@ export function startWithNotifications(phone: Phone = {}) {
   requestCount = 0;
   isBroken = false;
   answerRequest = undefined;
-  cancelAllScheduledNotificationsAsync();
+  scheduledAlerts.forEach(({ timer }) => clearTimeout(timer));
+  scheduledAlerts.clear();
   channels.clear();
   shownNotifications.clear();
   playedSoundCount = 0;
   schedulingAllowed = Promise.resolve();
+  alarmDelay = 0;
 }
 
 /** What the user does in the Android settings of the app. */
@@ -174,9 +199,22 @@ export function turnOffNotifications() {
   isAllowed = false;
 }
 
+type ChannelChanges = Partial<Pick<Channel, 'importance' | 'sound'>>;
+
 /** What the user changes in the Android settings of every channel. */
-export function changeChannels(changes: Partial<Pick<Channel, 'importance' | 'sound'>>) {
-  channels.forEach((channel, id) => channels.set(id, { ...channel, ...changes }));
+export function changeChannels(changes: ChannelChanges) {
+  channels.forEach((channel) => changeChannel(String(channel.name), changes));
+}
+
+export function changeChannel(name: string, changes: ChannelChanges) {
+  channels.forEach((channel, id) => {
+    if (channel.name === name) channels.set(id, { ...channel, ...changes });
+  });
+}
+
+/** Makes the next alarms ring that many seconds late, as Android can do. */
+export function delayAlarms(seconds: number) {
+  alarmDelay = seconds * 1_000;
 }
 
 /** Makes asking, scheduling and reading the settings fail, until the returned function is called. */
@@ -206,7 +244,11 @@ export function listScheduledAlerts() {
 }
 
 export function listShownNotifications() {
-  return [...shownNotifications.values()];
+  return Array.from(shownNotifications.values(), ({ title, body, channel }) => ({
+    title,
+    body,
+    channel,
+  }));
 }
 
 export function countPermissionRequests() {
@@ -232,11 +274,18 @@ function findChannelName(id: string) {
 
 /** The app decides only while it is in the foreground. Android does it all otherwise. */
 async function deliver(identifier: string) {
-  const { title, body, channelId } = scheduledAlerts.get(identifier)!;
+  const { title, body, channelId, data } = scheduledAlerts.get(identifier)!;
   scheduledAlerts.delete(identifier);
-  const behavior = isAppInForeground() ? await handleNotification() : SHOW_AND_SOUND;
+  const behavior = isAppInForeground()
+    ? await handleNotification({ request: { trigger: { channelId } } })
+    : SHOW_AND_SOUND;
   if (behavior.shouldShowBanner || behavior.shouldShowList) {
-    shownNotifications.set(identifier, { title, body, channel: findChannelName(channelId) });
+    shownNotifications.set(identifier, {
+      title,
+      body,
+      channel: findChannelName(channelId),
+      data,
+    });
   }
   if (behavior.shouldPlaySound) playedSoundCount++;
 }

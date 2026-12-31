@@ -1,7 +1,20 @@
 import { runOnDatabase } from './node-sqlite';
 
+/** Leaves the device as the version without the stopwatch did. */
+export function returnToVersionWithoutStopwatch() {
+  runOnDatabase(`
+    ALTER TABLE workouts DROP COLUMN stopwatch_set_id;
+    ALTER TABLE workouts DROP COLUMN stopwatch_target_seconds;
+    ALTER TABLE workouts DROP COLUMN stopwatch_weight;
+    ALTER TABLE workouts DROP COLUMN stopwatch_ends_at;
+    ALTER TABLE workouts DROP COLUMN stopwatch_milliseconds_left;
+    PRAGMA user_version = 15;
+  `);
+}
+
 /** Leaves the device as the version where every exercise was measured in reps did. */
 export function returnToVersionWithoutTypes() {
+  returnToVersionWithoutStopwatch();
   runOnDatabase(`
     ALTER TABLE exercises DROP COLUMN type;
     ALTER TABLE planned_sets DROP COLUMN duration_seconds;

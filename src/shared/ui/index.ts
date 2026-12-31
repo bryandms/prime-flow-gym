@@ -11,4 +11,5 @@ export { ScreenHeader } from './screen-header';
 export { Snackbar } from './snackbar';
 export { TextField } from './text-field';
 export { colors, fonts, fontSizes, opacities, radii, spacing } from './theme';
+export { TimerBar } from './timer-bar';
 export { usePressPause } from './use-press-pause';
