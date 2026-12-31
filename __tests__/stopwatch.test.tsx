@@ -1,5 +1,5 @@
 import { AndroidImportance } from 'expo-notifications';
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { leaveApp, returnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
@@ -17,7 +17,7 @@ import {
   startWithNotifications,
 } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import { serverWorkoutSets, startSupabaseServer } from '../test-support/supabase-server';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -564,6 +564,54 @@ it('moves or cancels the sound when pausing, resuming or finishing early', async
   expect(listShownNotifications()).toEqual([]);
 });
 
+it('saves the time done when finishing the workout, and nothing when discarding it', async () => {
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100', weight: '10' }, { time: '45' }], rest: '1:30' },
+  ]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await wait(20);
+  await press('Finalizar');
+  expect(screen.getByText(/Se guardará lo que ya hiciste\.$/)).toBeOnTheScreen();
+  await confirm('Finalizar entrenamiento');
+  expect(await screen.findByLabelText('1 serie realizada')).toBeOnTheScreen();
+  expect(listScheduledAlerts()).toEqual([]);
+  // Twenty-one seconds until the question, and one with it open.
+  expect(savedResults()).toEqual([
+    { duration_seconds: 22, weight: 10 },
+    { duration_seconds: null, weight: null },
+  ]);
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(2));
+  expect(serverWorkoutSets[0]).toMatchObject({ duration_seconds: 22, weight: 10 });
+  await press('Listo');
+
+  // Paused, and from the list.
+  await press('Iniciar Rutina A');
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await press('Pausar');
+  await wait(300);
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  await confirm('Finalizar entrenamiento');
+  expect(await screen.findByLabelText('1 serie realizada')).toBeOnTheScreen();
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(4));
+  expect(serverWorkoutSets[2]).toMatchObject({ duration_seconds: 1, weight: 10 });
+  await press('Listo');
+
+  await press('Iniciar Rutina A');
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  await press('Volver');
+  await press('Descartar entrenamiento');
+  await confirm('Descartar entrenamiento');
+  expect(screen.getByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
+  expect(listScheduledAlerts()).toEqual([]);
+  await wait(300);
+  expect(countPlayedSounds()).toBe(0);
+  expect(savedResults()).toHaveLength(4);
+});
+
 type SetValues = { time: string; weight?: string };
 type ExerciseValues = {
   name: string;
@@ -589,6 +637,17 @@ async function openWorkout(exercises: ExerciseValues[]) {
 
 function expectSounds(alerts: { title: string; body: string; secondsLeft?: number }[]) {
   expect(listScheduledAlerts()).toEqual(alerts.map((alert) => expect.objectContaining(alert)));
+}
+
+/** What was done in every set of the phone, in the order they were added. */
+function savedResults() {
+  return readFromDatabase('SELECT duration_seconds, weight FROM workout_sets ORDER BY rowid');
+}
+
+/** The panel repeats the label of the button that opened it, and is the last one on the screen. */
+async function confirm(name: string) {
+  await fireEvent.press(screen.getAllByRole('button', { name }).at(-1)!);
+  await wait(1);
 }
 
 async function closeApp() {

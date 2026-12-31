@@ -1,11 +1,15 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { updateRestAlert, type Workout } from '@/entities/workout';
+import { completeStopwatch, updateRestAlert, type Workout } from '@/entities/workout';
 import { saveWithBackup } from '@/shared/sync';
 
-/** The workout is backed up now, because one in progress exists only on its device. */
+/**
+ * With the time done in the set of the stopwatch, if there is one. The workout is backed up now,
+ * because one in progress exists only on its device.
+ */
 export async function finishWorkout(database: SQLiteDatabase, workout: Workout) {
   await saveWithBackup(database, async () => {
+    await completeStopwatch(database, workout.id);
     const { changes } = await database.runAsync(
       `UPDATE workouts
        SET finished_at = $now, updated_at = $now
