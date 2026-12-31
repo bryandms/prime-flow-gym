@@ -114,8 +114,10 @@ it('does not save invalid reps or weight', async () => {
     expect(await screen.findByText(repsError)).toBeOnTheScreen();
     expect(screen.queryByText(weightError)).not.toBeOnTheScreen();
   }
-  await writeSet(1, { reps: '9' });
+  // Without weight either, the set was not done.
+  await writeSet(1, { weight: '' });
   await waitFor(() => expect(screen.queryByText(repsError)).not.toBeOnTheScreen());
+  await writeSet(1, { reps: '9' });
   for (const weight of ['0', '1000', '2,555']) {
     await writeSet(1, { weight });
     await press('Listo');
@@ -376,6 +378,41 @@ it('shows corrections and deletions from another device', async () => {
     expect.objectContaining({ position: 1, reps: 7, weight: 22.5 }),
     expect.objectContaining({ position: 2, reps: null, weight: null, completed_at: null }),
   ]);
+});
+
+it('keeps what is being written when a download arrives', async () => {
+  await openAppWithRoutine([benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
+  await doWorkout([benchPress]);
+  await returnToApp();
+  await openPastWorkout();
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '7' });
+
+  correctElsewhere(1, { reps: 9, weight: 22.5 }, new Date(2026, 11, 29, 11, 0, 0));
+  correctElsewhere(2, { reps: 8, weight: 30 }, new Date(2026, 11, 29, 11, 0, 0));
+  await returnToApp();
+
+  await waitFor(() =>
+    expect(shownSets()).toEqual([
+      ['7', '22,5'],
+      ['8', '30'],
+    ]),
+  );
+  jest.setSystemTime(new Date(2026, 11, 29, 12, 0, 0));
+  await saveCorrection();
+  expect(exerciseResults()).toEqual([['Press de banca', '7 × 22,5 kg, 8 × 30 kg']]);
+  await waitFor(() =>
+    expect(setsOfFirstWorkout()).toEqual([
+      expect.objectContaining({ reps: 7, weight: 22.5 }),
+      // Not corrected here, so it keeps the date of the other device.
+      expect.objectContaining({
+        reps: 8,
+        weight: 30,
+        corrected_at: new Date(2026, 11, 29, 11, 0, 0).toISOString(),
+      }),
+    ]),
+  );
 });
 
 async function openAppWithRoutine(exercises: ExerciseValues[]) {

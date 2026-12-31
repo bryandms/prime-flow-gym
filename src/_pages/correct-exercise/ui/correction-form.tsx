@@ -1,37 +1,32 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { SetFields, SetTableHeader, type SetsInput } from '@/entities/exercise';
+import { SetFields, SetTableHeader } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { saveCorrections } from '../api/save-corrections';
-import { correctionsSchema, type CorrectionsValues } from '../model/corrections-schema';
-import { toCorrectionsInput } from '../model/to-corrections-input';
+import type { CorrectionsValues } from '../model/corrections-schema';
+import { useCorrectionForm } from '../model/use-correction-form';
 
 type CorrectionFormProps = { exercise: WorkoutExercise; onSaved: () => void };
 
 export function CorrectionForm({ exercise, onSaved }: CorrectionFormProps) {
   const database = useSQLiteContext();
+  const { form, loadedExercise, isSaving } = useCorrectionForm(exercise);
   const {
     control,
-    formState: { errors, isSubmitting, isSubmitSuccessful },
+    formState: { errors, isSubmitted, isSubmitting },
     handleSubmit,
     setError,
-  } = useForm<SetsInput, unknown, CorrectionsValues>({
-    resolver: zodResolver(correctionsSchema),
-    defaultValues: toCorrectionsInput(exercise),
-  });
-
-  const isSaving = isSubmitting || isSubmitSuccessful;
+    trigger,
+  } = form;
   const disablePrevention = usePreventRemove(isSubmitting, () => {});
 
   async function saveAndLeave(corrected: CorrectionsValues) {
     try {
-      await saveCorrections(database, { loaded: exercise, corrected });
+      await saveCorrections(database, { loaded: loadedExercise.current, corrected });
     } catch {
       setError('root', { message: 'No se pudo guardar el ejercicio. Inténtalo de nuevo.' });
       return;
@@ -42,7 +37,11 @@ export function CorrectionForm({ exercise, onSaved }: CorrectionFormProps) {
 
   // What is being saved was already read, so an edit made now would be lost.
   function editUnlessSaving(edit: () => void) {
-    if (!isSaving) edit();
+    if (isSaving) return;
+
+    edit();
+    // The error of the reps can depend on the weight.
+    if (isSubmitted) trigger('sets');
   }
 
   return (
