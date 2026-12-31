@@ -281,6 +281,28 @@ it('replaces the rest when another set is completed', async () => {
   expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
 });
 
+it('does not start a rest for the pending sets of a previous workout', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  // The panel repeats the label of the button that opened it, and is the last one on the screen.
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
+  await press('Listo');
+
+  await press('Iniciar Rutina A');
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  await press('Saltar descanso');
+  await press('Completar serie 2');
+
+  expect(setLabels()).toEqual(['Serie 1, 12 reps, Hecha', 'Serie 2, 12 reps, Hecha']);
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+});
+
 it('ends the rest when removing the last pending set of the workout', async () => {
   await openWorkout([
     { name: 'Press de banca', rest: '1:30', setCount: 1 },
