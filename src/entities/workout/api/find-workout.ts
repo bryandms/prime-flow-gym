@@ -29,9 +29,13 @@ export type Workout = {
 /** One that is not in progress. */
 export type FinishedWorkout = Workout & { finishedAt: string };
 
-export async function findWorkout(database: SQLiteDatabase, id: string): Promise<Workout> {
-  const row = await database.getFirstAsync<WorkoutRow>(
-    `SELECT id, routine_name AS routineName, started_at AS startedAt, finished_at AS finishedAt
+/** Deleted ones too, so the open screen can say it. */
+export type SavedWorkout = Workout & { deletedAt: string | null };
+
+export async function findWorkout(database: SQLiteDatabase, id: string): Promise<SavedWorkout> {
+  const row = await database.getFirstAsync<WorkoutRow & Pick<SavedWorkout, 'deletedAt'>>(
+    `SELECT id, routine_name AS routineName, started_at AS startedAt, finished_at AS finishedAt,
+       deleted_at AS deletedAt
      FROM workouts
      WHERE id = ?`,
     [id],

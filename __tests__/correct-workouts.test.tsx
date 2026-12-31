@@ -415,6 +415,30 @@ it('keeps what is being written when a download arrives', async () => {
   );
 });
 
+it('shows that the open workout was deleted elsewhere', async () => {
+  const deletedMessage = 'Este entrenamiento se eliminó en otro dispositivo.';
+  await openAppWithRoutine([benchPress]);
+  await doWorkout([benchPress]);
+  await returnToApp();
+  await openPastWorkout();
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '7' });
+
+  deleteElsewhere(serverWorkouts[0]);
+  await returnToApp();
+
+  expect(await screen.findByText(deletedMessage)).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Repeticiones, serie 1')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeOnTheScreen();
+  await press('Volver');
+  await screen.findByRole('header', { name: 'Historial' });
+  expect(await screen.findByText(deletedMessage)).toBeOnTheScreen();
+  expect(screen.queryByTestId('exercise-result')).not.toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Eliminar entrenamiento' })).not.toBeOnTheScreen();
+  await press('Volver');
+  expect(await screen.findByText('Aún no tienes entrenamientos.')).toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');

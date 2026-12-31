@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  DeletedWorkoutMessage,
   WorkoutLoadError,
   describeSeconds,
   useWorkout,
@@ -25,7 +26,8 @@ export function PastWorkoutScreen() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title="Historial" onBack={() => router.back()} />
       {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
-      {workout?.finishedAt && (
+      {workout?.deletedAt && <DeletedWorkoutMessage />}
+      {workout?.finishedAt && !workout.deletedAt && (
         <WorkoutDetail workout={{ ...workout, finishedAt: workout.finishedAt }} />
       )}
     </SafeAreaView>

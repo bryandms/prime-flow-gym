@@ -10,6 +10,7 @@ export {
 } from './model/exercise-progress';
 export { useWorkout } from './model/use-workout';
 export { describeMinutes, describeSeconds, formatDuration } from './model/workout-duration';
+export { DeletedWorkoutMessage } from './ui/deleted-workout-message';
 export { ElapsedTime } from './ui/elapsed-time';
 export { PlatesBar } from './ui/plates-bar';
 export { WorkoutLoadError } from './ui/workout-load-error';

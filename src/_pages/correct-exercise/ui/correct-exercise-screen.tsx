@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { WorkoutLoadError, useWorkout } from '@/entities/workout';
+import { DeletedWorkoutMessage, WorkoutLoadError, useWorkout } from '@/entities/workout';
 import { ScreenHeader, colors, spacing } from '@/shared/ui';
 
 import { CorrectionForm } from './correction-form';
@@ -20,7 +20,8 @@ export function CorrectExerciseScreen() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title={workout?.routineName ?? ''} onBack={() => router.back()} />
       {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
-      {workout?.finishedAt && exercise && (
+      {workout?.deletedAt && <DeletedWorkoutMessage />}
+      {workout?.finishedAt && !workout.deletedAt && exercise && (
         <CorrectionForm
           exercise={exercise}
           onSaved={() => router.dismissTo({ pathname: '/history/[id]', params: { id } })}
