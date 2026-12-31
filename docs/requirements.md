@@ -61,7 +61,7 @@ Durations are required, except when planning a set to failure, and always shown 
 - Start by picking an available routine.
 - See all its exercises with their status, and do them **in any order**. An exercise can be left unfinished and resumed later.
 - See instructions, video, planned sets and overall progress.
-- Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached: the field starts empty, because a value already there could be saved by mistake, and the set cannot be completed without it.
+- Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached: the field starts empty, because a value already there could be saved by mistake, and the set cannot be completed without it. One marked as not done keeps its values in the fields.
 - Mark sets and exercises as completed.
 - Edit or delete a logged set, and add extra sets, except to cardio. An extra set after one to failure is to failure too. Deleting a logged set leaves it pending. Only extra sets can be removed, and only when they are not done.
 - Finish the workout even with pending exercises.
