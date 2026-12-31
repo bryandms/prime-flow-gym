@@ -338,6 +338,33 @@ it('shows that the rest ended until the user continues', async () => {
   expect(screen.getByRole('button', { name: 'Completar serie 2' })).toBeOnTheScreen();
 });
 
+it('keeps the right time in the background and after reopening the app', async () => {
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+
+  // The timers of the app stop in the background, but the clock does not.
+  jest.setSystemTime(Date.now() + 30_000);
+  await returnToApp();
+  expect(screen.getByText('0:58')).toBeOnTheScreen();
+
+  await screen.unmount();
+  jest.setSystemTime(Date.now() + 20_000);
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Continuar entrenamiento');
+  expect(screen.getByText('0:37')).toBeOnTheScreen();
+  await openExercise('Press de banca');
+  expect(screen.getByText('0:37')).toBeOnTheScreen();
+
+  await screen.unmount();
+  jest.setSystemTime(Date.now() + 60_000);
+  await reopenWorkout();
+  expectEndedRest();
+  await openExercise('Press de banca');
+  expectEndedRest();
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
