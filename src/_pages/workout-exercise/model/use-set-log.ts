@@ -14,6 +14,9 @@ import { toSetInput, toSetsInput } from './to-sets-input';
 /** Longer than the time between the two taps of a double tap. */
 const PAUSE_AFTER_SAVING = 500;
 
+/** What can fail. Correcting a set or marking it as not done also saves it. */
+type SetAction = 'save' | 'add' | 'remove';
+
 export type SetLogOptions = {
   isSaving: boolean;
   onSavingChange: (isSaving: boolean) => void;
@@ -32,7 +35,7 @@ export function useSetLog(
   const form = useSetsForm(toSetsInput(sets));
   const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
   const [chosenSetId, setChosenSetId] = useState<string>();
-  const [hasSaveFailed, setHasSaveFailed] = useState(false);
+  const [failedAction, setFailedAction] = useState<SetAction>();
   const lastSaveTime = useRef(-Infinity);
   usePreventRemove(isSaving, () => {});
 
@@ -56,7 +59,7 @@ export function useSetLog(
     const isAnotherSet = index !== currentIndex;
     if (isAnotherSet && completedAt !== null) showLoggedValues(index);
     setChosenSetId(id);
-    setHasSaveFailed(false);
+    setFailedAction(undefined);
   }
 
   function showLoggedValues(index: number) {
@@ -72,7 +75,7 @@ export function useSetLog(
     if (!isValid) return;
 
     const { reps, weight } = setSchema.parse(form.getValues(`sets.${currentIndex}`));
-    await runSave(async () => {
+    await runSave('save', async () => {
       await saveSet(database, { id: sets[currentIndex].id, reps, weight });
       await onSaved();
       setChosenSetId(undefined);
@@ -81,7 +84,7 @@ export function useSetLog(
 
   /** It stays open with the values that were in its fields. */
   function markCurrentSetAsNotDone() {
-    return runSave(async () => {
+    return runSave('save', async () => {
       await markSetAsNotDone(database, sets[currentIndex].id);
       await onSaved();
     });
@@ -89,7 +92,7 @@ export function useSetLog(
 
   /** The new set becomes the open one. */
   function addExtraSet() {
-    return runSave(async () => {
+    return runSave('add', async () => {
       const id = await addSet(database, exerciseId);
       append(toSetInput(sets[sets.length - 1]));
       await onSaved();
@@ -98,7 +101,7 @@ export function useSetLog(
   }
 
   function removeCurrentSet() {
-    return runSave(async () => {
+    return runSave('remove', async () => {
       await removeSet(database, sets[currentIndex].id);
       await onSaved();
       remove(currentIndex);
@@ -106,14 +109,14 @@ export function useSetLog(
     });
   }
 
-  async function runSave(save: () => Promise<void>) {
+  async function runSave(action: SetAction, save: () => Promise<void>) {
     onSavingChange(true);
-    setHasSaveFailed(false);
+    setFailedAction(undefined);
     try {
       await save();
       lastSaveTime.current = performance.now();
     } catch {
-      setHasSaveFailed(true);
+      setFailedAction(action);
     } finally {
       onSavingChange(false);
     }
@@ -122,7 +125,7 @@ export function useSetLog(
   return {
     form,
     currentIndex,
-    hasSaveFailed,
+    failedAction,
     editUnlessSaving,
     pressButton,
     chooseSet,

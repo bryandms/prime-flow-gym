@@ -239,6 +239,60 @@ it('removes an extra set that is not done', async () => {
   expect(screen.getByRole('button', { name: 'Elegir otro ejercicio' })).toBeOnTheScreen();
 });
 
+it('does not offer to remove a planned set', async () => {
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Agregar serie');
+  expect(screen.getByRole('button', { name: 'Quitar serie' })).toBeOnTheScreen();
+
+  await chooseSet(1);
+  expect(shownValues()).toEqual({ reps: '12', weight: '20' });
+  expect(screen.queryByRole('button', { name: 'Quitar serie' })).not.toBeOnTheScreen();
+  await press('Completar serie 1');
+  await chooseSet(1);
+  expect(screen.queryByRole('button', { name: 'Quitar serie' })).not.toBeOnTheScreen();
+  await press('Marcar como no hecha');
+  expect(setLabels()[0]).toBe('Serie 1, 12 reps × 20 kg, Ahora');
+  expect(screen.queryByRole('button', { name: 'Quitar serie' })).not.toBeOnTheScreen();
+});
+
+it('shows an error when a set cannot be added or removed', async () => {
+  const addError = 'No se pudo agregar la serie. Inténtalo de nuevo.';
+  const removeError = 'No se pudo quitar la serie. Inténtalo de nuevo.';
+  await openAppWithRoutine([flyes]);
+  await startWorkout();
+  await openExercise('Aperturas');
+  await press('Completar serie 1');
+  runOnDatabase(`
+    CREATE TRIGGER reject_new_sets BEFORE INSERT ON workout_sets
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await press('Agregar serie');
+  expect(await screen.findByText(addError)).toBeOnTheScreen();
+  expect(setLabels()).toEqual(['Serie 1, 15 reps, Hecha']);
+  runOnDatabase('DROP TRIGGER reject_new_sets');
+  await press('Agregar serie');
+  const labels = ['Serie 1, 15 reps, Hecha', 'Serie 2, 15 reps, Ahora'];
+  await waitFor(() => expect(setLabels()).toEqual(labels));
+  expect(screen.queryByText(addError)).not.toBeOnTheScreen();
+
+  await writeSet({ reps: '9' });
+  runOnDatabase(`
+    CREATE TRIGGER reject_removals BEFORE DELETE ON workout_sets
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+  await press('Quitar serie');
+  expect(await screen.findByText(removeError)).toBeOnTheScreen();
+  expect(setLabels()).toEqual(labels);
+  expect(shownValues()).toMatchObject({ reps: '9' });
+  runOnDatabase('DROP TRIGGER reject_removals');
+  await press('Quitar serie');
+  await waitFor(() => expect(setLabels()).toEqual(['Serie 1, 15 reps, Hecha']));
+  expect(screen.queryByText(removeError)).not.toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');

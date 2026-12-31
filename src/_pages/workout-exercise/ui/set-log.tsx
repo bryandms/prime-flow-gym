@@ -26,7 +26,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const {
     form,
     currentIndex,
-    hasSaveFailed,
+    failedAction,
     editUnlessSaving,
     pressButton,
     chooseSet,
@@ -66,6 +66,12 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               onPress={() => editUnlessSaving(() => chooseSet(index))}
             />
           ))}
+          {failedAction === 'add' && (
+            <ErrorMessage
+              message="No se pudo agregar la serie. Inténtalo de nuevo."
+              style={styles.error}
+            />
+          )}
           <View style={styles.addButton}>
             <Button
               label="Agregar serie"
@@ -87,10 +93,16 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             index={currentIndex}
             onEdit={editUnlessSaving}
           />
-          {hasSaveFailed && (
+          {failedAction === 'save' && (
             <ErrorMessage
               message="No se pudo guardar la serie. Inténtalo de nuevo."
-              style={styles.saveError}
+              style={styles.error}
+            />
+          )}
+          {failedAction === 'remove' && (
+            <ErrorMessage
+              message="No se pudo quitar la serie. Inténtalo de nuevo."
+              style={styles.error}
             />
           )}
           <Button
@@ -138,7 +150,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: fontSizes.small,
   },
-  saveError: {
+  error: {
     textAlign: 'center',
   },
   title: {
