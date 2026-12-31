@@ -496,6 +496,33 @@ it('tidies the time of a workout when leaving its field', async () => {
   expect(timeInput()).toHaveDisplayValue('1:30');
 });
 
+it('shows a newer time in an open correction, but keeps the written one', async () => {
+  await openWorkout();
+  await openExercise('Plancha');
+  await press('Completar serie 1');
+  await press('Completar serie 2');
+  await press('Volver');
+  await finishWithPendingSets();
+  await openPastWorkout();
+  await openCorrection('Plancha');
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 1'), '115');
+
+  const correctedAt = new Date(Date.now() + 1_000).toISOString();
+  for (const doneSet of serverWorkoutSets.filter(({ completed_at }) => completed_at !== null)) {
+    Object.assign(doneSet, {
+      duration_seconds: 130,
+      corrected_at: correctedAt,
+      updated_at: correctedAt,
+    });
+  }
+  await returnToApp();
+
+  expect(shownSets()).toEqual([
+    ['1:15', '10'],
+    ['2:10', ''],
+  ]);
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
