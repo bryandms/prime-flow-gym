@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
@@ -85,6 +85,33 @@ it('marks a set as done or not done', async () => {
   expect(
     await screen.findByRole('button', { name: /, 2 series, 1 ejercicio sin completar$/ }),
   ).toBeOnTheScreen();
+});
+
+it('does not save invalid reps or weight', async () => {
+  const repsError = 'Escribe repeticiones entre 1 y 999.';
+  const weightError = 'Escribe un peso entre 0,01 y 999,99, o déjalo vacío.';
+  await openAppWithRoutine([benchPress]);
+  await doWorkout([benchPress]);
+  await openPastWorkout();
+  await openCorrection('Press de banca');
+
+  for (const reps of ['0', '1000', '2,5', '']) {
+    await writeSet(1, { reps });
+    await press('Listo');
+    expect(await screen.findByText(repsError)).toBeOnTheScreen();
+    expect(screen.queryByText(weightError)).not.toBeOnTheScreen();
+  }
+  await writeSet(1, { reps: '9' });
+  await waitFor(() => expect(screen.queryByText(repsError)).not.toBeOnTheScreen());
+  for (const weight of ['0', '1000', '2,555']) {
+    await writeSet(1, { weight });
+    await press('Listo');
+    expect(await screen.findByText(weightError)).toBeOnTheScreen();
+  }
+
+  await press('Volver');
+  await screen.findByRole('header', { name: 'Historial' });
+  expect(exerciseResults()).toEqual([['Press de banca', '12 × 20 kg, 10 × 25 kg']]);
 });
 
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
