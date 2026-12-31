@@ -96,16 +96,20 @@ async function saveRows(database: SQLiteDatabase, { table, rows }: DownloadedRow
 // of gym.push_changes_v4, and without one the server is right even if its date is older: that is how
 // it corrects a phone whose clock was ahead.
 // The server and the phone write dates differently, so they are not compared as text.
-function conflictRule({ name, editableColumns }: SyncedTable) {
+function conflictRule({ name, columns, editableColumns, isServerAlwaysRight }: SyncedTable) {
+  if (isServerAlwaysRight) return `DO UPDATE SET ${listNewValues(columns)}`;
   if (!editableColumns) return 'DO NOTHING';
 
-  const newValues = editableColumns.map((column) => `${column} = excluded.${column}`);
-  return `DO UPDATE SET ${newValues.join(', ')}
+  return `DO UPDATE SET ${listNewValues(editableColumns)}
     WHERE ${name}.deleted_at IS NULL AND (
       excluded.deleted_at IS NOT NULL
       OR julianday(excluded.updated_at) > julianday(${name}.updated_at)
       OR NOT EXISTS (SELECT 1 FROM outbox WHERE table_name = '${name}' AND row_id = ${name}.id)
     )`;
+}
+
+function listNewValues(columns: string[]) {
+  return columns.map((column) => `${column} = excluded.${column}`).join(', ');
 }
 
 type Reply = { cursor: number } & Record<string, unknown[]>;

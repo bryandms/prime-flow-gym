@@ -1167,6 +1167,62 @@ it('shows in the summary that changes are pending until they are backed up', asy
   expect(screen.getByRole('header', { name: 'Rutina A terminada' })).toBeOnTheScreen();
 });
 
+it('takes the finished version of a workout that a restored device still has in progress', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await press('Volver');
+  await screen.findByRole('button', { name: 'Continuar entrenamiento' });
+
+  backUpFinishedVersion();
+  await returnToApp();
+
+  expect(await screen.findByRole('button', { name: 'Iniciar Rutina A' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Continuar entrenamiento' })).not.toBeOnTheScreen();
+  await openLink(`/workouts/${serverWorkouts[0].id}/summary`);
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  expect(screen.getByLabelText('1 ejercicio completado')).toBeOnTheScreen();
+  expect(screen.getByLabelText('2 series realizadas')).toBeOnTheScreen();
+  await press('Listo');
+  await startWorkout('Rutina A');
+  expect(exerciseLabels()).toEqual(['Press de banca, 2 series, Pendiente']);
+});
+
+it('takes the finished version of a workout that a restored device finished again', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+  backUpFinishedVersion();
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '5', weight: '50' });
+  await returnToExercises();
+  await finishWithPendingExercises();
+  await press('Listo');
+
+  recoverRequests();
+  await act(async () => reconnectNetwork());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  const [{ id }] = serverWorkouts;
+  await openLink(`/workouts/${id}/summary`);
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+  expect(screen.getByText('30:15')).toBeOnTheScreen();
+  expect(screen.getByLabelText('2 series realizadas')).toBeOnTheScreen();
+  await openLink(`/workouts/${id}`);
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual([
+    'Serie 1, 9 reps × 42,5 kg, Hecha',
+    'Serie 2, 9 reps × 42,5 kg, Hecha',
+  ]);
+  expect(serverWorkouts).toHaveLength(1);
+  expect(serverWorkouts[0].finished_at).toBe('2026-12-27T18:30:15.000Z');
+  expect(serverWorkoutSets).toEqual([
+    expect.objectContaining({ position: 1, reps: 9, weight: 42.5 }),
+    expect.objectContaining({ position: 2, reps: 9, weight: 42.5 }),
+  ]);
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
@@ -1444,6 +1500,24 @@ function backUpWorkoutElsewhere() {
       completed_at: null,
     },
   );
+}
+
+/** The server has the workout of this device already finished, with every set done. */
+function backUpFinishedVersion() {
+  const [workout] = readFromDatabase('SELECT * FROM workouts') as typeof serverWorkouts;
+  serverWorkouts.push({
+    ...workout,
+    started_at: '2026-12-27T18:00:00.000Z',
+    finished_at: '2026-12-27T18:30:15.000Z',
+  });
+  serverWorkoutExercises.push(
+    ...(readFromDatabase('SELECT * FROM workout_exercises') as typeof serverWorkoutExercises),
+  );
+  const sets = readFromDatabase(
+    'SELECT * FROM workout_sets ORDER BY position',
+  ) as typeof serverWorkoutSets;
+  const result = { reps: 9, weight: 42.5, completed_at: '2026-12-27T18:10:00.000Z' };
+  serverWorkoutSets.push(...sets.map((set) => ({ ...set, ...result })));
 }
 
 async function expectSummaryOfWorkoutFromElsewhere() {
