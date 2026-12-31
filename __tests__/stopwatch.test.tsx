@@ -1,6 +1,6 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
+import { leaveApp, returnToApp, startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
@@ -260,6 +260,37 @@ it('saves the time done when finishing early', async () => {
   expect(setLabels()).toEqual(['Serie 1, 0:01, Hecha']);
 });
 
+it('keeps a running or paused stopwatch after reopening the app', async () => {
+  await openWorkout([{ name: 'Plancha', sets: [{ time: '100', weight: '10' }, { time: '45' }] }]);
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+
+  // The timers of the app stop in the background, but the clock does not.
+  await act(async () => leaveApp());
+  jest.setSystemTime(Date.now() + 20_000);
+  await act(async () => returnToApp());
+  await wait(1);
+  expect(screen.getByText('0:38')).toBeOnTheScreen();
+
+  await closeApp();
+  await wait(10);
+  await reopenWorkout();
+  expect(screen.getByText('0:27')).toBeOnTheScreen();
+  await press('Ver');
+  expect(screen.getByText('Serie 1 de 2')).toBeOnTheScreen();
+  await press('Pausar');
+  expect(screen.getByText('0:26')).toBeOnTheScreen();
+
+  await closeApp();
+  await wait(3_600);
+  await reopenWorkout();
+  expect(screen.getByText('En pausa')).toBeOnTheScreen();
+  expect(screen.getByText('0:26')).toBeOnTheScreen();
+  await press('Ver');
+  await press('Terminar y guardar 0:34');
+  expect(setLabels()[0]).toBe('Serie 1, 0:34 × 10 kg, Hecha');
+});
+
 it('shows the stopwatch in the list and in other exercises', async () => {
   await openWorkout([
     { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
@@ -326,6 +357,18 @@ async function openWorkout(exercises: ExerciseValues[]) {
   await press('Volver');
   await press('Iniciar Rutina A');
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+async function closeApp() {
+  await act(async () => leaveApp());
+  await screen.unmount();
+}
+
+/** Leaves the list of exercises open. */
+async function reopenWorkout() {
+  returnToApp();
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Continuar entrenamiento');
 }
 
 async function addExercise({ name, type = 'Tiempo', sets, rest }: ExerciseValues) {
