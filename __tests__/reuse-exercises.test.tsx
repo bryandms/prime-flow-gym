@@ -277,6 +277,25 @@ it('says when there are no saved exercises', async () => {
   expect(screen.getByRole('button', { name: 'Crear ejercicio nuevo' })).toBeOnTheScreen();
 });
 
+it('shows an error and a retry when the exercises cannot be loaded', async () => {
+  const message = 'No se pudieron cargar los ejercicios.';
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  runOnDatabase('ALTER TABLE exercises RENAME COLUMN type TO unreachable_type');
+
+  await openList();
+
+  expect(await screen.findByText(message)).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Crear ejercicio nuevo' })).toBeOnTheScreen();
+  runOnDatabase('ALTER TABLE exercises RENAME COLUMN unreachable_type TO type');
+  await press('Reintentar');
+  expect(listedExercises()).toEqual([['Press de banca', 'Repeticiones']]);
+  expect(screen.queryByText(message)).not.toBeOnTheScreen();
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }

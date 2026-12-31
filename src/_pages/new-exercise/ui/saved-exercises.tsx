@@ -2,7 +2,7 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
-import { EmptyMessage } from '@/shared/ui';
+import { EmptyMessage, LoadError } from '@/shared/ui';
 
 import type { SavedExercise } from '../api/list-saved-exercises';
 import { searchExercises } from '../model/search-exercises';
@@ -13,13 +13,16 @@ type SavedExercisesProps = { routineId: string; searchText: string };
 
 export function SavedExercises({ routineId, searchText }: SavedExercisesProps) {
   const router = useRouter();
-  const { exercises } = useSavedExercises(routineId);
+  const { exercises, hasLoadError, loadExercises } = useSavedExercises(routineId);
   const listRef = useRef<FlashListRef<SavedExercise>>(null);
 
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [searchText]);
 
+  if (hasLoadError) {
+    return <LoadError message="No se pudieron cargar los ejercicios." onRetry={loadExercises} />;
+  }
   if (!exercises) return null;
   if (exercises.length === 0) {
     return <EmptyMessage message="Todavía no tienes ejercicios guardados." />;
