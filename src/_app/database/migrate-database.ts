@@ -36,7 +36,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await queueFinishedWorkouts(database);
       await restartDownloads(database);
     }
-    if (currentVersion < 12) await addWorkoutDeletionDate(database);
+    if (currentVersion < 12) await addWorkoutChangeDates(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -250,6 +250,9 @@ function restartDownloads(database: SQLiteDatabase) {
   return database.execAsync('UPDATE recoveries SET last_server_seq = 0');
 }
 
-function addWorkoutDeletionDate(database: SQLiteDatabase) {
-  return database.execAsync('ALTER TABLE workouts ADD COLUMN deleted_at TEXT');
+function addWorkoutChangeDates(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE workouts ADD COLUMN deleted_at TEXT;
+    ALTER TABLE workout_sets ADD COLUMN corrected_at TEXT;
+  `);
 }

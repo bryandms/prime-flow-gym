@@ -536,6 +536,7 @@ function backUpWorkoutElsewhere({ routineName, finishedAt }: SavedWorkout) {
     routine_name: routineName,
     started_at: startOf(finishedAt),
     finished_at: finishedAt,
+    deleted_at: null,
   });
   serverWorkoutExercises.push({
     ...dates,
@@ -556,6 +557,7 @@ function backUpWorkoutElsewhere({ routineName, finishedAt }: SavedWorkout) {
     reps: 8,
     weight: null,
     completed_at: finishedAt,
+    corrected_at: null,
   });
 }
 

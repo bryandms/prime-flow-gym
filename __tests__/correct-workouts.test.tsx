@@ -1,7 +1,7 @@
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
-import { startWithNetwork } from '../test-support/network';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
   pauseQueries,
   readFromDatabase,
@@ -9,7 +9,14 @@ import {
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import {
+  lastUpload,
+  listUploads,
+  loseConnection,
+  serverWorkoutSets,
+  serverWorkouts,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 type SetValues = { reps: string; weight: string };
 type ExerciseValues = { name: string; sets: SetValues[] };
@@ -280,6 +287,55 @@ it('does not change the routine when correcting or deleting', async () => {
   await expectRoutineUnchanged();
 });
 
+it('uploads an offline correction and deletion once', async () => {
+  await openAppWithRoutine([benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  await doWorkout([benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
+  await doWorkout([benchPress]);
+  await waitFor(() => expect(serverWorkouts).toHaveLength(2));
+  await returnToApp();
+  const [correctedWorkout, deletedWorkout] = serverWorkouts.map((workout) => ({ ...workout }));
+
+  const recoverConnection = await goOffline();
+  await openHistory();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, lunes 28 / }));
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '9', weight: '22,5' });
+  await writeSet(2, { reps: '', weight: '' });
+  await saveCorrection();
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '8' });
+  await saveCorrection();
+  await press('Volver');
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, martes 29 / }));
+  await press('Eliminar entrenamiento');
+  await confirmDeletion();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  const previousUploads = listUploads().length;
+  await recoverConnection();
+
+  expect(serverWorkouts).toEqual([
+    correctedWorkout,
+    { ...deletedWorkout, updated_at: expect.any(String), deleted_at: expect.any(String) },
+  ]);
+  expect(serverWorkoutSets).toHaveLength(4);
+  expect(serverWorkoutSets.filter((set) => set.corrected_at)).toEqual([
+    expect.objectContaining({ position: 1, reps: 8, weight: 22.5, weight_unit: 'kg' }),
+    expect.objectContaining({ position: 2, reps: null, weight: null, completed_at: null }),
+  ]);
+  expect(listUploads()).toHaveLength(previousUploads + 1);
+  expect(lastUpload().workouts).toHaveLength(1);
+  expect(lastUpload().workout_sets).toHaveLength(2);
+
+  await returnToApp();
+  expect(listUploads()).toHaveLength(previousUploads + 1);
+  expect(await screen.findAllByRole('button', { name: /^Rutina A, / })).toHaveLength(1);
+  await fireEvent.press(screen.getByRole('button', { name: /^Rutina A, lunes 28 / }));
+  await screen.findByRole('header', { name: 'Rutina A' });
+  expect(exerciseResults()).toEqual([['Press de banca', '8 × 22,5 kg, 1 serie sin hacer']]);
+});
+
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -381,6 +437,24 @@ async function expectRoutineUnchanged() {
   await press('Volver');
   await screen.findByRole('header', { name: 'Editar rutina' });
   await press('Volver');
+}
+
+/** Turns on airplane mode, until the returned function is called. */
+async function goOffline() {
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+    await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  };
+}
+
+/** Lets the sync that starts when returning end. */
+async function returnToApp() {
+  await act(async () => leaveAndReturnToApp());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
 }
 
 function repsInput(position: number) {

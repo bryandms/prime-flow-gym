@@ -86,7 +86,7 @@ function withBooleans(row: Row, booleanColumns: string[]) {
 }
 
 async function uploadChanges(changes: Changes) {
-  const { error } = await getSupabaseClient().schema('gym').rpc('push_changes_v4', { changes });
+  const { error } = await getSupabaseClient().schema('gym').rpc('push_changes_v5', { changes });
   if (error) throw error;
 }
 

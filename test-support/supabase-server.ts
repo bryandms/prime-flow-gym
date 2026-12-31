@@ -25,7 +25,7 @@ type ServerPlannedSet = DeletableRow & {
   weight_unit: string;
 };
 
-type ServerWorkout = ServerRow & {
+type ServerWorkout = DeletableRow & {
   routine_id: string;
   routine_name: string;
   started_at: string;
@@ -48,6 +48,7 @@ type ServerWorkoutSet = ServerRow & {
   reps: number | null;
   weight: number | null;
   completed_at: string | null;
+  corrected_at: string | null;
 };
 
 type Changes = {
@@ -94,8 +95,8 @@ export function startSupabaseServer() {
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/rpc/push_changes_v4') return receiveChanges(request);
-    if (pathname === '/rest/v1/rpc/pull_changes_v4') return sendChanges(request);
+    if (pathname === '/rest/v1/rpc/push_changes_v5') return receiveChanges(request);
+    if (pathname === '/rest/v1/rpc/pull_changes_v5') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -136,9 +137,10 @@ function renewSession(request?: RequestInit) {
 }
 
 /**
- * Follows the rules of `gym.push_changes_v4`: everything is saved or nothing is. The newest version
+ * Follows the rules of `gym.push_changes_v5`: everything is saved or nothing is. The newest version
  * of each row wins, and its deletion always wins. The names of exercises and the workouts are only
- * added, and only finished workouts are accepted.
+ * added, except the deletion of a workout and the corrections of its sets, where the newest one wins.
+ * Only finished workouts are accepted.
  */
 function receiveChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
@@ -161,8 +163,10 @@ function receiveChanges(request?: RequestInit) {
   saveNewestRows(serverRoutineExercises, changes.routine_exercises);
   saveNewestRows(serverPlannedSets, changes.planned_sets);
   addMissingRows(serverWorkouts, changes.workouts);
+  saveDeletions(serverWorkouts, changes.workouts);
   addMissingRows(serverWorkoutExercises, changes.workout_exercises);
   addMissingRows(serverWorkoutSets, changes.workout_sets);
+  saveNewestCorrections(changes.workout_sets);
   return new Response(null, { status: 204 });
 }
 
@@ -195,6 +199,23 @@ function addMissingRows<Row extends ServerRow>(savedRows: Row[], newRows: Row[])
   }
 }
 
+function saveDeletions(savedRows: DeletableRow[], changes: DeletableRow[]) {
+  for (const { id, updated_at, deleted_at } of changes) {
+    const savedRow = savedRows.find((row) => row.id === id)!;
+    if (deleted_at && !savedRow.deleted_at) Object.assign(savedRow, { updated_at, deleted_at });
+  }
+}
+
+function saveNewestCorrections(changes: ServerWorkoutSet[]) {
+  for (const { id, reps, weight, completed_at, corrected_at, updated_at } of changes) {
+    const savedSet = serverWorkoutSets.find((set) => set.id === id)!;
+    const savedDate = savedSet.corrected_at ? Date.parse(savedSet.corrected_at) : -Infinity;
+    if (corrected_at && Date.parse(corrected_at) > savedDate) {
+      Object.assign(savedSet, { reps, weight, completed_at, corrected_at, updated_at });
+    }
+  }
+}
+
 function saveNewestRows<Row extends DeletableRow>(savedRows: Row[], changes: Row[]) {
   for (const change of changes) {
     const savedRow = savedRows.find(({ id }) => id === change.id);
@@ -209,7 +230,7 @@ function replaces(change: DeletableRow, savedRow: DeletableRow) {
   return Date.parse(change.updated_at) > Date.parse(savedRow.updated_at);
 }
 
-/** Like `gym.pull_changes_v4`, replies with the rows changed after the cursor, in no order. */
+/** Like `gym.pull_changes_v5`, replies with the rows changed after the cursor, in no order. */
 function sendChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
@@ -282,7 +303,7 @@ export function countDownloads() {
 }
 
 function isDownload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/pull_changes_v4');
+  return String(address).includes('/rest/v1/rpc/pull_changes_v5');
 }
 
 /** The rows the last download returned. */
@@ -314,7 +335,7 @@ function readUploads(): Changes[] {
 }
 
 function isUpload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/push_changes_v4');
+  return String(address).includes('/rest/v1/rpc/push_changes_v5');
 }
 
 export function countSignInRequests() {

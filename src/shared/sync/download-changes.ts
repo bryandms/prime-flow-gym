@@ -93,7 +93,7 @@ async function saveRows(database: SQLiteDatabase, { table, rows }: DownloadedRow
 }
 
 // A deletion always wins. Otherwise, a change made on the phone and not uploaded yet follows the rule
-// of gym.push_changes_v4, and without one the server is right even if its date is older: that is how
+// of gym.push_changes_v5, and without one the server is right even if its date is older: that is how
 // it corrects a phone whose clock was ahead.
 // The server and the phone write dates differently, so they are not compared as text.
 function conflictRule({ name, columns, editableColumns, isServerAlwaysRight }: SyncedTable) {
@@ -117,7 +117,7 @@ type Reply = { cursor: number } & Record<string, unknown[]>;
 async function requestChanges(previousCursor: number): Promise<Reply> {
   const { data, error } = await getSupabaseClient()
     .schema('gym')
-    .rpc('pull_changes_v4', { previous_cursor: previousCursor });
+    .rpc('pull_changes_v5', { previous_cursor: previousCursor });
   if (error) throw error;
   return data;
 }

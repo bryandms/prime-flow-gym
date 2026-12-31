@@ -32,7 +32,8 @@ type SetCorrection = Pick<WorkoutSet, 'id' | 'reps' | 'weight'> & { now: string 
 function correctSet(database: SQLiteDatabase, { id, reps, weight, now }: SetCorrection) {
   return database.runAsync(
     `UPDATE workout_sets
-     SET reps = $reps, weight = $weight, updated_at = ${NEXT_UPDATE_DATE},
+     SET reps = $reps, weight = $weight,
+       corrected_at = ${NEXT_UPDATE_DATE}, updated_at = ${NEXT_UPDATE_DATE},
        completed_at = iif($reps IS NULL, NULL, coalesce(completed_at, (
          SELECT workouts.finished_at
          FROM workout_exercises
