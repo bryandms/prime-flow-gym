@@ -3,6 +3,11 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { completeStopwatch, countSecondsLeft, findStopwatch } from '@/entities/workout';
 import { runInTransaction } from '@/shared/database';
 
+/** Saves the set with the time done until now. */
+export async function finishStopwatch(database: SQLiteDatabase, workoutId: string) {
+  await runInTransaction(database, () => completeStopwatch(database, workoutId));
+}
+
 /** Does nothing if the time is not over, because a screen can know an older stopwatch. */
 export async function finishEndedStopwatch(database: SQLiteDatabase, workoutId: string) {
   await runInTransaction(database, async () => {

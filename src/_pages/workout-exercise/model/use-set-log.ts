@@ -25,8 +25,8 @@ export type SetLogOptions = {
 type SetLogEvents = SetLogOptions & {
   /** Runs before `onSaved`, only when the set was pending. */
   onCompleted: (setId: string) => Promise<void>;
-  /** Starts the stopwatch and loads the workout. */
-  onStarted: (timedSet: TimedSet) => Promise<void>;
+  /** Starts the stopwatch and loads the workout. Returns whether it started. */
+  onStarted: (timedSet: TimedSet) => Promise<boolean>;
 };
 
 /**
@@ -104,8 +104,12 @@ export function useSetLog(
     if (!set || set.duration === null) return;
 
     onSavingChange(true);
-    await onStarted({ setId: set.id, target: set.duration, weight: set.weight });
-    setChosenSetId(undefined);
+    const hasStarted = await onStarted({
+      setId: set.id,
+      target: set.duration,
+      weight: set.weight,
+    });
+    if (hasStarted) setChosenSetId(undefined);
     onSavingChange(false);
   }
 

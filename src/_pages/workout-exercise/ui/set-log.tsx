@@ -9,7 +9,7 @@ import {
   type WorkoutExercise,
 } from '@/entities/workout';
 import { RestBar, RestError, RestPanel, useRestTimer } from '@/features/rest-timer';
-import { StopwatchBar, useStopwatch } from '@/features/stopwatch';
+import { StopwatchBar, StopwatchButtons, StopwatchError, useStopwatch } from '@/features/stopwatch';
 import {
   Button,
   ErrorMessage,
@@ -37,7 +37,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const isInProgress = workout.finishedAt === null;
   const doneCount = countDoneExercises(workout.exercises);
   const restTimer = useRestTimer({ workoutId: workout.id, onChanged: options.onSaved });
-  const { start: startStopwatch } = useStopwatch({
+  const stopwatchControls = useStopwatch({
     workoutId: workout.id,
     workout,
     onChanged: options.onSaved,
@@ -56,7 +56,11 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     markCurrentSetAsNotDone,
     addExtraSet,
     removeCurrentSet,
-  } = useSetLog(exercise, { ...options, onCompleted: restTimer.start, onStarted: startStopwatch });
+  } = useSetLog(exercise, {
+    ...options,
+    onCompleted: restTimer.start,
+    onStarted: stopwatchControls.start,
+  });
   // Apart from the pause after a save, when the fields can be edited at once.
   const pauseAfterSkip = usePressPause();
   const { rest, stopwatch } = workout;
@@ -92,6 +96,11 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           exercise={exercise}
           stopwatch={stopwatch}
           lastResults={lastResults}
+        />
+        <StopwatchError controls={stopwatchControls} />
+        <StopwatchButtons
+          stopwatch={stopwatch}
+          onFinish={() => pressButton(stopwatchControls.finish)}
         />
       </View>
     );
@@ -144,6 +153,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           )}
         </View>
       </ScrollView>
+      <StopwatchError controls={stopwatchControls} />
       {stopwatch && timedExercise && (
         <StopwatchBar
           stopwatch={stopwatch}

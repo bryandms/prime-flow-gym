@@ -13,7 +13,7 @@ import {
 } from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { RestBar, RestError, useRestTimer } from '@/features/rest-timer';
-import { StopwatchBar, useStopwatch } from '@/features/stopwatch';
+import { StopwatchBar, StopwatchError, useStopwatch } from '@/features/stopwatch';
 import {
   Button,
   ScreenHeader,
@@ -33,7 +33,7 @@ export function WorkoutScreen() {
   const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
   const restTimer = useRestTimer({ workoutId: id, onChanged: loadWorkout });
-  useStopwatch({ workoutId: id, workout, onChanged: loadWorkout });
+  const stopwatchControls = useStopwatch({ workoutId: id, workout, onChanged: loadWorkout });
   const stopwatch = workout?.stopwatch;
   const timedExercise = stopwatch && findExerciseOfSet(workout.exercises, stopwatch.setId);
   const restingExercise = workout?.exercises.find(
@@ -101,6 +101,7 @@ export function WorkoutScreen() {
           </ScrollView>
           {stopwatch && timedExercise && (
             <View style={styles.timer}>
+              <StopwatchError controls={stopwatchControls} />
               <StopwatchBar
                 stopwatch={stopwatch}
                 exerciseName={timedExercise.name}

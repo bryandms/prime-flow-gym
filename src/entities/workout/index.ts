@@ -20,7 +20,7 @@ export {
   findExerciseOfSet,
   findExerciseStatus,
 } from './model/exercise-progress';
-export { countSecondsLeft } from './model/stopwatch-time';
+export { countSecondsDone, countSecondsLeft } from './model/stopwatch-time';
 export { useWorkout } from './model/use-workout';
 export { describeMinutes, describeSeconds, formatDuration } from './model/workout-duration';
 export { DeletedWorkoutMessage } from './ui/deleted-workout-message';

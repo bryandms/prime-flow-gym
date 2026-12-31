@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
 import { startSupabaseServer } from '../test-support/supabase-server';
@@ -143,6 +143,48 @@ it('logs a set without the stopwatch', async () => {
   expect(screen.getByRole('button', { name: 'Completar serie 1' })).toBeOnTheScreen();
 });
 
+it('keeps the stopwatch open when the set cannot be saved', async () => {
+  const changeError = 'No se pudo cambiar el cronómetro. Inténtalo de nuevo.';
+  const saveError = 'No se pudo guardar la serie. Inténtalo de nuevo.';
+  await openWorkout([
+    { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }], rest: '1:30' },
+    { name: 'Fondos', type: 'Repeticiones', sets: [{ time: '12' }] },
+  ]);
+  await openExercise('Plancha');
+  const acceptStart = rejectChanges('stopwatch_ends_at ON workouts');
+  await chooseSet(2);
+  await press('Iniciar serie 2');
+  expect(screen.getByText(changeError)).toBeOnTheScreen();
+  expect(setLabels()).toEqual(['Serie 1, 1:00, Pendiente', 'Serie 2, 0:45, Ahora']);
+  acceptStart();
+  await chooseSet(1);
+  await press('Iniciar serie 1');
+  expect(screen.queryByText(changeError)).not.toBeOnTheScreen();
+
+  const acceptSets = rejectChanges('completed_at ON workout_sets');
+  await wait(60);
+  expect(screen.getByText(saveError)).toBeOnTheScreen();
+  expect(screen.getByText('0:00')).toBeOnTheScreen();
+  expect(screen.getByText('Serie 1 de 2')).toBeOnTheScreen();
+  await press('Terminar y guardar 1:00');
+  expect(screen.getByText(saveError)).toBeOnTheScreen();
+  expect(screen.getByText('0:00')).toBeOnTheScreen();
+
+  // The other screens say it too, and try again when they open.
+  await press('Volver');
+  expect(screen.getByText(saveError)).toBeOnTheScreen();
+  expect(screen.getByText('Cronómetro')).toBeOnTheScreen();
+  await openExercise('Fondos');
+  expect(screen.getByText(saveError)).toBeOnTheScreen();
+  await press('Ver');
+  expect(screen.getByText(saveError)).toBeOnTheScreen();
+
+  acceptSets();
+  await press('Terminar y guardar 1:00');
+  expect(screen.queryByText(saveError)).not.toBeOnTheScreen();
+  expect(setLabels()).toEqual(['Serie 1, 1:00, Hecha', 'Serie 2, 0:45, Pendiente']);
+});
+
 it('shows the stopwatch in the list and in other exercises', async () => {
   await openWorkout([
     { name: 'Plancha', sets: [{ time: '100' }, { time: '45' }] },
@@ -250,6 +292,15 @@ function setLabels() {
 
 async function chooseSet(position: number) {
   await press(setLabels()[position - 1]);
+}
+
+/** Makes every change of that column fail, until the returned function is called. */
+function rejectChanges(column: string) {
+  runOnDatabase(`
+    CREATE TRIGGER reject_changes BEFORE UPDATE OF ${column}
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+  return () => runOnDatabase('DROP TRIGGER reject_changes');
 }
 
 function timeInput() {
