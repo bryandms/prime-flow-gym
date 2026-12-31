@@ -12,6 +12,7 @@ type RowValues = SQLOutputValue[];
 
 let queriesAllowed = Promise.resolve();
 let queriesBeforePause = 0;
+const heldQueries = new Map<string, Promise<void>>();
 let isMigrationInterrupted = false;
 
 class NativeDatabase {
@@ -36,6 +37,7 @@ class NativeDatabase {
   }
 
   async prepareAsync(statement: NativeStatement, source: string) {
+    statement.source = source;
     statement.prepared = this.connection.prepare(source);
     statement.prepared.setReturnArrays(true);
   }
@@ -43,6 +45,7 @@ class NativeDatabase {
 
 class NativeStatement {
   prepared!: StatementSync;
+  source = '';
   private pendingRows: RowValues[] = [];
 
   async runAsync(
@@ -53,6 +56,7 @@ class NativeStatement {
   ) {
     if (queriesBeforePause > 0) queriesBeforePause--;
     else await queriesAllowed;
+    for (const [text, release] of heldQueries) if (this.source.includes(text)) await release;
     const rows = isPositional
       ? this.prepared.all(...Object.values(parameters))
       : this.prepared.all(parameters);
@@ -93,6 +97,7 @@ export default nodeSQLite;
 export function startWithEmptyDatabase() {
   queriesAllowed = Promise.resolve();
   queriesBeforePause = 0;
+  heldQueries.clear();
   isMigrationInterrupted = false;
   nodeSQLite.defaultDatabaseDirectory = createTemporaryDirectory();
 }
@@ -111,6 +116,16 @@ export function pauseQueries({ after = 0 } = {}) {
   const { promise, resolve } = Promise.withResolvers<void>();
   queriesAllowed = promise;
   return resolve;
+}
+
+/** Makes only the queries with that text wait, until the returned function is called. */
+export function holdQueries(text: string) {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  heldQueries.set(text, promise);
+  return () => {
+    heldQueries.delete(text);
+    resolve();
+  };
 }
 
 export function runOnDatabase(source: string) {

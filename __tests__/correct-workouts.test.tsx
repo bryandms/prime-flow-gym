@@ -3,6 +3,7 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
+  holdQueries,
   pauseQueries,
   readFromDatabase,
   runOnDatabase,
@@ -67,6 +68,7 @@ it('corrects the reps and weight of a past set', async () => {
 
 it('marks a set as done or not done', async () => {
   await openAppWithRoutine([benchPress, flyes]);
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
   await doWorkout([benchPress]);
   await openPastWorkout();
   expect(exerciseResults()).toEqual([
@@ -79,6 +81,7 @@ it('marks a set as done or not done', async () => {
   await saveCorrection();
   expect(exerciseResults()[0]).toEqual(['Press de banca', '10 × 25 kg, 1 serie sin hacer']);
 
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
   await openCorrection('Aperturas');
   expect(shownSets()).toEqual([['', '']]);
   await writeSet(1, { reps: '14' });
@@ -87,6 +90,13 @@ it('marks a set as done or not done', async () => {
     ['Press de banca', '10 × 25 kg, 1 serie sin hacer'],
     ['Aperturas', '14 reps'],
   ]);
+  // No screen shows when a set was done.
+  expect(
+    readFromDatabase(`
+      SELECT workout_sets.completed_at = workouts.finished_at AS has_end_date
+      FROM workout_sets JOIN workouts WHERE workout_sets.reps = 14
+    `),
+  ).toEqual([{ has_end_date: 1 }]);
 
   await openCorrection('Press de banca');
   expect(shownSets()).toEqual([
@@ -488,6 +498,83 @@ it('shows in the summary that the workout was deleted elsewhere', async () => {
   expect(screen.queryByLabelText('2 series realizadas')).not.toBeOnTheScreen();
   await press('Listo');
   expect(await screen.findByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+});
+
+it('keeps the last correction when the clock of the phone moves back', async () => {
+  await openAppWithRoutine([benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
+  await doWorkout([benchPress]);
+  await returnToApp();
+  await openPastWorkout();
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '9' });
+  await saveCorrection();
+  await returnToApp();
+  expect(setsOfFirstWorkout()[0].reps).toBe(9);
+
+  jest.setSystemTime(new Date(2026, 11, 28, 10, 0, 0));
+  // Twice, because each date is also the start of the next one.
+  for (const reps of [8, 7]) {
+    await openCorrection('Press de banca');
+    await writeSet(1, { reps: String(reps) });
+    await saveCorrection();
+    await returnToApp();
+    await returnToApp();
+
+    expect(setsOfFirstWorkout()[0].reps).toBe(reps);
+    expect(exerciseResults()).toEqual([['Press de banca', `${reps} × 20 kg, 10 × 25 kg`]]);
+  }
+});
+
+it('stays on the correction until it is saved', async () => {
+  await openAppWithRoutine([benchPress]);
+  await doWorkout([benchPress]);
+  await openPastWorkout();
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '9' });
+
+  const resumeQueries = pauseQueries();
+  await press('Listo');
+  await screen.findByRole('button', { name: 'Guardando…' });
+  await press('Volver');
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+  await act(async () => resumeQueries());
+
+  await screen.findByRole('header', { name: 'Historial' });
+  expect(exerciseResults()).toEqual([['Press de banca', '9 × 20 kg, 10 × 25 kg']]);
+});
+
+it('does not change what is being saved when a download arrives', async () => {
+  await openAppWithRoutine([benchPress]);
+  jest.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
+  await doWorkout([benchPress]);
+  await returnToApp();
+  await openPastWorkout();
+  await openCorrection('Press de banca');
+  await writeSet(1, { reps: '7' });
+  correctElsewhere(2, { reps: 8, weight: 30 }, new Date(2026, 11, 29, 11, 0, 0));
+
+  // The download is saved, but the screen loads it once the correction is being saved.
+  const loadWorkout = holdQueries('deleted_at AS deletedAt');
+  const saveCorrections = holdQueries('UPDATE workout_sets');
+  await returnToApp();
+  await press('Listo');
+  await screen.findByRole('button', { name: 'Guardando…' });
+  await act(async () => loadWorkout());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+
+  expect(shownSets()).toEqual([
+    ['7', '20'],
+    ['10', '25'],
+  ]);
+  await act(async () => saveCorrections());
+  await screen.findByRole('header', { name: 'Historial' });
+  await returnToApp();
+  expect(exerciseResults()).toEqual([['Press de banca', '7 × 20 kg, 8 × 30 kg']]);
+  expect(setsOfFirstWorkout()).toEqual([
+    expect.objectContaining({ reps: 7, weight: 20 }),
+    expect.objectContaining({ reps: 8, weight: 30 }),
+  ]);
 });
 
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
