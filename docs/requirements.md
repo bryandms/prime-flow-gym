@@ -73,7 +73,7 @@ Durations are required, except when planning a set to failure, and always shown 
 
 - Each exercise of a routine may have a rest time, from 0:15 to 10:00 in steps of 15 s. Without one, there is no rest.
 - Rest starts automatically when a set is completed, also the last one of an exercise, but not the last pending one of the workout. Correcting a set neither starts nor restarts it.
-- Completing another set replaces the rest with the one of its exercise, or ends it if that exercise has none. Removing the last pending set of the workout ends it too.
+- Completing another set replaces the rest with the one of its exercise, or ends it if that exercise has none. Removing the last pending set of the workout, or skipping its exercise, ends it too.
 - During rest: add or remove 15 s, restart or skip. These changes are temporary and never modify the routine.
 - At 0:00 the screen says that the rest ended, until the user continues or completes another set.
 - At 0:00 the phone sounds once, also without internet, with the app closed or with the phone locked. It is the default notification sound, so it respects silent mode and Do Not Disturb. Outside the app a notification appears too, with the name of the exercise, until the user continues or completes another set. With the app open there is only the sound.
@@ -98,18 +98,23 @@ Durations are required, except when planning a set to failure, and always shown 
 
 ## 7. Incidents
 
-- An exercise can be skipped with a reason: machine out of service, equipment busy, exercise not done, or other.
-- Notes are optional.
+- An exercise of a workout in progress can be skipped with a reason: machine out of service, equipment busy, exercise not done, or other. None is selected at first, and one is required.
+- Notes are optional, with 500 characters at most.
 - It stays in the workout, recorded as skipped with its reason.
+- One with some sets done can be skipped too. It keeps them, but counts as skipped, not as completed. One with every set done cannot, nor one with the stopwatch active, which has to be finished first.
+- Its sets are no longer pending: finishing the workout does not ask about them, and they do not start a rest.
+- Opening it shows its sets, the reason, the notes and "Retomar ejercicio", which deletes the reason and lets the user log its sets again.
+- In the history its sets can be corrected, but it stays skipped. The reason and the notes cannot be changed.
 
 ## 8. Summary
 
-When a workout finishes, show: routine, total duration, exercises completed, exercises skipped and sets done.
+When a workout finishes, show: routine, total duration, exercises completed, exercises skipped, exercises not completed and sets done.
 
 ## 9. History
 
-- List past workouts with their date and routine.
+- List past workouts with their date, routine, sets done, and exercises skipped and not completed.
 - Detail: exercises, sets, weights, reps, durations, skipped exercises with reasons, and total duration. Sets to failure say so: "fallo: 9 × 30 kg". As the last time of an exercise, "9 reps × 30 kg, al fallo".
+- A skipped exercise says its reason, with the notes below: "Omitido: máquina fuera de servicio". If it has sets done, they go first.
 - Finished workouts can be deleted, or corrected to fix mistakes: the reps or time and the weight of each set, or whether it was done. The unit cannot be changed. This never changes the routine.
 - Later changes to a routine never alter past workouts.
 
