@@ -11,6 +11,7 @@ import {
   useWorkout,
 } from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
+import { RestBar, useRestTimer } from '@/features/rest-timer';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { DiscardWorkout } from './discard-workout';
@@ -21,6 +22,10 @@ export function WorkoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
+  const restTimer = useRestTimer({ workoutId: id, onChanged: loadWorkout });
+  const restingExercise = workout?.exercises.find(
+    (exercise) => exercise.id === workout.rest?.exerciseId,
+  );
   const isReading = useRef(false);
 
   // On returning from an exercise, the screen may not have read yet a set that was just added.
@@ -70,6 +75,15 @@ export function WorkoutScreen() {
             </View>
             {workout.finishedAt === null && <DiscardWorkout workoutId={workout.id} />}
           </ScrollView>
+          {workout.rest && (
+            <View style={styles.rest}>
+              <RestBar
+                rest={workout.rest}
+                exerciseName={restingExercise?.name}
+                onSkip={restTimer.skip}
+              />
+            </View>
+          )}
           <FinishError workoutFinish={workoutFinish} />
           <Button
             label="Finalizar entrenamiento"
@@ -95,6 +109,9 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.medium,
     paddingBottom: spacing.medium,
+  },
+  rest: {
+    marginBottom: spacing.medium,
   },
   title: {
     color: colors.text,

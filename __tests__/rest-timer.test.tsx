@@ -169,6 +169,45 @@ it('skips the rest', async () => {
   expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
 });
 
+it('keeps the rest when choosing another set or exercise', async () => {
+  await openWorkout([
+    { name: 'Press de banca', rest: '1:30', setCount: 3 },
+    { name: 'Aperturas', setCount: 1 },
+  ]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+
+  await chooseSet(3);
+  expect(setLabels()[2]).toBe('Serie 3, 12 reps, Ahora');
+  expect(screen.getByRole('button', { name: 'Completar serie 3' })).toBeOnTheScreen();
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  await wait(9);
+  expect(screen.getByText('1:20')).toBeOnTheScreen();
+
+  await press('Volver');
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getAllByText('Press de banca')).toHaveLength(2);
+  expect(screen.getByText('1:19')).toBeOnTheScreen();
+
+  await openExercise('Aperturas');
+  expect(screen.getByRole('button', { name: 'Completar serie 1' })).toBeOnTheScreen();
+  expect(screen.getByText('Descanso')).toBeOnTheScreen();
+  expect(screen.getByText('Press de banca')).toBeOnTheScreen();
+  expect(screen.getByText('1:19')).toBeOnTheScreen();
+
+  await press('Volver');
+  await openExercise('Press de banca');
+  expect(screen.getByText('1:18')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /^Completar serie/ })).not.toBeOnTheScreen();
+
+  await press('Volver');
+  await press('Saltar descanso');
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  expect(screen.getAllByText('Press de banca')).toHaveLength(1);
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
@@ -226,6 +265,10 @@ async function openNewExercise(name: string) {
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
+}
+
+async function chooseSet(position: number) {
+  await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^Serie ${position}, `) }));
 }
 
 /** The rest time of the open exercise of the routine. */

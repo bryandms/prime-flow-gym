@@ -7,14 +7,13 @@ import {
   type SavedWorkout,
   type WorkoutExercise,
 } from '@/entities/workout';
+import { RestBar, RestPanel, useRestTimer } from '@/features/rest-timer';
 import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
 import { useLastResults } from '../model/use-last-results';
-import { useRestTimer } from '../model/use-rest-timer';
 import { useSetLog, type SetLogOptions } from '../model/use-set-log';
 import { LastResultLabel } from './last-result-label';
-import { RestPanel } from './rest-panel';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
 
@@ -24,12 +23,13 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const router = useRouter();
   const isKeyboardOpen = useIsKeyboardOpen();
   const { name, sets } = exercise;
-  const { rest } = workout;
   const isInProgress = workout.finishedAt === null;
   const doneCount = countDoneExercises(workout.exercises);
+  const restTimer = useRestTimer({ workoutId: workout.id, onChanged: options.onSaved });
   const {
     form,
     currentIndex,
+    isSetChosen,
     failedAction,
     editUnlessSaving,
     pressButton,
@@ -39,10 +39,13 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     markCurrentSetAsNotDone,
     addExtraSet,
     removeCurrentSet,
-  } = useSetLog(exercise, options);
+  } = useSetLog(exercise, { ...options, onCompleted: restTimer.start });
+  const { rest } = workout;
+  const restingExercise = workout.exercises.find(({ id }) => id === rest?.exerciseId);
+  const isRestingHere = restingExercise?.id === exercise.id;
+  const showsRestPanel = isRestingHere && !isSetChosen;
   const currentSet = currentIndex === -1 ? undefined : sets[currentIndex];
   const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
-  const restTimer = useRestTimer({ workoutId: workout.id, onChanged: options.onSaved });
   const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
 
@@ -73,7 +76,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               key={set.id}
               position={index + 1}
               set={set}
-              isCurrent={!rest && index === currentIndex}
+              isCurrent={!showsRestPanel && index === currentIndex}
               canCorrect={isInProgress}
               onPress={() => editUnlessSaving(() => chooseSet(index))}
             />
@@ -98,7 +101,14 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
           )}
         </View>
       </ScrollView>
-      {rest ? (
+      {rest && !showsRestPanel && (
+        <RestBar
+          rest={rest}
+          exerciseName={isRestingHere ? undefined : restingExercise?.name}
+          onSkip={() => pressButton(skipRest)}
+        />
+      )}
+      {rest && showsRestPanel ? (
         <RestPanel rest={rest} onSkip={() => pressButton(skipRest)} />
       ) : !currentSet ? (
         <Button label="Elegir otro ejercicio" onPress={() => pressButton(() => router.back())} />

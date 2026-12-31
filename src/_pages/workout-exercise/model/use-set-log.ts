@@ -8,7 +8,6 @@ import type { WorkoutExercise } from '@/entities/workout';
 
 import { addSet } from '../api/add-set';
 import { removeSet } from '../api/remove-set';
-import { startRest } from '../api/start-rest';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
 import { toSetInput, toSetsInput } from './to-sets-input';
 
@@ -24,13 +23,18 @@ export type SetLogOptions = {
   onSaved: () => Promise<unknown>;
 };
 
+type SetLogEvents = SetLogOptions & {
+  /** Runs after saving a set and before `onSaved`. */
+  onCompleted: (setId: string) => Promise<void>;
+};
+
 /**
  * The form keeps what the user wrote in each pending set, also when they choose another one. A
  * completed set always opens with what was logged.
  */
 export function useSetLog(
   { id: exerciseId, sets }: WorkoutExercise,
-  { isSaving, onSavingChange, onSaved }: SetLogOptions,
+  { isSaving, onSavingChange, onSaved, onCompleted }: SetLogEvents,
 ) {
   const database = useSQLiteContext();
   const form = useSetsForm(toSetsInput(sets));
@@ -84,7 +88,7 @@ export function useSetLog(
     const { id } = sets[currentIndex];
     await runSave('save', async () => {
       await saveSet(database, { id, reps, weight });
-      await startRest(database, id);
+      await onCompleted(id);
       await onSaved();
       setChosenSetId(undefined);
     });
@@ -133,6 +137,8 @@ export function useSetLog(
   return {
     form,
     currentIndex,
+    /** False when the open set is only the next pending one. */
+    isSetChosen: chosenIndex !== -1,
     failedAction,
     editUnlessSaving,
     pressButton,
