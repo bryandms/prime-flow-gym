@@ -50,7 +50,8 @@ export function mergeSets({ previous, shown, unwrittenWeights, incoming }: Merge
       {
         savedId,
         reps: shownSet.reps === previousSet.reps ? incomingSet.reps : shownSet.reps,
-        duration: shownSet.duration,
+        duration:
+          shownSet.duration === previousSet.duration ? incomingSet.duration : shownSet.duration,
         weight: isWritten(shownSet) ? shownSet.weight : unwrittenWeight,
         weightUnit,
       },

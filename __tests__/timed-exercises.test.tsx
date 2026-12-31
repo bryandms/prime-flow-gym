@@ -1,10 +1,10 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
 import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
-import { account, startSupabaseServer } from '../test-support/supabase-server';
+import { account, serverPlannedSets, startSupabaseServer } from '../test-support/supabase-server';
 
 const INVALID_TIME = 'Escribe un tiempo entre 0:01 y 9:59:59.';
 
@@ -156,6 +156,28 @@ it('restores a removed timed exercise', async () => {
   ]);
 });
 
+it('keeps the time on the screen when a download arrives', async () => {
+  await openNewRoutine();
+  await addExercise('Plancha', [{ time: '100', weight: '10' }, { time: '45' }]);
+  await openExercise('Plancha, 2 series');
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 1'), '115');
+
+  const updatedAt = new Date(Date.now() + 1_000).toISOString();
+  for (const plannedSet of serverPlannedSets) {
+    Object.assign(plannedSet, { duration_seconds: 130, weight: 5, updated_at: updatedAt });
+  }
+  await returnToApp();
+
+  const mergedSets = [
+    ['1:15', '5'],
+    ['2:10', '5'],
+  ];
+  expect(plannedSets()).toEqual(mergedSets);
+  await press('Listo');
+  await openExercise('Plancha, 2 series');
+  expect(plannedSets()).toEqual(mergedSets);
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -176,6 +198,11 @@ async function reopenEditor() {
   await screen.unmount();
   await renderRouter('./app', { initialUrl: '/' });
   await openEditor();
+}
+
+async function returnToApp() {
+  await act(async () => leaveAndReturnToApp());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
 }
 
 async function signInOnAnotherDevice() {
