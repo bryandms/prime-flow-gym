@@ -1,14 +1,26 @@
+alter table gym.workouts add column deleted_at timestamptz;
+
 -- The date of the last correction, only in the sets corrected after their workout finished.
 alter table gym.workout_sets add column corrected_at timestamptz;
 
--- Only what a correction changes.
+-- Only what a deletion or a correction changes.
+grant update (updated_at, deleted_at) on gym.workouts to authenticated;
 grant update (reps, weight, completed_at, corrected_at, updated_at)
   on gym.workout_sets to authenticated;
+
+create policy "Change own workouts" on gym.workouts
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 create policy "Change own workout sets" on gym.workout_sets
   for update to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+create trigger limit_future_dates
+  before insert or update on gym.workouts
+  for each row execute function gym.limit_future_dates();
 
 -- A phone with its clock ahead would otherwise win over every later correction.
 create function gym.limit_future_corrections() returns trigger
@@ -27,10 +39,10 @@ create trigger limit_future_corrections
   before insert or update on gym.workout_sets
   for each row execute function gym.limit_future_corrections();
 
--- Like gym.push_changes_v4, but a set of a workout can also be corrected: the newest correction
--- wins. A set without one never replaces another, because it comes from a restored phone that
--- finished the same workout again. It has another name because the first one would ignore the
--- corrections without an error, and the app would take them as saved.
+-- Like gym.push_changes_v4, but a workout can also be deleted, which always wins, and its sets can be
+-- corrected: the newest correction of each one wins. A set without one never replaces another, because it comes from a restored phone that
+-- finished the same workout again. It has another name because the first one would ignore these
+-- changes without an error, and the app would take them as saved.
 create function gym.push_changes_v5(changes jsonb) returns void
 language plpgsql
 security invoker
@@ -93,9 +105,9 @@ begin
   where saved.deleted_at is null
     and (excluded.deleted_at is not null or excluded.updated_at > saved.updated_at);
 
-  insert into gym.workouts
-    (id, routine_id, routine_name, started_at, finished_at, created_at, updated_at)
-  select id, routine_id, routine_name, started_at, finished_at, created_at, updated_at
+  insert into gym.workouts as saved
+    (id, routine_id, routine_name, started_at, finished_at, created_at, updated_at, deleted_at)
+  select id, routine_id, routine_name, started_at, finished_at, created_at, updated_at, deleted_at
   from jsonb_to_recordset(changes -> 'workouts') as change (
     id uuid,
     routine_id uuid,
@@ -103,9 +115,13 @@ begin
     started_at timestamptz,
     finished_at timestamptz,
     created_at timestamptz,
-    updated_at timestamptz
+    updated_at timestamptz,
+    deleted_at timestamptz
   )
-  on conflict (id) do nothing;
+  on conflict (id) do update set
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at
+  where saved.deleted_at is null and excluded.deleted_at is not null;
 
   insert into gym.workout_exercises
     (id, workout_id, exercise_id, name, position, created_at, updated_at)
@@ -156,7 +172,7 @@ $$;
 revoke execute on function gym.push_changes_v5 (jsonb) from public;
 grant execute on function gym.push_changes_v5 (jsonb) to authenticated;
 
--- Like gym.pull_changes_v4, with the date of the corrections.
+-- Like gym.pull_changes_v4, with the dates of deletions and corrections.
 create function gym.pull_changes_v5(previous_cursor bigint) returns jsonb
 language sql
 stable
@@ -210,7 +226,8 @@ as $$
     'workouts', (
       select coalesce(jsonb_agg(workout), '[]')
       from (
-        select id, routine_id, routine_name, started_at, finished_at, created_at, updated_at
+        select id, routine_id, routine_name, started_at, finished_at, created_at, updated_at,
+          deleted_at
         from gym.workouts
         where server_seq > previous_cursor
       ) as workout

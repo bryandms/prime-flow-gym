@@ -58,6 +58,7 @@ const workout = {
   routine_name: 'Rutina A',
   started_at: '2026-01-01T10:00:00.000Z',
   finished_at: '2026-01-01T10:48:20.120Z',
+  deleted_at: null,
   ...dates,
 };
 const workoutExercise = {
@@ -824,7 +825,7 @@ it('keeps the newest correction of a set', async () => {
     ],
   });
 
-  const { cursor, workout_sets: savedSets } = await pullChanges(users.owner, 0);
+  const { workout_sets: savedSets } = await pullChanges(users.owner, 0);
   const correctionDates = {
     created_at: serverDates.created_at,
     updated_at: '2026-01-03T00:00:00+00:00',
@@ -844,16 +845,59 @@ it('keeps the newest correction of a set', async () => {
     ]),
   );
 
-  // The clock of a phone that is ahead does not win over every later correction.
-  const futureDate = '2100-01-01T00:00:00.000Z';
-  for (const reps of [6, 7]) {
-    await pushChanges(users.owner, {
-      ...noChanges,
-      workout_sets: [correct(completedSet, { reps }, futureDate)],
-    });
-  }
-  const { workout_sets: news } = await pullChanges(users.owner, cursor);
-  expect(news).toEqual([expect.objectContaining({ id: completedSet.id, reps: 7 })]);
+  // Otherwise, a phone with its clock ahead would win over every later correction.
+  await pushChanges(users.owner, {
+    ...noChanges,
+    workout_sets: [correct(completedSet, { reps: 7 }, '2100-01-01T00:00:00.000Z')],
+  });
+  expect(
+    await runSql(`
+      SELECT reps, corrected_at <= now() AS is_correction_limited, updated_at <= now() AS is_limited
+      FROM gym.workout_sets WHERE id = '${completedSet.id}'
+    `),
+  ).toEqual([{ reps: 7, is_correction_limited: true, is_limited: true }]);
+});
+
+it('keeps a workout deleted when a correction arrives', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  const { cursor } = await pullChanges(users.owner, 0);
+  // Older than the saved row: a deletion does not depend on its date.
+  const deletedAt = '2025-12-31T00:00:00.000Z';
+  const laterDate = '2026-01-03T00:00:00.000Z';
+
+  await pushChanges(users.owner, {
+    ...noChanges,
+    workouts: [{ ...workout, updated_at: deletedAt, deleted_at: deletedAt }],
+  });
+  await pushChanges(users.owner, {
+    ...noChanges,
+    workouts: [{ ...workout, updated_at: laterDate }],
+    workout_sets: [correct(completedSet, { reps: 9 }, laterDate)],
+  });
+
+  const news = await pullChanges(users.owner, cursor);
+  expect(news.workouts).toEqual([
+    {
+      ...workout,
+      ...serverDates,
+      started_at: '2026-01-01T10:00:00+00:00',
+      finished_at: '2026-01-01T10:48:20.12+00:00',
+      updated_at: '2025-12-31T00:00:00+00:00',
+      deleted_at: '2025-12-31T00:00:00+00:00',
+    },
+  ]);
+  expect(news.workout_sets).toEqual([expect.objectContaining({ id: completedSet.id, reps: 9 })]);
+
+  // One finished and deleted offline arrives already deleted.
+  const deletedOffline = { ...workout, id: '00000000-0000-4000-8000-000000000031' };
+  await pushChanges(users.owner, {
+    ...noChanges,
+    workouts: [{ ...deletedOffline, deleted_at: laterDate }],
+  });
+  const { workouts } = await pullChanges(users.owner, news.cursor);
+  expect(workouts).toEqual([
+    expect.objectContaining({ id: deletedOffline.id, deleted_at: '2026-01-03T00:00:00+00:00' }),
+  ]);
 });
 
 it('does not return the changes of another user', async () => {
