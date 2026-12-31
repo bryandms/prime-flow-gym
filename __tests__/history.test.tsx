@@ -149,6 +149,29 @@ it('shows a message when there are no workouts', async () => {
   expect(await screen.findByText('Aún no tienes entrenamientos.')).toBeOnTheScreen();
 });
 
+it('shows an error and a retry when the history cannot be loaded', async () => {
+  const loadError = 'No se pudo cargar tu historial.';
+  const nextPageError = 'No se pudieron cargar más entrenamientos.';
+  await openAppWithManyWorkouts();
+
+  hideWorkoutSets();
+  await openHistory();
+  expect(await screen.findByText(loadError)).toBeOnTheScreen();
+  restoreWorkoutSets();
+  await press('Reintentar');
+  expect(await screen.findByText('Rutina 45')).toBeOnTheScreen();
+  expect(screen.queryByText(loadError)).not.toBeOnTheScreen();
+
+  hideWorkoutSets();
+  await scrollTo(1_300);
+  expect(await screen.findByText(nextPageError)).toBeOnTheScreen();
+  expect(screen.getByText('Rutina 26')).toBeOnTheScreen();
+  restoreWorkoutSets();
+  await press('Reintentar');
+  expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
+  expect(screen.queryByText(nextPageError)).not.toBeOnTheScreen();
+});
+
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Crear rutina');
@@ -375,6 +398,14 @@ function distanceFromTop(rowContent: ScreenElement) {
     element = element.parent;
   }
   throw new Error('The element is not inside a list row.');
+}
+
+function hideWorkoutSets() {
+  runOnDatabase('ALTER TABLE workout_sets RENAME TO unreachable_sets');
+}
+
+function restoreWorkoutSets() {
+  runOnDatabase('ALTER TABLE unreachable_sets RENAME TO workout_sets');
 }
 
 async function press(name: string) {
