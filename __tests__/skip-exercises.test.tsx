@@ -97,6 +97,27 @@ it('does not skip without a reason', async () => {
   expect(exerciseLabels()).toEqual(['Press de banca, 1 serie, Pendiente']);
 });
 
+it('does not skip with notes of more than 500 characters', async () => {
+  const errorMessage = 'Escribe 500 caracteres como máximo.';
+  const longestNotes = 'a'.repeat(500);
+  await openWorkout([{ name: 'Press de banca', setCount: 1 }]);
+  await openExercise('Press de banca');
+  await press('Omitir');
+  await chooseReason('Equipo ocupado');
+  await fireEvent.changeText(notesInput(), `${longestNotes}a`);
+  await press('Omitir ejercicio');
+  expect(screen.getByText(errorMessage)).toBeOnTheScreen();
+  expect(readFromDatabase('SELECT * FROM workout_incidents')).toEqual([]);
+
+  await fireEvent.changeText(notesInput(), longestNotes);
+  expect(screen.queryByText(errorMessage)).not.toBeOnTheScreen();
+  await press('Omitir ejercicio');
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 serie, Omitido']);
+  expect(readFromDatabase('SELECT notes FROM workout_incidents')).toEqual([
+    { notes: longestNotes },
+  ]);
+});
+
 it('keeps the exercise pending when cancelling or when saving fails', async () => {
   const errorMessage = 'No se pudo omitir el ejercicio. Inténtalo de nuevo.';
   await openWorkout([{ name: 'Press de banca', setCount: 1 }]);
