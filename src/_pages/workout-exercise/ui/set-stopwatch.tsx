@@ -5,7 +5,7 @@ import { StopwatchDial } from '@/features/stopwatch';
 import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import type { LastResult } from '../api/list-last-results';
-import { describeValues } from '../model/describe-values';
+import { describeLastResult, describeValues } from '../model/describe-values';
 import { findSetValues } from '../model/find-set-values';
 
 type SetStopwatchProps = {
@@ -41,7 +41,7 @@ export function SetStopwatch({ workout, exercise, stopwatch, lastResults }: SetS
         {lastResult && (
           <Text style={styles.guide}>
             {`Última vez, serie ${index + 1}: `}
-            <Text style={styles.lastResult}>{describeValues(lastResult)}</Text>
+            <Text style={styles.lastResult}>{describeLastResult(lastResult)}</Text>
           </Text>
         )}
       </View>

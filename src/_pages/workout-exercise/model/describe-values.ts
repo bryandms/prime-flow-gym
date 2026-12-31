@@ -8,3 +8,9 @@ export function describeValues({ reps, duration, weight, weightUnit }: SetValues
   const resultLabel = hasResult ? describeResult({ reps, duration }) : 'Al fallo';
   return weight === null ? resultLabel : `${resultLabel} × ${formatWeight(weight)} ${weightUnit}`;
 }
+
+/** For example, "8 reps × 30 kg, al fallo". */
+export function describeLastResult(result: SetValues) {
+  const values = describeValues(result);
+  return result.isToFailure ? `${values}, al fallo` : values;
+}

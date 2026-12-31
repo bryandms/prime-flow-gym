@@ -1,8 +1,9 @@
-import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { returnToVersionWithoutFailure } from '../test-support/previous-versions';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
 import {
   account,
@@ -357,6 +358,137 @@ it('does not change a workout already started', async () => {
   ]);
 });
 
+it('shows sets to failure in the history and as last results', async () => {
+  await finishWorkoutToFailure();
+
+  const results = [
+    ['Fondos', '12 × 20 kg, fallo: 9 × 30 kg, fallo: 15 reps, 1 serie sin hacer'],
+    ['Plancha', 'fallo: 0:52 × 5 kg'],
+  ];
+  await openPastWorkout();
+  expect(exerciseResults()).toEqual(results);
+  await signInOnAnotherDevice();
+  await openPastWorkout();
+  expect(exerciseResults()).toEqual(results);
+
+  await press('Volver');
+  await press('Entrenar');
+  await press('Iniciar Rutina A');
+  await openExercise('Fondos');
+  expect(screen.getByText('Última vez: 12 reps × 20 kg')).toBeOnTheScreen();
+  await press('Completar serie 1');
+  expect(screen.getByText('Última vez: 9 reps × 30 kg, al fallo')).toBeOnTheScreen();
+  expect(repsInput()).toHaveDisplayValue('');
+  await fireEvent.changeText(repsInput(), '10');
+  await press('Completar serie 2');
+  expect(screen.getByText('Última vez: 15 reps, al fallo')).toBeOnTheScreen();
+  await press('Volver');
+  await openExercise('Plancha');
+  expect(screen.getByText('Última vez: 0:52 × 5 kg, al fallo')).toBeOnTheScreen();
+  await press('Volver');
+  await finishWithPendingSets();
+
+  await openEditor();
+  await openExercise('Plancha, 1 serie');
+  await mark(1, false);
+  await fireEvent.changeText(resultInput(1), '100');
+  await press('Listo');
+  await startWorkout();
+  await openExercise('Plancha');
+  await press('Iniciar serie 1');
+  expect(screen.getByText('0:52 × 5 kg, al fallo')).toBeOnTheScreen();
+});
+
+it('corrects the result of a set to failure, or marks it as not done', async () => {
+  await finishWorkoutToFailure();
+  await openPastWorkout();
+
+  await openCorrection('Fondos');
+  expect(screen.queryByRole('switch')).not.toBeOnTheScreen();
+  expect(screen.queryByText(TO_FAILURE)).not.toBeOnTheScreen();
+  expect(resultInput(2)).toHaveDisplayValue('9');
+  await fireEvent.changeText(resultInput(2), '');
+  await press('Listo');
+  expect(screen.getByText(INVALID_REPS)).toBeOnTheScreen();
+  await fireEvent.changeText(resultInput(2), '11');
+  await fireEvent.changeText(resultInput(3), '');
+  await fireEvent.changeText(resultInput(4), '6');
+  await press('Listo');
+
+  await openCorrection('Plancha');
+  await fireEvent.changeText(resultInput(1), '');
+  await fireEvent.changeText(weightInput(1), '');
+  await press('Listo');
+
+  const results = [
+    ['Fondos', '12 × 20 kg, fallo: 11 × 30 kg, fallo: 6 reps, 1 serie sin hacer'],
+    ['Plancha', 'Sin hacer'],
+  ];
+  expect(exerciseResults()).toEqual(results);
+  await signInOnAnotherDevice();
+  await openPastWorkout();
+  expect(exerciseResults()).toEqual(results);
+  await openCorrection('Plancha');
+  await fireEvent.changeText(resultInput(1), '48');
+  await press('Listo');
+  expect(exerciseResults()[1]).toEqual(['Plancha', 'fallo: 0:48']);
+});
+
+it('keeps routines, workouts and pending changes when updating from the previous version', async () => {
+  await openNewRoutine();
+  await addExercise('Fondos', 'Repeticiones', [
+    ['12', '5'],
+    ['10', ''],
+  ]);
+  await addExercise('Plancha', 'Tiempo', [['100', '']]);
+  const recoverConnection = await goOffline();
+  await startWorkout();
+  await openExercise('Fondos');
+  await fireEvent.changeText(repsInput(), '11');
+  await press('Completar serie 1');
+  await press('Volver');
+  await finishWithPendingSets();
+  await press('Iniciar Rutina A');
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  await screen.unmount();
+  returnToVersionWithoutFailure();
+
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Continuar entrenamiento');
+  await openExercise('Fondos');
+  expect(setLabels()).toEqual(['Serie 1, 12 reps × 5 kg, Hecha', 'Serie 2, 10 reps, Ahora']);
+  await press('Completar serie 2');
+  await press('Volver');
+  await press('Volver');
+  await openEditor();
+  await openExercise('Plancha, 1 serie');
+  expect(shownSets()).toEqual([['1:00', '']]);
+  await press('Volver');
+  await openExercise('Fondos, 2 series');
+  expect(shownSets()).toEqual([
+    ['12', '5'],
+    ['10', ''],
+  ]);
+  await mark(2);
+  await press('Listo');
+  await press('Volver');
+  await openPastWorkout();
+  expect(exerciseResults()).toEqual([
+    ['Fondos', '11 × 5 kg, 1 serie sin hacer'],
+    ['Plancha', 'Sin hacer'],
+  ]);
+
+  await recoverConnection();
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(3));
+  expect(serverWorkoutSets[0]).toMatchObject({ planned_reps: 12, is_to_failure: false, reps: 11 });
+  expect(serverPlannedSets.map(({ reps, is_to_failure }) => [reps, is_to_failure])).toEqual([
+    [12, false],
+    [null, true],
+    [null, false],
+  ]);
+});
+
 /** Leaves the editor of the routine open. */
 async function openNewRoutine() {
   await renderRouter('./app', { initialUrl: '/' });
@@ -398,6 +530,42 @@ async function finishWithPendingSets() {
   await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
   await screen.findByRole('header', { name: 'Rutina A terminada' });
   await press('Listo');
+}
+
+/** One finished workout with a set of each kind, and a last one that was not done. */
+async function finishWorkoutToFailure() {
+  await openNewRoutine();
+  await addExercise('Fondos', 'Repeticiones', [
+    ['12', '20'],
+    [TO_FAILURE, '30'],
+    [TO_FAILURE, ''],
+    [TO_FAILURE, ''],
+  ]);
+  await addExercise('Plancha', 'Tiempo', [[TO_FAILURE, '5']]);
+  await startWorkout();
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  await fireEvent.changeText(repsInput(), '9');
+  await press('Completar serie 2');
+  await fireEvent.changeText(repsInput(), '15');
+  await press('Completar serie 3');
+  await press('Volver');
+  await openExercise('Plancha');
+  await fireEvent.changeText(timeInput(), '52');
+  await press('Completar serie 1');
+  await press('Volver');
+  await finishWithPendingSets();
+}
+
+async function openPastWorkout() {
+  await press('Historial');
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, / }));
+  await screen.findByRole('header', { name: 'Rutina A' });
+}
+
+async function openCorrection(name: string) {
+  await press(`Corregir ${name}`);
+  await screen.findByRole('header', { name });
 }
 
 /** Returns how to recover the connection. */
@@ -493,6 +661,15 @@ function weightInput(position: number) {
 /** The position, values and status of each set of the open workout, from top to bottom. */
 function setLabels() {
   return screen.getAllByLabelText(/^Serie \d+, /).map((set) => set.props.accessibilityLabel);
+}
+
+/** The name of each exercise of the open workout with what was done, from top to bottom. */
+function exerciseResults() {
+  return screen.getAllByTestId('exercise-result').map((exercise) =>
+    within(exercise)
+      .getAllByText(/./)
+      .map((text) => text.props.children),
+  );
 }
 
 function repsInput() {

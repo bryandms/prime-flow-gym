@@ -3,12 +3,12 @@ import { StyleSheet, Text } from 'react-native';
 import { colors, fonts, fontSizes } from '@/shared/ui';
 
 import type { LastResult } from '../api/list-last-results';
-import { describeValues } from '../model/describe-values';
+import { describeLastResult } from '../model/describe-values';
 
 export function LastResultLabel({ result }: { result: LastResult }) {
   return (
     <Text style={styles.label}>
-      Última vez: <Text style={styles.values}>{describeValues(result)}</Text>
+      Última vez: <Text style={styles.values}>{describeLastResult(result)}</Text>
     </Text>
   );
 }
