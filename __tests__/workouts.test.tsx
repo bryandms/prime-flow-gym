@@ -92,7 +92,7 @@ it('does not offer to start another workout while one is in progress', async () 
   await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
 
   expect(
-    await screen.findByText('Finaliza este entrenamiento para iniciar otro.'),
+    await screen.findByText('Finaliza o descarta este entrenamiento para iniciar otro.'),
   ).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /^Iniciar/ })).not.toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
@@ -309,7 +309,13 @@ it('completes the sets of an exercise in any order', async () => {
   );
 
   await chooseSet(3);
-  expect(setLabels()[0]).toBe('Serie 1, 12 reps, Ahora');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps, Pendiente',
+    'Serie 2, 10 reps, Hecha',
+    'Serie 3, 7 reps, Hecha',
+  ]);
+  expect(setValues()).toMatchObject({ reps: '7' });
+  await chooseSet(1);
   expect(setValues()).toMatchObject({ reps: '11' });
 });
 
@@ -1484,6 +1490,7 @@ function returnToVersionWithoutBackup() {
     DELETE FROM outbox WHERE table_name IN ('workouts', 'workout_exercises', 'workout_sets');
     ALTER TABLE workouts DROP COLUMN deleted_at;
     ALTER TABLE workout_sets DROP COLUMN corrected_at;
+    ALTER TABLE workout_sets DROP COLUMN is_extra;
     PRAGMA user_version = 10;
   `);
 }

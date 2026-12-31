@@ -75,7 +75,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Push: idempotent batch RPC, parents before children, with a per-user lock. Pull: rows with `server_seq` above the local cursor. A trigger assigns `server_seq` while holding that lock, or a batch could be skipped for ever.
 - Conflicts: last `updated_at` wins per row; deletes always win; the server caps future timestamps. On the phone, a row without an outbox entry takes the version of the server.
 - `workout_sets.corrected_at` marks a correction. Only corrections replace a set on the server, and the newest one wins, so a restored device that finishes the same workout again overwrites nothing. A set that was not done keeps its row, with empty results.
-- Workouts (`workouts`, `workout_exercises`, `workout_sets`) sync when finished, not while in progress.
+- Workouts (`workouts`, `workout_exercises`, `workout_sets`) sync when finished, not while in progress. That is why discarding one, or removing one of its extra sets, deletes the rows. `workout_sets.is_extra` marks those sets only on the phone: Supabase and the history cannot tell them apart.
 - Timers persist timestamps, never a counter.
 
 ## Security

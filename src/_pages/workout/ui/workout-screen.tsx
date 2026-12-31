@@ -1,11 +1,19 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ElapsedTime, PlatesBar, WorkoutLoadError, useWorkout } from '@/entities/workout';
+import {
+  DeletedWorkoutMessage,
+  ElapsedTime,
+  PlatesBar,
+  WorkoutLoadError,
+  useWorkout,
+} from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
+import { DiscardWorkout } from './discard-workout';
 import { ExerciseRow } from './exercise-row';
 
 export function WorkoutScreen() {
@@ -13,16 +21,28 @@ export function WorkoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
+  const isReading = useRef(false);
+
+  // On returning from an exercise, the screen may not have read yet a set that was just added.
+  async function finishLatestVersion() {
+    if (isReading.current) return;
+
+    isReading.current = true;
+    const latestWorkout = await loadWorkout();
+    isReading.current = false;
+    if (latestWorkout) workoutFinish.finishOrAsk(latestWorkout);
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
       <ScreenHeader
         title={workout?.routineName ?? ''}
-        action={workout && <ElapsedTime workout={workout} />}
+        action={workout && !workout.deletedAt && <ElapsedTime workout={workout} />}
         onBack={() => router.back()}
       />
       {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
-      {workout && (
+      {workout?.deletedAt && <DeletedWorkoutMessage />}
+      {workout && !workout.deletedAt && (
         <>
           <ScrollView contentContainerStyle={styles.content}>
             <PlatesBar workout={workout} />
@@ -48,13 +68,14 @@ export function WorkoutScreen() {
                 />
               ))}
             </View>
+            {workout.finishedAt === null && <DiscardWorkout workoutId={workout.id} />}
           </ScrollView>
           <FinishError workoutFinish={workoutFinish} />
           <Button
             label="Finalizar entrenamiento"
             isLoading={workoutFinish.isFinishing}
             variant="secondary"
-            onPress={() => workoutFinish.finishOrAsk(workout)}
+            onPress={finishLatestVersion}
           />
           <FinishPanel workout={workout} workoutFinish={workoutFinish} />
         </>

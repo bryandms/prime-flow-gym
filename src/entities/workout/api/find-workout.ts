@@ -13,6 +13,8 @@ export type WorkoutSet = {
   reps: number | null;
   weight: number | null;
   completedAt: string | null;
+  /** Added during the workout, on this device. */
+  isExtra: boolean;
 };
 
 export type WorkoutExercise = { id: string; name: string; sets: WorkoutSet[] };

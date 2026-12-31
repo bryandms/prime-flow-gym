@@ -5,25 +5,29 @@ import type { WorkoutSet } from '@/entities/workout';
 import { colors, fonts, fontSizes, opacities, radii, spacing } from '@/shared/ui';
 
 import { describeValues } from '../model/describe-values';
+import { findSetValues } from '../model/find-set-values';
 
 type SetRowProps = {
   position: number;
   set: WorkoutSet;
   isCurrent: boolean;
+  /** A pending set can always be opened. */
+  canCorrect: boolean;
   onPress: () => void;
 };
 
-export function SetRow({ position, set, isCurrent, onPress }: SetRowProps) {
-  const values = describeSet(set);
+export function SetRow({ position, set, isCurrent, canCorrect, onPress }: SetRowProps) {
+  const values = describeValues(findSetValues(set));
   const isCompleted = set.completedAt !== null;
+  const isDisabled = isCompleted && !canCorrect;
   const status = isCompleted ? 'Hecha' : isCurrent ? 'Ahora' : 'Pendiente';
 
   return (
     <Pressable
       accessibilityLabel={`Serie ${position}, ${values}, ${status}`}
       accessibilityRole="button"
-      accessibilityState={{ disabled: isCompleted }}
-      disabled={isCompleted}
+      accessibilityState={{ disabled: isDisabled }}
+      disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -49,13 +53,6 @@ export function SetRow({ position, set, isCurrent, onPress }: SetRowProps) {
       {isCompleted && <Lucide color={colors.text} name="check" size={20} />}
     </Pressable>
   );
-}
-
-/** What was done in a completed set, or what is planned for the others. */
-function describeSet({ plannedReps, plannedWeight, weightUnit, ...done }: WorkoutSet) {
-  return done.completedAt === null
-    ? describeValues({ reps: plannedReps, weight: plannedWeight, weightUnit })
-    : describeValues({ reps: done.reps, weight: done.weight, weightUnit });
 }
 
 const styles = StyleSheet.create({

@@ -22,18 +22,24 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const router = useRouter();
   const isKeyboardOpen = useIsKeyboardOpen();
   const { name, sets } = exercise;
+  const isInProgress = workout.finishedAt === null;
   const doneCount = countDoneExercises(workout.exercises);
   const {
     form,
     currentIndex,
-    hasSaveFailed,
+    failedAction,
     editUnlessSaving,
-    pressMainButton,
+    pressButton,
     chooseSet,
-    completeCurrentSet,
+    saveCurrentSet,
+    markCurrentSetAsNotDone,
+    addExtraSet,
+    removeCurrentSet,
   } = useSetLog(exercise, options);
-  const lastResults = useLastResults(exercise.id);
-  const lastResult = lastResults.find(({ setId }) => setId === sets[currentIndex]?.id);
+  const currentSet = currentIndex === -1 ? undefined : sets[currentIndex];
+  const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
+  const lastResults = useLastResults(exercise);
+  const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
@@ -58,36 +64,72 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
               position={index + 1}
               set={set}
               isCurrent={index === currentIndex}
+              canCorrect={isInProgress}
               onPress={() => editUnlessSaving(() => chooseSet(index))}
             />
           ))}
+          {isInProgress && (
+            <>
+              {failedAction === 'add' && (
+                <ErrorMessage
+                  message="No se pudo agregar la serie. Inténtalo de nuevo."
+                  style={styles.error}
+                />
+              )}
+              <View style={styles.addButton}>
+                <Button
+                  label="Agregar serie"
+                  icon="plus"
+                  variant="link"
+                  onPress={() => pressButton(addExtraSet)}
+                />
+              </View>
+            </>
+          )}
         </View>
       </ScrollView>
-      {currentIndex === -1 ? (
-        <Button
-          label="Elegir otro ejercicio"
-          onPress={() => pressMainButton(() => router.back())}
-        />
+      {!currentSet ? (
+        <Button label="Elegir otro ejercicio" onPress={() => pressButton(() => router.back())} />
       ) : (
         <>
           {lastResult && <LastResultLabel result={lastResult} />}
           <SetFields
-            key={currentIndex}
+            key={currentSet.id}
             form={form}
             index={currentIndex}
             onEdit={editUnlessSaving}
           />
-          {hasSaveFailed && (
+          {failedAction === 'save' && (
             <ErrorMessage
               message="No se pudo guardar la serie. Inténtalo de nuevo."
-              style={styles.saveError}
+              style={styles.error}
+            />
+          )}
+          {failedAction === 'remove' && (
+            <ErrorMessage
+              message="No se pudo quitar la serie. Inténtalo de nuevo."
+              style={styles.error}
             />
           )}
           <Button
-            label={`Completar serie ${currentIndex + 1}`}
+            label={isCompleted ? 'Guardar corrección' : `Completar serie ${currentIndex + 1}`}
             isLoading={options.isSaving}
-            onPress={() => pressMainButton(completeCurrentSet)}
+            onPress={() => pressButton(saveCurrentSet)}
           />
+          {isCompleted && (
+            <Button
+              label="Marcar como no hecha"
+              variant="plain"
+              onPress={() => pressButton(markCurrentSetAsNotDone)}
+            />
+          )}
+          {isInProgress && !isCompleted && currentSet.isExtra && (
+            <Button
+              label="Quitar serie"
+              variant="plain"
+              onPress={() => pressButton(removeCurrentSet)}
+            />
+          )}
         </>
       )}
     </KeyboardAvoidingView>
@@ -105,12 +147,16 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.medium,
   },
+  addButton: {
+    alignItems: 'flex-start',
+    paddingHorizontal: spacing.small,
+  },
   doneCount: {
     color: colors.mutedText,
     fontFamily: fonts.body,
     fontSize: fontSizes.small,
   },
-  saveError: {
+  error: {
     textAlign: 'center',
   },
   title: {

@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 12;
+const DATABASE_VERSION = 13;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -37,6 +37,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await addWorkoutChangeDates(database);
       await restartDownloads(database);
     }
+    if (currentVersion < 13) await addExtraSetMark(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -256,4 +257,11 @@ function addWorkoutChangeDates(database: SQLiteDatabase) {
     ALTER TABLE workouts ADD COLUMN deleted_at TEXT;
     ALTER TABLE workout_sets ADD COLUMN corrected_at TEXT;
   `);
+}
+
+// Only for a workout in progress, where an extra set can be removed. It is not synced.
+function addExtraSetMark(database: SQLiteDatabase) {
+  return database.execAsync(
+    'ALTER TABLE workout_sets ADD COLUMN is_extra INTEGER NOT NULL DEFAULT 0',
+  );
 }

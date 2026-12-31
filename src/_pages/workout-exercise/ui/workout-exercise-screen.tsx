@@ -3,7 +3,13 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ElapsedTime, WorkoutLoadError, useWorkout, type Workout } from '@/entities/workout';
+import {
+  DeletedWorkoutMessage,
+  ElapsedTime,
+  WorkoutLoadError,
+  useWorkout,
+  type Workout,
+} from '@/entities/workout';
 import { FinishError, FinishPanel, useWorkoutFinish } from '@/features/finish-workout';
 import { Button, ScreenHeader, colors, spacing } from '@/shared/ui';
 
@@ -18,7 +24,10 @@ export function WorkoutExerciseScreen() {
   const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
   const [isSavingSet, setIsSavingSet] = useState(false);
-  const exercise = workout?.exercises.find((candidate) => candidate.id === workoutExerciseId);
+  const availableWorkout = workout?.deletedAt ? undefined : workout;
+  const exercise = availableWorkout?.exercises.find(
+    (candidate) => candidate.id === workoutExerciseId,
+  );
 
   // Until the set is saved, the workout still shows it as pending.
   function finishUnlessSaving(loadedWorkout: Workout) {
@@ -30,14 +39,14 @@ export function WorkoutExerciseScreen() {
       <ScreenHeader
         title="Ejercicios"
         action={
-          workout && (
+          availableWorkout && (
             <View style={styles.actions}>
-              <ElapsedTime workout={workout} />
+              <ElapsedTime workout={availableWorkout} />
               <Button
                 label="Finalizar"
                 isLoading={workoutFinish.isFinishing}
                 variant="compactSecondary"
-                onPress={() => finishUnlessSaving(workout)}
+                onPress={() => finishUnlessSaving(availableWorkout)}
               />
             </View>
           )
@@ -46,16 +55,19 @@ export function WorkoutExerciseScreen() {
       />
       <FinishError workoutFinish={workoutFinish} />
       {hasLoadError && <WorkoutLoadError onRetry={loadWorkout} />}
-      {workout && exercise && (
+      {workout?.deletedAt && <DeletedWorkoutMessage />}
+      {availableWorkout && exercise && (
         <SetLog
-          workout={workout}
+          // Starts again if another device finished it, because its sets cannot change any more.
+          key={availableWorkout.finishedAt}
+          workout={availableWorkout}
           exercise={exercise}
           isSaving={isSavingSet}
           onSavingChange={setIsSavingSet}
           onSaved={loadWorkout}
         />
       )}
-      {workout && <FinishPanel workout={workout} workoutFinish={workoutFinish} />}
+      {availableWorkout && <FinishPanel workout={availableWorkout} workoutFinish={workoutFinish} />}
     </SafeAreaView>
   );
 }
