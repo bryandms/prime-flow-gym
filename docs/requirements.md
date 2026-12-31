@@ -59,7 +59,9 @@ Types and what each set configures:
 - Rest starts automatically when a set is completed, also the last one of an exercise, but not the last pending one of the workout. Correcting a set neither starts nor restarts it.
 - Completing another set replaces the rest with the one of its exercise, or ends it if that exercise has none. Removing the last pending set of the workout ends it too.
 - During rest: add or remove 15 s, restart or skip. These changes are temporary and never modify the routine.
-- At 0:00 the screen says that the rest ended, until the user continues or completes another set. A sound comes in another story ([#46](https://github.com/bryandms/prime-flow-gym/issues/46)).
+- At 0:00 the screen says that the rest ended, until the user continues or completes another set.
+- At 0:00 the phone sounds once, also without internet, with the app closed or with the phone locked. It is the default notification sound, so it respects silent mode and Do Not Disturb. Outside the app a notification appears too, with the name of the exercise, until the user continues or completes another set. With the app open there is only the sound.
+- The permission for notifications is asked for once, when the first rest starts. Without it, the rest works the same without sound, and no message is shown. It can be allowed later in the Android settings.
 - It stays correct in the background, after reopening the app, and when switching to another exercise.
 
 ## 6. Exercise stopwatch

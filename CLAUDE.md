@@ -77,6 +77,8 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - `workout_sets.corrected_at` marks a correction. Only corrections replace a set on the server, and the newest one wins, so a restored device that finishes the same workout again overwrites nothing. A set that was not done keeps its row, with empty results.
 - Workouts (`workouts`, `workout_exercises`, `workout_sets`) sync when finished, not while in progress. That is why discarding one, or removing one of its extra sets, deletes the rows. `workout_sets.is_extra` marks those sets only on the phone: Supabase and the history cannot tell them apart.
 - Timers persist timestamps, never a counter. The rest is only on the phone: `workouts.rest_ends_at` is its end and `rest_exercise_id` the exercise that rests, and `workout_exercises.rest_seconds` is the copy of its rest time.
+- Every change that can move or end the rest calls `updateRestAlert` (`entities/workout`) after its transaction. It reads the saved rest and schedules the sound again, or cancels it. It uses the calls of `expo-notifications` for all notifications, because the app has no others: a new kind of notification must change that.
+- The notification channel is created right before asking for the permission, and its existence means that the app already asked: on Android 13, the permission looks denied before asking too.
 
 ## Security
 
