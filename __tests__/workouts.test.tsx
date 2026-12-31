@@ -1320,6 +1320,32 @@ it('skips workouts where the exercise was not done', async () => {
   expect(await screen.findByText('Última vez: 13 reps')).toBeOnTheScreen();
 });
 
+it('shows nothing when the set has no previous result', async () => {
+  await openAppWithRoutine('Rutina A', [benchPress]);
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(screen.queryByText(/^Última vez/)).not.toBeOnTheScreen();
+  await completeSet(1);
+  await completeSet(2);
+  await returnToExercises();
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+  await completeSet(1, { reps: '11' });
+  await returnToExercises();
+  await finishWithPendingExercises();
+  await press('Listo');
+
+  await startWorkout('Rutina A');
+  await openExercise('Press de banca');
+
+  expect(await screen.findByText('Última vez: 11 reps × 20 kg')).toBeOnTheScreen();
+  await chooseSet(2);
+  expect(screen.queryByText(/^Última vez/)).not.toBeOnTheScreen();
+});
+
 /** Leaves the device as the version without workouts did, with a routine already backed up. */
 function startWithPreviousVersion() {
   const date = '2026-01-01T00:00:00.000Z';
