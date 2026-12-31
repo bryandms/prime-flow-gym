@@ -1,6 +1,6 @@
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
   readFromDatabase,
@@ -8,6 +8,7 @@ import {
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import { listScheduledAlerts, startWithNotifications } from '../test-support/notifications';
+import { returnToVersionWithoutIncidents } from '../test-support/previous-versions';
 import { readWorkoutSets } from '../test-support/read-workout-sets';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
 import {
@@ -414,6 +415,62 @@ it('takes the skipped exercises of the server on a restored device', async () =>
   expect(serverWorkoutIncidents).toHaveLength(1);
   // Nothing is left to upload.
   expect(readFromDatabase('SELECT * FROM outbox')).toEqual([]);
+});
+
+it('keeps workouts and pending changes when updating from the previous version', async () => {
+  await openWorkout([
+    { name: 'Press de banca', setCount: 2 },
+    { name: 'Fondos', setCount: 1 },
+  ]);
+  await openExercise('Press de banca');
+  await skipOpenExercise('Equipo ocupado', 'Mucha gente');
+  await finishWithPendingExercises();
+  await press('Listo');
+  // Downloads its own changes, so the next download does not bring them again.
+  await act(async () => leaveAndReturnToApp());
+  await wait(1);
+  const recoverConnection = await goOffline();
+  await startWorkout();
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  await press('Volver');
+  await finishWithPendingExercises();
+  await press('Listo');
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await screen.unmount();
+  returnToVersionWithoutIncidents();
+
+  await reopenWorkout();
+  expect(exerciseLabels()).toEqual([
+    'Press de banca, 1 de 2 series, En curso',
+    'Fondos, 1 serie, Pendiente',
+  ]);
+  await openExercise('Press de banca');
+  await skipOpenExercise('Otro motivo');
+  expect(serverWorkouts).toHaveLength(1);
+  await recoverConnection();
+  await waitFor(() => expect(serverWorkouts).toHaveLength(2));
+  expect(exerciseLabels()[0]).toBe('Press de banca, 1 de 2 series, Omitido');
+
+  await finishWithPendingExercises();
+  await press('Listo');
+  await waitFor(() => expect(serverWorkouts).toHaveLength(3));
+  expect(serverWorkoutIncidents.map(({ reason }) => reason)).toEqual(['equipment_busy', 'other']);
+  await press('Historial');
+  await openPastWorkout(1);
+  expect(exerciseResults()).toEqual([
+    ['Press de banca', 'Sin hacer'],
+    ['Fondos', '12 × 20 kg'],
+  ]);
+  await press('Volver');
+  // The previous version downloaded this workout without its incident.
+  await openPastWorkout(2);
+  expect(exerciseResults()).toEqual([
+    ['Press de banca', 'Omitido: equipo ocupado', 'Mucha gente'],
+    ['Fondos', 'Sin hacer'],
+  ]);
 });
 
 type ExerciseValues = {
