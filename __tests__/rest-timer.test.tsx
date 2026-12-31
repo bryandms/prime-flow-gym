@@ -176,6 +176,35 @@ it('skips the rest', async () => {
   expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
 });
 
+it('ignores the second press of a double press when skipping the rest in the list', async () => {
+  const exerciseLabel = 'Press de banca, 1 de 2 series, En curso';
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 2 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await press('Volver');
+
+  await tap('Saltar descanso');
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
+  // The list takes the place of the rest, so the second press can fall on any of these.
+  await tap('Descartar entrenamiento');
+  await tap('Finalizar entrenamiento');
+  await tap(exerciseLabel);
+  await wait(1);
+
+  expect(screen.queryByText('¿Descartar este entrenamiento?')).not.toBeOnTheScreen();
+  expect(screen.queryByText('¿Finalizar con ejercicios pendientes?')).not.toBeOnTheScreen();
+  expect(screen.getByRole('header', { name: 'Elige un ejercicio' })).toBeOnTheScreen();
+
+  await press('Descartar entrenamiento');
+  expect(screen.getByText('¿Descartar este entrenamiento?')).toBeOnTheScreen();
+  await press('Seguir entrenando');
+  await press('Finalizar entrenamiento');
+  expect(screen.getByText('¿Finalizar con ejercicios pendientes?')).toBeOnTheScreen();
+  await press('Seguir entrenando');
+  await press(exerciseLabel);
+  expect(screen.getByRole('header', { name: 'Press de banca' })).toBeOnTheScreen();
+});
+
 it('keeps the rest when choosing another set or exercise', async () => {
   await openWorkout([
     { name: 'Press de banca', rest: '1:30', setCount: 3 },
