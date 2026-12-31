@@ -113,9 +113,10 @@ export function SetsForm({
   }
 
   function equalizeSets() {
-    const [{ reps, weight, weightUnit }, ...otherSets] = getValues('sets');
+    const [{ reps, duration, weight, weightUnit }, ...otherSets] = getValues('sets');
     otherSets.forEach((_set, index) => {
       setValue(`sets.${index + 1}.reps`, reps, { shouldValidate: isSubmitted });
+      setValue(`sets.${index + 1}.duration`, duration, { shouldValidate: isSubmitted });
       setValue(`sets.${index + 1}.weight`, weight, { shouldValidate: isSubmitted });
       setValue(`sets.${index + 1}.weightUnit`, weightUnit);
     });

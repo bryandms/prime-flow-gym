@@ -114,6 +114,32 @@ it('does not save an invalid time', async () => {
   expectOnlyDuration('9:59:59');
 });
 
+it('changes the time of a saved exercise', async () => {
+  await openNewRoutine();
+  await addExercise('Plancha', [{ time: '100', weight: '10' }, { time: '45' }]);
+
+  await openExercise('Plancha, 2 series');
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 2'), '50');
+  await press('Listo');
+  await openExercise('Plancha, 2 series');
+  expect(plannedSets()).toEqual([
+    ['1:00', '10'],
+    ['0:50', ''],
+  ]);
+
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 1'), '115');
+  await press('Igualar todas');
+  await press('Listo');
+
+  await signInOnAnotherDevice();
+  await openEditor();
+  await openExercise('Plancha, 2 series');
+  expect(plannedSets()).toEqual([
+    ['1:15', '10'],
+    ['1:15', '10'],
+  ]);
+});
+
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
 
 /** Leaves the editor of the routine open. */
@@ -144,6 +170,12 @@ async function signInOnAnotherDevice() {
   await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
   await press('Entrar');
+}
+
+async function addExercise(name: string, sets: SetValues[]) {
+  await openNewExercise(name, 'Tiempo');
+  await writePlannedSets(sets);
+  await press('Listo');
 }
 
 /** Leaves its sets open. */
