@@ -7,10 +7,12 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
+import { returnToVersionWithoutTypes } from '../test-support/previous-versions';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
 import {
   account,
   loseConnection,
+  serverExercises,
   serverPlannedSets,
   serverWorkoutExercises,
   serverWorkoutSets,
@@ -414,6 +416,55 @@ it('corrects the time of a past set, or marks it as not done', async () => {
   await signInOnAnotherDevice();
   await openPastWorkout();
   expect(exerciseResults()).toEqual(results);
+});
+
+it('keeps routines, workouts and pending changes when updating from the previous version', async () => {
+  await openNewRoutine();
+  await openNewExercise('Fondos', 'Repeticiones');
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '12');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '5');
+  await press('Agregar serie');
+  await press('Listo');
+  const recoverConnection = await goOffline();
+  await startWorkout();
+  await openExercise('Fondos');
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, toca para escribir'), '11');
+  await press('Completar serie 1');
+  await press('Volver');
+  await finishWithPendingSets();
+  await press('Iniciar Rutina A');
+  await openExercise('Fondos');
+  await press('Completar serie 1');
+  await screen.unmount();
+  returnToVersionWithoutTypes();
+
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Continuar entrenamiento');
+  await openExercise('Fondos');
+  expect(setLabels()).toEqual(['Serie 1, 12 reps × 5 kg, Hecha', 'Serie 2, 12 reps × 5 kg, Ahora']);
+  await press('Completar serie 2');
+  await press('Volver');
+  await press('Volver');
+  await openEditor();
+  await openExercise('Fondos, 2 series');
+  expect(fieldLabels()[0]).toBe('Repeticiones, serie 1');
+  expect(screen.getByLabelText('Repeticiones, serie 2')).toHaveDisplayValue('12');
+  await press('Volver');
+  await addExercise('Plancha', [{ time: '100' }]);
+  await openExercise('Plancha, 1 serie');
+  expect(shownSets()).toEqual([['1:00', '']]);
+  await press('Volver');
+  await press('Volver');
+  await openPastWorkout();
+  expect(exerciseResults()).toEqual([['Fondos', '11 × 5 kg, 1 serie sin hacer']]);
+
+  await recoverConnection();
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(2));
+  expect(serverWorkoutSets[0]).toMatchObject({ planned_reps: 12, reps: 11, weight: 5 });
+  expect(serverExercises.map(({ name, type }) => [name, type])).toEqual([
+    ['Fondos', 'reps'],
+    ['Plancha', 'time'],
+  ]);
 });
 
 type TypeLabel = 'Repeticiones' | 'Tiempo' | 'Cardio';
