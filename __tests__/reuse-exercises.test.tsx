@@ -27,6 +27,7 @@ import {
 const ALREADY_IN_ROUTINE = 'Este ejercicio ya está en la rutina.';
 const NO_EXERCISES = 'Todavía no tienes ejercicios guardados.';
 const NO_MATCHES = 'Ningún ejercicio coincide con la búsqueda.';
+const RECOVERY_ERROR = 'No se pudieron recuperar tus ejercicios.';
 const RECOVERY_PROGRESS = 'Recuperando tus ejercicios…';
 
 const backedUpExercise = {
@@ -461,6 +462,41 @@ it('shows that the exercises are being recovered', async () => {
   await wait(1);
   expect(screen.getByText(NO_MATCHES)).toBeOnTheScreen();
   expect(screen.queryByText(RECOVERY_PROGRESS)).not.toBeOnTheScreen();
+});
+
+it('shows an error and a retry when the exercises cannot be recovered', async () => {
+  const recoverRequests = loseConnection();
+  await openApp();
+  await createRoutine('Rutina A');
+  await openList();
+
+  expect(screen.getByText(RECOVERY_ERROR)).toBeOnTheScreen();
+  expect(screen.queryByText(NO_EXERCISES)).not.toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Crear ejercicio nuevo' })).toBeOnTheScreen();
+
+  recoverRequests();
+  serverExercises.push({ ...backedUpExercise });
+  await press('Reintentar');
+  expect(listedExercises()).toEqual([['Press de banca', 'Repeticiones']]);
+  expect(screen.queryByText(RECOVERY_ERROR)).not.toBeOnTheScreen();
+
+  await screen.unmount();
+  runOnDatabase('DELETE FROM recoveries');
+  const recoverRequestsAgain = loseConnection();
+  await openApp();
+  await openEditor('Rutina A');
+  await openList();
+  expect(listedExercises()).toEqual([['Press de banca', 'Repeticiones']]);
+  expect(screen.getByText(RECOVERY_ERROR)).toBeOnTheScreen();
+  await search('remo');
+  expect(screen.getByText(NO_MATCHES)).toBeOnTheScreen();
+  expect(screen.getByText(RECOVERY_ERROR)).toBeOnTheScreen();
+
+  recoverRequestsAgain();
+  serverExercises.push({ ...backedUpExercise, id: '2', name: 'Remo' });
+  await press('Reintentar');
+  expect(listedExercises()).toEqual([['Remo', 'Repeticiones']]);
+  expect(screen.queryByText(RECOVERY_ERROR)).not.toBeOnTheScreen();
 });
 
 async function openApp() {

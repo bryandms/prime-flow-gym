@@ -2,7 +2,7 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
-import { EmptyMessage, FooterMessage, LoadError } from '@/shared/ui';
+import { EmptyMessage, FooterError, FooterMessage, LoadError } from '@/shared/ui';
 
 import type { SavedExercise } from '../api/list-saved-exercises';
 import { searchExercises } from '../model/search-exercises';
@@ -10,12 +10,14 @@ import { useSavedExercises } from '../model/use-saved-exercises';
 import { SavedExerciseRow } from './saved-exercise-row';
 
 const RECOVERY_PROGRESS = 'Recuperando tus ejercicios…';
+const RECOVERY_ERROR = 'No se pudieron recuperar tus ejercicios.';
 
 type SavedExercisesProps = { routineId: string; searchText: string };
 
 export function SavedExercises({ routineId, searchText }: SavedExercisesProps) {
   const router = useRouter();
-  const { exercises, isRecovering, hasLoadError, retryLoading } = useSavedExercises(routineId);
+  const { exercises, isRecovering, hasRecoveryError, hasLoadError, retryLoading } =
+    useSavedExercises(routineId);
   const listRef = useRef<FlashListRef<SavedExercise>>(null);
 
   useEffect(() => {
@@ -28,11 +30,17 @@ export function SavedExercises({ routineId, searchText }: SavedExercisesProps) {
   if (!exercises) return null;
   if (exercises.length === 0) {
     if (isRecovering) return <EmptyMessage message={RECOVERY_PROGRESS} />;
+    if (hasRecoveryError) return <LoadError message={RECOVERY_ERROR} onRetry={retryLoading} />;
     return <EmptyMessage message="Todavía no tienes ejercicios guardados." />;
   }
 
   const matches = searchExercises(exercises, searchText);
-  const recoveryNotice = isRecovering && <FooterMessage message={RECOVERY_PROGRESS} />;
+  const recoveryNotice = (
+    <>
+      {isRecovering && <FooterMessage message={RECOVERY_PROGRESS} />}
+      {hasRecoveryError && <FooterError message={RECOVERY_ERROR} onRetry={retryLoading} />}
+    </>
+  );
   if (matches.length === 0) {
     return (
       <>
@@ -49,7 +57,7 @@ export function SavedExercises({ routineId, searchText }: SavedExercisesProps) {
       keyExtractor={(exercise) => exercise.id}
       keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{ disabled: true }}
-      ListFooterComponent={<>{recoveryNotice}</>}
+      ListFooterComponent={recoveryNotice}
       renderItem={({ item: exercise }) => (
         <SavedExerciseRow
           exercise={exercise}
