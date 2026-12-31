@@ -113,6 +113,28 @@ it('keeps the exercise pending when cancelling or when saving fails', async () =
   expect(exerciseLabels()).toEqual(['Press de banca, 1 serie, Omitido']);
 });
 
+it('keeps the sets already done when skipping', async () => {
+  await openWorkout([{ name: 'Press de banca', setCount: 3 }]);
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(), '11');
+  await press('Completar serie 1');
+  await skipOpenExercise('Equipo ocupado');
+  expect(exerciseLabels()).toEqual(['Press de banca, 1 de 3 series, Omitido']);
+
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  const labels = [
+    'Serie 1, 11 reps × 20 kg, Hecha',
+    'Serie 2, 12 reps × 20 kg, Sin hacer',
+    'Serie 3, 12 reps × 20 kg, Sin hacer',
+  ];
+  expect(setLabels()).toEqual(labels);
+  expect(screen.getByText('0 de 1 ejercicios completados')).toBeOnTheScreen();
+  for (const label of labels) {
+    expect(screen.getByRole('button', { name: label })).toBeDisabled();
+  }
+});
+
 type ExerciseValues = { name: string; setCount: number; rest?: '1:30' };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set is 12 × 20 kg. */
@@ -179,6 +201,10 @@ function rejectIncidents(change: 'INSERT' | 'DELETE') {
 
 async function chooseReason(name: string) {
   await fireEvent.press(screen.getByRole('radio', { name }));
+}
+
+function repsInput() {
+  return screen.getByLabelText('Repeticiones, toca para escribir');
 }
 
 function notesInput() {
