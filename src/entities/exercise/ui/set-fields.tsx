@@ -1,5 +1,5 @@
 import { useController, useWatch, type Control } from 'react-hook-form';
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, Switch, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import type { ExerciseType } from '@/shared/exercise-type';
 import { ErrorMessage, IconButton, colors, fonts, fontSizes, radii, spacing } from '@/shared/ui';
@@ -17,6 +17,8 @@ type SetFieldsProps<Values> = {
   showsUnit: boolean;
   /** Runs the change of a field, or ignores it when the sets cannot change. */
   onEdit: (edit: () => void) => void;
+  /** When planning it. A set that is done always shows its result. */
+  canBeToFailure?: boolean;
   /** Without it, the set cannot be removed. */
   onRemove?: () => void;
 };
@@ -26,6 +28,7 @@ export function SetFields<Values>({
   type,
   index,
   showsUnit,
+  canBeToFailure = false,
   onEdit,
   onRemove,
 }: SetFieldsProps<Values>) {
@@ -33,8 +36,10 @@ export function SetFields<Values>({
   const isTimed = findResultField(type) === 'duration';
   const result = useController({ control, name: `sets.${index}.${findResultField(type)}` });
   const weight = useController({ control, name: `sets.${index}.weight` });
+  const { field: mark } = useController({ control, name: `sets.${index}.isToFailure` });
   const weightUnit = useWatch({ control, name: `sets.${index}.weightUnit` });
-  const resultError = result.fieldState.error;
+  const isToFailure = canBeToFailure && mark.value;
+  const resultError = isToFailure ? undefined : result.fieldState.error;
   const weightError = weight.fieldState.error;
 
   function tidyResult() {
@@ -47,16 +52,20 @@ export function SetFields<Values>({
       <SetRow
         position={position}
         result={
-          <NumberInput
-            accessibilityLabel={`${isTimed ? 'Tiempo' : 'Repeticiones'}, serie ${position}`}
-            hasError={resultError !== undefined}
-            keyboardType="number-pad"
-            onBlur={tidyResult}
-            onChangeText={(text) =>
-              onEdit(() => result.field.onChange(isTimed ? writeDuration(text) : text))
-            }
-            value={result.field.value}
-          />
+          isToFailure ? (
+            <Text style={styles.toFailure}>Al fallo</Text>
+          ) : (
+            <NumberInput
+              accessibilityLabel={`${isTimed ? 'Tiempo' : 'Repeticiones'}, serie ${position}`}
+              hasError={resultError !== undefined}
+              keyboardType="number-pad"
+              onBlur={tidyResult}
+              onChangeText={(text) =>
+                onEdit(() => result.field.onChange(isTimed ? writeDuration(text) : text))
+              }
+              value={result.field.value}
+            />
+          )
         }
         weight={
           <View>
@@ -77,6 +86,17 @@ export function SetFields<Values>({
               </View>
             )}
           </View>
+        }
+        mark={
+          canBeToFailure && (
+            <Switch
+              accessibilityLabel={`Al fallo, serie ${position}`}
+              onValueChange={(isMarked) => onEdit(() => mark.onChange(isMarked))}
+              thumbColor={isToFailure ? colors.textOnAccent : colors.text}
+              trackColor={{ false: colors.bar, true: colors.accent }}
+              value={isToFailure}
+            />
+          )
         }
         action={
           onRemove && (
@@ -119,6 +139,13 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fonts.heading,
     fontSize: fontSizes.input,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  toFailure: {
+    color: colors.text,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
     fontWeight: '700',
     textAlign: 'center',
   },

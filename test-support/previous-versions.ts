@@ -1,7 +1,17 @@
 import { runOnDatabase } from './node-sqlite';
 
+/** Leaves the device as the version without sets to failure did. */
+export function returnToVersionWithoutFailure() {
+  runOnDatabase(`
+    ALTER TABLE planned_sets DROP COLUMN is_to_failure;
+    ALTER TABLE workout_sets DROP COLUMN is_to_failure;
+    PRAGMA user_version = 16;
+  `);
+}
+
 /** Leaves the device as the version without the stopwatch did. */
 export function returnToVersionWithoutStopwatch() {
+  returnToVersionWithoutFailure();
   runOnDatabase(`
     ALTER TABLE workouts DROP COLUMN stopwatch_set_id;
     ALTER TABLE workouts DROP COLUMN stopwatch_target_seconds;

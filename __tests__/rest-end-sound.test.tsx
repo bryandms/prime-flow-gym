@@ -22,6 +22,7 @@ import {
   startWithNotifications,
   turnOffNotifications,
 } from '../test-support/notifications';
+import { readWorkoutSets } from '../test-support/read-workout-sets';
 import { startSignedIn } from '../test-support/secure-store';
 import {
   serverWorkoutExercises,
@@ -533,7 +534,7 @@ function finishElsewhere() {
   serverWorkoutExercises.push(
     ...(readFromDatabase('SELECT * FROM workout_exercises') as typeof serverWorkoutExercises),
   );
-  const sets = readFromDatabase('SELECT * FROM workout_sets') as typeof serverWorkoutSets;
+  const sets = readWorkoutSets();
   serverWorkoutSets.push(...sets.map((set) => ({ ...set, reps: 9, completed_at: finishedAt })));
 }
 

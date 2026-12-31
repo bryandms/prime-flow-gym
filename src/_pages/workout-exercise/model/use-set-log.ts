@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { useFieldArray } from 'react-hook-form';
 
-import { findResultField, setSchemas, useSetsForm } from '@/entities/exercise';
+import { doneSetSchemas, findResultField, useSetsForm } from '@/entities/exercise';
 import type { WorkoutExercise } from '@/entities/workout';
 import type { TimedSet } from '@/features/stopwatch';
 import { usePressPause } from '@/shared/ui';
@@ -38,7 +38,7 @@ export function useSetLog(
   { isSaving, onSavingChange, onSaved, onCompleted, onStarted }: SetLogEvents,
 ) {
   const database = useSQLiteContext();
-  const form = useSetsForm(type, toSetsInput(sets));
+  const form = useSetsForm(doneSetSchemas[type], toSetsInput(sets));
   const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
   const [chosenSetId, setChosenSetId] = useState<string>();
   const [failedAction, setFailedAction] = useState<SetAction>();
@@ -80,7 +80,7 @@ export function useSetLog(
     ]);
     if (!isValid) return;
 
-    const { reps, duration, weight } = setSchemas[type].parse(
+    const { reps, duration, weight } = doneSetSchemas[type].parse(
       form.getValues(`sets.${currentIndex}`),
     );
     return { id: sets[currentIndex].id, reps, duration, weight };

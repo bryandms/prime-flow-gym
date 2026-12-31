@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 16;
+const DATABASE_VERSION = 17;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -44,6 +44,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
     }
     if (currentVersion < 15) await addExerciseTypes(database);
     if (currentVersion < 16) await addStopwatch(database);
+    if (currentVersion < 17) await addFailureMark(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -312,5 +313,13 @@ function addStopwatch(database: SQLiteDatabase) {
     ALTER TABLE workouts ADD COLUMN stopwatch_weight REAL;
     ALTER TABLE workouts ADD COLUMN stopwatch_ends_at TEXT;
     ALTER TABLE workouts ADD COLUMN stopwatch_milliseconds_left INTEGER;
+  `);
+}
+
+// A set to failure has no reps or duration planned. Its result has them.
+function addFailureMark(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE planned_sets ADD COLUMN is_to_failure INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE workout_sets ADD COLUMN is_to_failure INTEGER NOT NULL DEFAULT 0;
   `);
 }

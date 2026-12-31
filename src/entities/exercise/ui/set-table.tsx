@@ -11,7 +11,7 @@ const RESULT_LABELS: Record<Exclude<ExerciseType, 'cardio'>, string> = {
 
 type SetTableHeaderProps = {
   type: Exclude<ExerciseType, 'cardio'>;
-  /** When each set has a button at the end. */
+  /** When each set has a switch and a button at the end. */
   hasActions?: boolean;
 };
 
@@ -21,7 +21,12 @@ export function SetTableHeader({ type, hasActions = true }: SetTableHeaderProps)
       <View style={styles.position} />
       <Text style={[styles.value, styles.columnLabel]}>{RESULT_LABELS[type]}</Text>
       <Text style={[styles.value, styles.columnLabel]}>Peso (opcional)</Text>
-      {hasActions && <View style={styles.action} />}
+      {hasActions && (
+        <>
+          <Text style={[styles.mark, styles.columnLabel]}>Al fallo</Text>
+          <View style={styles.action} />
+        </>
+      )}
     </View>
   );
 }
@@ -31,15 +36,18 @@ type SetRowProps = {
   /** The reps or the time. */
   result: ReactNode;
   weight: ReactNode;
+  /** Whether it is to failure. */
+  mark?: ReactNode;
   action?: ReactNode;
 };
 
-export function SetRow({ position, result, weight, action }: SetRowProps) {
+export function SetRow({ position, result, weight, mark, action }: SetRowProps) {
   return (
     <View style={styles.row}>
       <Text style={[styles.position, styles.positionLabel]}>{position}</Text>
       <View style={styles.value}>{result}</View>
       <View style={styles.value}>{weight}</View>
+      {mark && <View style={styles.mark}>{mark}</View>}
       {action && <View style={styles.action}>{action}</View>}
     </View>
   );
@@ -66,6 +74,10 @@ const styles = StyleSheet.create({
   },
   value: {
     flex: 1,
+  },
+  mark: {
+    alignItems: 'center',
+    width: 56,
   },
   action: {
     alignItems: 'center',

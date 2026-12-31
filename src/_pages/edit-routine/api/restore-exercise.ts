@@ -4,6 +4,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { addPlannedSet, type SetValues } from '@/entities/exercise';
 import { saveWithBackup } from '@/shared/sync';
 
+type SavedSet = Omit<SetValues, 'isToFailure'> & { isToFailure: number };
+
 /** Adds a copy in the same position: the removal may be backed up, and a deletion always wins. */
 export async function restoreExercise(database: SQLiteDatabase, removedId: string) {
   const routineExerciseId = randomUUID();
@@ -18,8 +20,9 @@ export async function restoreExercise(database: SQLiteDatabase, removedId: strin
        WHERE id = $removedId`,
       { $id: routineExerciseId, $removedId: removedId, $now: now },
     );
-    const savedSets = await database.getAllAsync<SetValues>(
-      `SELECT reps, duration_seconds AS duration, weight, weight_unit AS weightUnit
+    const savedSets = await database.getAllAsync<SavedSet>(
+      `SELECT reps, duration_seconds AS duration, is_to_failure AS isToFailure, weight,
+         weight_unit AS weightUnit
        FROM planned_sets
        WHERE routine_exercise_id = ? AND deleted_at IS NULL
        ORDER BY position, id`,
@@ -28,6 +31,7 @@ export async function restoreExercise(database: SQLiteDatabase, removedId: strin
     // Sets with the same position are ordered by id, and the copies have new ids.
     const plannedSets = savedSets.map((set, index) => ({
       ...set,
+      isToFailure: set.isToFailure === 1,
       id: randomUUID(),
       position: index + 1,
     }));

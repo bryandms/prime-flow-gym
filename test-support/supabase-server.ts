@@ -23,6 +23,7 @@ type ServerPlannedSet = DeletableRow & {
   position: number;
   reps: number | null;
   duration_seconds: number | null;
+  is_to_failure: boolean;
   weight: number | null;
   weight_unit: string;
 };
@@ -47,6 +48,7 @@ type ServerWorkoutSet = ServerRow & {
   position: number;
   planned_reps: number | null;
   planned_duration_seconds: number | null;
+  is_to_failure: boolean;
   planned_weight: number | null;
   weight_unit: string;
   reps: number | null;
@@ -100,8 +102,8 @@ export function startSupabaseServer() {
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/rpc/push_changes_v7') return receiveChanges(request);
-    if (pathname === '/rest/v1/rpc/pull_changes_v7') return sendChanges(request);
+    if (pathname === '/rest/v1/rpc/push_changes_v8') return receiveChanges(request);
+    if (pathname === '/rest/v1/rpc/pull_changes_v8') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -142,7 +144,7 @@ function renewSession(request?: RequestInit) {
 }
 
 /**
- * Follows the rules of `gym.push_changes_v7`: everything is saved or nothing is. The newest version
+ * Follows the rules of `gym.push_changes_v8`: everything is saved or nothing is. The newest version
  * of each row wins, and its deletion always wins. The names of exercises and the workouts are only
  * added, except the deletion of a workout and the corrections of its sets, where the newest one wins.
  * Only finished workouts are accepted.
@@ -158,8 +160,11 @@ function receiveChanges(request?: RequestInit) {
   }
 
   const hasSetWithoutUnit = changes.planned_sets.some((row) => !row.weight_unit);
+  const hasSetWithoutMark = [...changes.planned_sets, ...changes.workout_sets].some(
+    (row) => typeof row.is_to_failure !== 'boolean',
+  );
   const hasWorkoutInProgress = changes.workouts.some((row) => !row.finished_at);
-  if (hasSetWithoutUnit || hasWorkoutInProgress) {
+  if (hasSetWithoutUnit || hasSetWithoutMark || hasWorkoutInProgress) {
     return respond(400, { code: '23502', message: 'violates not-null constraint' });
   }
 
@@ -167,10 +172,12 @@ function receiveChanges(request?: RequestInit) {
     ({ rest_seconds: rest }) => rest !== null && (rest < 15 || rest > 600),
   );
   const hasInvalidResult =
-    changes.planned_sets.some((set) => countValues(set.reps, set.duration_seconds) !== 1) ||
+    changes.planned_sets.some(
+      (set) => countValues(set.reps, set.duration_seconds) !== countTargets(set),
+    ) ||
     changes.workout_sets.some(
       (set) =>
-        countValues(set.planned_reps, set.planned_duration_seconds) !== 1 ||
+        countValues(set.planned_reps, set.planned_duration_seconds) !== countTargets(set) ||
         countValues(set.reps, set.duration_seconds) !== countValues(set.completed_at),
     );
   if (hasRestOutOfRange || hasInvalidResult) {
@@ -187,6 +194,11 @@ function receiveChanges(request?: RequestInit) {
   addMissingRows(serverWorkoutSets, changes.workout_sets);
   saveNewestCorrections(changes.workout_sets);
   return new Response(null, { status: 204 });
+}
+
+/** Only a set to failure has none. */
+function countTargets(set: { is_to_failure: boolean }) {
+  return set.is_to_failure ? 0 : 1;
 }
 
 function countValues(...values: unknown[]) {
@@ -261,7 +273,7 @@ function replaces(change: DeletableRow, savedRow: DeletableRow) {
   return Date.parse(change.updated_at) > Date.parse(savedRow.updated_at);
 }
 
-/** Like `gym.pull_changes_v7`, replies with the rows changed after the cursor, in no order. */
+/** Like `gym.pull_changes_v8`, replies with the rows changed after the cursor, in no order. */
 function sendChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
@@ -334,7 +346,7 @@ export function countDownloads() {
 }
 
 function isDownload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/pull_changes_v7');
+  return String(address).includes('/rest/v1/rpc/pull_changes_v8');
 }
 
 /** The rows the last download returned. */
@@ -366,7 +378,7 @@ function readUploads(): Changes[] {
 }
 
 function isUpload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/push_changes_v7');
+  return String(address).includes('/rest/v1/rpc/push_changes_v8');
 }
 
 export function countSignInRequests() {

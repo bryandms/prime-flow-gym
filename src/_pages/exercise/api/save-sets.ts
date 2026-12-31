@@ -55,16 +55,19 @@ export async function saveSets(database: SQLiteDatabase, { loaded, edited }: Edi
   });
 }
 
-/** The result is the reps or the time of the set. */
+/** The result is the reps or the time of the set, or the mark that takes their place. */
 type SetChange = SavedSet & { hasNewResult: boolean; hasNewWeight: boolean };
 
 function listSetChanges({ loaded, edited }: EditedExercise): SetChange[] {
   const editedSets = new Map(edited.sets.map((set) => [set.savedId, set]));
-  return loaded.sets.flatMap(({ id, reps, duration, weight, weightUnit }) => {
+  return loaded.sets.flatMap(({ id, reps, duration, isToFailure, weight, weightUnit }) => {
     const editedSet = editedSets.get(id);
     if (!editedSet) return [];
 
-    const hasNewResult = editedSet.reps !== reps || editedSet.duration !== duration;
+    const hasNewResult =
+      editedSet.reps !== reps ||
+      editedSet.duration !== duration ||
+      editedSet.isToFailure !== isToFailure;
     const hasNewWeight = editedSet.weight !== weight || editedSet.weightUnit !== weightUnit;
     if (!hasNewResult && !hasNewWeight) return [];
     return [{ ...editedSet, id, hasNewResult, hasNewWeight }];
@@ -88,6 +91,7 @@ function changeSet(
     id,
     reps,
     duration,
+    isToFailure,
     weight,
     weightUnit,
     hasNewResult,
@@ -99,6 +103,7 @@ function changeSet(
     `UPDATE planned_sets
      SET reps = iif($hasNewResult, $reps, reps),
        duration_seconds = iif($hasNewResult, $duration, duration_seconds),
+       is_to_failure = iif($hasNewResult, $isToFailure, is_to_failure),
        weight = iif($hasNewWeight, $weight, weight),
        weight_unit = iif($hasNewWeight, $weightUnit, weight_unit),
        updated_at = ${NEXT_UPDATE_DATE}
@@ -108,6 +113,7 @@ function changeSet(
       $id: id,
       $reps: reps,
       $duration: duration,
+      $isToFailure: isToFailure ? 1 : 0,
       $weight: weight,
       $weightUnit: weightUnit,
       $hasNewResult: hasNewResult ? 1 : 0,

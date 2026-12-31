@@ -52,6 +52,7 @@ export function mergeSets({ previous, shown, unwrittenWeights, incoming }: Merge
         reps: shownSet.reps === previousSet.reps ? incomingSet.reps : shownSet.reps,
         duration:
           shownSet.duration === previousSet.duration ? incomingSet.duration : shownSet.duration,
+        isToFailure: shownSet.isToFailure,
         weight: isWritten(shownSet) ? shownSet.weight : unwrittenWeight,
         weightUnit,
       },

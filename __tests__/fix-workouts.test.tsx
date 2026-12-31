@@ -10,6 +10,7 @@ import {
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import { returnToVersionWithoutRest } from '../test-support/previous-versions';
+import { readWorkoutSets } from '../test-support/read-workout-sets';
 import { startSignedIn } from '../test-support/secure-store';
 import {
   listWorkoutUploads,
@@ -329,6 +330,7 @@ it('backs up an extra set when the workout finishes', async () => {
     position: 3,
     planned_reps: 10,
     planned_duration_seconds: null,
+    is_to_failure: false,
     planned_weight: 25,
     weight_unit: 'kg',
     reps: 9,
@@ -679,9 +681,7 @@ function finishElsewhere() {
   serverWorkoutExercises.push(
     ...(readFromDatabase('SELECT * FROM workout_exercises') as typeof serverWorkoutExercises),
   );
-  const sets = readFromDatabase(
-    'SELECT * FROM workout_sets WHERE is_extra = 0',
-  ) as typeof serverWorkoutSets;
+  const sets = readWorkoutSets().filter((set) => set.is_extra === 0);
   const result = { reps: 9, weight: 42.5, completed_at: '2026-12-27T18:10:00.000Z' };
   serverWorkoutSets.push(...sets.map((set) => ({ ...set, ...result })));
 }
