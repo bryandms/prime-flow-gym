@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
+
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { StyleSheet } from 'react-native';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
@@ -7,8 +10,9 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
-import { startSignedIn } from '../test-support/secure-store';
+import { startSignedIn, startSignedOut } from '../test-support/secure-store';
 import {
+  account,
   lastUpload,
   listUploads,
   loseConnection,
@@ -296,6 +300,73 @@ it('shows an error and a retry when the exercises cannot be loaded', async () =>
   expect(screen.queryByText(message)).not.toBeOnTheScreen();
 });
 
+it('shows an exercise that arrives from another device', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await openList();
+  expect(listedExercises()).toEqual([['Press de banca', 'Repeticiones']]);
+
+  serverExercises.push({ ...serverExercises[0], id: randomUUID(), name: 'Plancha', type: 'time' });
+  await returnToApp();
+
+  expect(listedExercises()).toEqual([
+    ['Plancha', 'Tiempo'],
+    ['Press de banca', 'Repeticiones'],
+  ]);
+});
+
+it('shows the last result from another routine', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12', weight: '20' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await reuseExercise('Press de banca', [{ reps: '8', weight: '40' }]);
+  await press('Volver');
+  await openWorkoutExercise('Rutina A', 'Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, toca para escribir'), '11');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, toca para escribir'), '22,5');
+  await press('Completar serie 1');
+  await finishWorkout();
+
+  await openWorkoutExercise('Rutina B', 'Press de banca');
+
+  expect(await screen.findByText('Última vez: 11 reps × 22,5 kg')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Repeticiones, toca para escribir')).toHaveDisplayValue('8');
+  expect(screen.getByLabelText('Peso en kg, toca para escribir')).toHaveDisplayValue('40');
+});
+
+it('recovers both configurations on another device', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', [{ reps: '12', weight: '20' }]);
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await reuseExercise('Press de banca', [
+    { reps: '8', weight: '40' },
+    { reps: '6', weight: '45' },
+  ]);
+
+  await signInOnAnotherDevice();
+
+  await openEditor('Rutina A');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([['12', '20']]);
+  expect(shownRest()).toBe('Sin descanso');
+  await press('Volver');
+  await press('Volver');
+  await openEditor('Rutina B');
+  await openExercise('Press de banca');
+  expect(savedSets()).toEqual([
+    ['8', '40'],
+    ['6', '45'],
+  ]);
+  expect(shownRest()).toBe('1:30');
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -362,11 +433,31 @@ async function search(text: string) {
 
 /** The texts of each row of the list of saved exercises, from top to bottom. */
 function listedExercises() {
-  return screen.queryAllByTestId('saved-exercise').map((row) =>
+  return fromTopToBottom(screen.queryAllByTestId('saved-exercise')).map((row) =>
     within(row)
       .getAllByText(/./)
       .map((text) => text.props.children),
   );
+}
+
+type ScreenElement = ReturnType<typeof screen.getByText>;
+
+// FlashList reuses rows, so their order in the tree is not the order on the screen.
+function fromTopToBottom(elements: ScreenElement[]) {
+  return elements
+    .map((element) => ({ element, top: distanceFromTop(element) }))
+    .sort((first, second) => first.top - second.top)
+    .map(({ element }) => element);
+}
+
+function distanceFromTop(rowContent: ScreenElement) {
+  let element: ScreenElement | null = rowContent;
+  while (element) {
+    const { position, top } = StyleSheet.flatten(element.props.style) ?? {};
+    if (position === 'absolute' && top !== undefined) return Number(top);
+    element = element.parent;
+  }
+  throw new Error('The element is not inside a list row.');
 }
 
 /** From the list of saved exercises. Leaves its sets open. */
@@ -390,7 +481,7 @@ async function saveSets() {
   await screen.findByRole('header', { name: 'Editar rutina' });
 }
 
-/** From the editor of the routine. */
+/** From the editor of the routine, or from the list of exercises of a workout. */
 async function openExercise(name: string) {
   await press(new RegExp(`^${name}, `));
   await screen.findByRole('header', { name });
@@ -416,6 +507,30 @@ function fieldLabels() {
 /** The rest time of the open exercise of the routine. */
 function shownRest() {
   return screen.getByText(/^(\d+:\d{2}|Sin descanso)$/).props.children;
+}
+
+/** From the list of routines. */
+async function openWorkoutExercise(routineName: string, exerciseName: string) {
+  await press(`Iniciar ${routineName}`);
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  await openExercise(exerciseName);
+}
+
+/** From an exercise with every set done, and returns to the list of routines. */
+async function finishWorkout() {
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+}
+
+async function signInOnAnotherDevice() {
+  await screen.unmount();
+  startWithEmptyDatabase();
+  startSignedOut();
+  await openApp();
+  await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+  await press('Entrar');
 }
 
 /** Returns how to recover the connection. */
