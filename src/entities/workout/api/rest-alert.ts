@@ -22,10 +22,10 @@ const runInTurn = createTaskQueue();
 /**
  * Makes the phone sound at the end of the rest as it is saved now, also with the app closed. Call it
  * after every change that can move or end the rest. Each update waits for the previous one, so the
- * last one always sees the last change.
+ * last one always sees the last change. It never fails: without the sound, the rest works the same.
  */
-export function updateRestAlert(database: SQLiteDatabase) {
-  return runInTurn(database, () => replaceAlert(database));
+export async function updateRestAlert(database: SQLiteDatabase) {
+  await runInTurn(database, () => replaceAlert(database)).catch(() => {});
 }
 
 async function replaceAlert(database: SQLiteDatabase) {
@@ -44,11 +44,13 @@ async function replaceAlert(database: SQLiteDatabase) {
   if (granted) await scheduleAlert(rest);
 }
 
-/**
- * Asks only once, when the first rest starts. The channel shows that it already asked, because the
- * permission looks denied before asking too.
- */
+/** Call it when a rest starts. It never fails, like the update. */
 export async function askForAlertPermission(database: SQLiteDatabase) {
+  await askOnce(database).catch(() => {});
+}
+
+// The channel shows that it already asked, because the permission looks denied before asking too.
+async function askOnce(database: SQLiteDatabase) {
   if (await getNotificationChannelAsync(CHANNEL_ID)) return;
 
   // Before the question, which Android does not show without a channel.

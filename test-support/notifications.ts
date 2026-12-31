@@ -41,6 +41,7 @@ let lastIdentifier = 0;
 let isAllowed = true;
 let requestCount = 0;
 let answerRequest: ((isAccepted: boolean) => void) | undefined;
+let isBroken = false;
 let schedulingAllowed = Promise.resolve();
 
 export async function setNotificationChannelAsync(id: string, channel: Channel) {
@@ -59,6 +60,7 @@ export async function getPermissionsAsync() {
 
 /** The question stays open until the test answers it. Android does not show it without a channel. */
 export async function requestPermissionsAsync() {
+  failIfBroken();
   if (!isAllowed && channels.size > 0) {
     requestCount++;
     isAllowed = await new Promise<boolean>((resolve) => {
@@ -75,6 +77,7 @@ export async function scheduleNotificationAsync({ content, trigger }: AlertReque
   const turn = schedulingAllowed;
   schedulingAllowed = Promise.resolve();
   await turn;
+  failIfBroken();
   const { channelId = '', delivery } = trigger;
   const identifier = String(++lastIdentifier);
   const date = Number(trigger.date);
@@ -110,12 +113,18 @@ export function setNotificationHandler(handler: Handler) {
 export function startWithNotifications(permission = { isAllowed: true }) {
   isAllowed = permission.isAllowed;
   requestCount = 0;
+  isBroken = false;
   answerRequest = undefined;
   cancelAllScheduledNotificationsAsync();
   channels.clear();
   shownNotifications.clear();
   playedSoundCount = 0;
   schedulingAllowed = Promise.resolve();
+}
+
+/** Makes asking and scheduling fail from now on. */
+export function breakNotifications() {
+  isBroken = true;
 }
 
 /** Makes only the next request wait, like a slow phone would, until the returned function is called. */
@@ -151,6 +160,10 @@ export function answerPermissionRequest({ isAccepted }: { isAccepted: boolean })
 
 export function countPlayedSounds() {
   return playedSoundCount;
+}
+
+function failIfBroken() {
+  if (isBroken) throw new Error('Failed to schedule the notification.');
 }
 
 function findChannelName(id: string) {

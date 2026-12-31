@@ -10,6 +10,7 @@ import { startWithNetwork } from '../test-support/network';
 import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import {
   answerPermissionRequest,
+  breakNotifications,
   countPermissionRequests,
   countPlayedSounds,
   holdScheduling,
@@ -63,6 +64,7 @@ it('moves the sound when the rest is changed, restarted or replaced', async () =
   await openWorkout([
     { name: 'Press de banca', rest: '1:30', setCount: 3 },
     { name: 'Fondos', rest: '0:15', setCount: 1 },
+    { name: 'Aperturas', setCount: 1 },
   ]);
   await openExercise('Press de banca');
   await press('Completar serie 1');
@@ -94,6 +96,16 @@ it('moves the sound when the rest is changed, restarted or replaced', async () =
   await press('Volver');
   await wait(300);
   expect(countPlayedSounds()).toBe(1);
+
+  // An exercise without rest time ends the rest.
+  await openExercise('Press de banca');
+  await press('Continuar');
+  await press('Completar serie 2');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 89 });
+  await press('Volver');
+  await openExercise('Aperturas');
+  await press('Completar serie 1');
+  expect(listScheduledAlerts()).toEqual([]);
 });
 
 it('cancels the sound when the rest is skipped', async () => {
@@ -248,6 +260,44 @@ it('asks for permission when the first rest starts, and not before', async () =>
   expect(listScheduledAlerts()).toEqual([]);
 });
 
+it('keeps the rest working without permission or when the sound cannot be scheduled', async () => {
+  startWithNotifications({ isAllowed: false });
+  await openWorkout([{ name: 'Press de banca', rest: '1:30', setCount: 5 }]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await answer({ isAccepted: false });
+  await expectWorkingRest();
+  await press('Completar serie 2');
+  await expectWorkingRest();
+  // It does not ask again, not even after reopening the app.
+  await closeApp();
+  await reopenApp();
+  await press('Continuar entrenamiento');
+  await openExercise('Press de banca');
+  await press('Completar serie 3');
+  expect(countPermissionRequests()).toBe(1);
+  await wait(300);
+  expect(screen.getByText('Descanso terminado')).toBeOnTheScreen();
+  expect(countPlayedSounds()).toBe(0);
+  await press('Continuar');
+
+  startWithNotifications();
+  breakNotifications();
+  await press('Completar serie 4');
+  await expectWorkingRest();
+
+  // The previous end does not sound when the new one cannot be scheduled.
+  await chooseSet(4);
+  await press('Marcar como no hecha');
+  startWithNotifications();
+  await press('Completar serie 4');
+  expectOnlySound({ body: 'Press de banca', secondsLeft: 89 });
+  breakNotifications();
+  await press('+15 s');
+  expect(screen.getByText('1:43')).toBeOnTheScreen();
+  expect(listScheduledAlerts()).toEqual([]);
+});
+
 type ExerciseValues = { name: string; rest?: '0:15' | '1:30'; setCount: number };
 
 /** Creates the routine, starts it and leaves the list of exercises open. Each set has 12 reps. */
@@ -320,6 +370,17 @@ function finishElsewhere() {
   );
   const sets = readFromDatabase('SELECT * FROM workout_sets') as typeof serverWorkoutSets;
   serverWorkoutSets.push(...sets.map((set) => ({ ...set, reps: 9, completed_at: finishedAt })));
+}
+
+/** A rest of 1:30 that just started, without any message. Skips it at the end. */
+async function expectWorkingRest() {
+  expect(screen.getByText('1:29')).toBeOnTheScreen();
+  await press('+15 s');
+  expect(screen.getByText('1:43')).toBeOnTheScreen();
+  expect(listScheduledAlerts()).toEqual([]);
+  expect(screen.queryByText(/^No se pudo/)).not.toBeOnTheScreen();
+  await press('Saltar descanso');
+  expect(screen.queryByText('Descanso')).not.toBeOnTheScreen();
 }
 
 function expectOnlySound(alert: { body: string; secondsLeft: number }) {
