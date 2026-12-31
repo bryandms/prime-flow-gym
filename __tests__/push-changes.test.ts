@@ -1091,6 +1091,27 @@ it('rejects a rest time out of range', async () => {
   expect(await readRest()).toEqual([{ rest_seconds: 600, is_deleted: false }]);
 });
 
+it('keeps the rest time when an older app changes the exercise', async () => {
+  await pushRest({ rest_seconds: 90 });
+  const laterDate = '2026-01-02T00:00:00.000Z';
+
+  await runAsUser(users.owner, 'SELECT gym.push_changes_v5(changes => $1)', [
+    JSON.stringify({
+      ...changes,
+      routine_exercises: [{ ...routineExerciseWithoutRest, updated_at: laterDate }],
+    }),
+  ]);
+
+  const edit = { ...serverDates, updated_at: '2026-01-02T00:00:00+00:00' };
+  const { routine_exercises: savedExercises } = await pullChanges(users.owner, 0);
+  expect(savedExercises).toEqual([{ ...routineExercise, ...edit, rest_seconds: 90 }]);
+  const [{ reply }] = await runAsUser(
+    users.owner,
+    'SELECT gym.pull_changes_v5(previous_cursor => 0) AS reply',
+  );
+  expect(reply).toMatchObject({ routine_exercises: [{ ...routineExerciseWithoutRest, ...edit }] });
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
