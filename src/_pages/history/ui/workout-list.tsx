@@ -8,7 +8,7 @@ import { useHistory } from '../model/use-history';
 import { WorkoutRow } from './workout-row';
 
 export function WorkoutList() {
-  const { workouts } = useHistory();
+  const { workouts, loadNextWorkouts } = useHistory();
   if (!workouts) return null;
 
   return (
@@ -17,6 +17,7 @@ export function WorkoutList() {
       data={listRows(workouts)}
       getItemType={(row) => row.type}
       keyExtractor={(row) => (row.type === 'month' ? row.month : row.workout.id)}
+      onEndReached={loadNextWorkouts}
       renderItem={({ item }) =>
         item.type === 'month' ? (
           <Text accessibilityRole="header" style={styles.month}>

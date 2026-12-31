@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
-import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { pauseQueries, runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import {
   loseConnection,
@@ -125,6 +125,20 @@ it('shows the history offline', async () => {
   await openHistory();
 
   expect(await workoutLabels()).toEqual(['Rutina A, lunes 28 de diciembre, 30 min, 1 serie']);
+});
+
+it('loads more workouts when reaching the end', async () => {
+  await openAppWithManyWorkouts();
+
+  await openHistory();
+  await screen.findByText('Rutina 45');
+  const resumeQueries = pauseQueries();
+  await scrollTo(1_300);
+  expect(screen.getByText('Rutina 26')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina 25')).not.toBeOnTheScreen();
+  await act(async () => resumeQueries());
+
+  expect(await routineNamesInWholeList()).toEqual(routineNamesFromNewest(45));
 });
 
 async function openAppWithRoutine(name: string, exercises: ExerciseValues[]) {
@@ -274,6 +288,48 @@ function backUpWorkoutElsewhere({ routineName, finishedAt }: SavedWorkout) {
 
 function startOf(finishedAt: string) {
   return new Date(Date.parse(finishedAt) - 30 * 60_000).toISOString();
+}
+
+/** One per day, except two at the same moment, which the first page separates. */
+async function openAppWithManyWorkouts() {
+  await openAppOnce();
+  saveWorkouts(
+    Array.from({ length: 45 }, (_, index) => {
+      const position = index + 1;
+      const day = position === 26 ? 25 : position;
+      return {
+        routineName: routineName(position),
+        finishedAt: new Date(Date.UTC(2026, 0, day, 12)).toISOString(),
+      };
+    }),
+  );
+  await reopenApp();
+}
+
+function routineNamesFromNewest(count: number) {
+  return Array.from({ length: count }, (_, index) => routineName(count - index));
+}
+
+function routineName(position: number) {
+  return `Rutina ${String(position).padStart(2, '0')}`;
+}
+
+async function scrollTo(offset: number) {
+  await fireEvent.scroll(screen.getByTestId('workout-list'), {
+    nativeEvent: { contentOffset: { x: 0, y: offset } },
+  });
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+}
+
+async function routineNamesInWholeList() {
+  const nameByPosition = new Map<number, string>();
+  for (let offset = 0; offset <= 5_000; offset += 500) {
+    await scrollTo(offset);
+    for (const name of screen.queryAllByText(/^Rutina \d/)) {
+      nameByPosition.set(distanceFromTop(name), name.props.children);
+    }
+  }
+  return [...nameByPosition].sort(([first], [second]) => first - second).map(([, name]) => name);
 }
 
 async function openHistory() {
