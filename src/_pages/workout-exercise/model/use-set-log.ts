@@ -20,7 +20,7 @@ type SetAction = 'save' | 'add' | 'remove';
 export type SetLogOptions = {
   isSaving: boolean;
   onSavingChange: (isSaving: boolean) => void;
-  onSaved: () => Promise<void>;
+  onSaved: () => Promise<unknown>;
 };
 
 /**

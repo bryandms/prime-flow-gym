@@ -13,16 +13,19 @@ export function useWorkout(id: string) {
   const [workout, setWorkout] = useState<SavedWorkout>();
   const [hasLoadError, setHasLoadError] = useState(false);
 
+  /** Returns the workout as it is now, or nothing if it cannot be read. */
   const loadWorkout = useCallback(
     () =>
       findWorkout(database, id).then(
         (savedWorkout) => {
           setWorkout(savedWorkout);
           setHasLoadError(false);
+          return savedWorkout;
         },
         () => {
           setWorkout(undefined);
           setHasLoadError(true);
+          return undefined;
         },
       ),
     [database, id],

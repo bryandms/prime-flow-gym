@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,6 +14,17 @@ export function WorkoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { workout, hasLoadError, loadWorkout } = useWorkout(id);
   const workoutFinish = useWorkoutFinish();
+  const isReading = useRef(false);
+
+  // On returning from an exercise, the screen may not have read yet a set that was just added.
+  async function finishLatestVersion() {
+    if (isReading.current) return;
+
+    isReading.current = true;
+    const latestWorkout = await loadWorkout();
+    isReading.current = false;
+    if (latestWorkout) workoutFinish.finishOrAsk(latestWorkout);
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -54,7 +66,7 @@ export function WorkoutScreen() {
             label="Finalizar entrenamiento"
             isLoading={workoutFinish.isFinishing}
             variant="secondary"
-            onPress={() => workoutFinish.finishOrAsk(workout)}
+            onPress={finishLatestVersion}
           />
           <FinishPanel workout={workout} workoutFinish={workoutFinish} />
         </>

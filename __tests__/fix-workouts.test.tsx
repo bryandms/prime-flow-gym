@@ -3,12 +3,13 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import { startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
 import {
+  pauseQueries,
   readFromDatabase,
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import { serverWorkoutSets, startSupabaseServer } from '../test-support/supabase-server';
 
 type SetValues = { reps: string; weight: string };
 type ExerciseValues = { name: string; sets: SetValues[] };
@@ -291,6 +292,66 @@ it('shows an error when a set cannot be added or removed', async () => {
   await press('Quitar serie');
   await waitFor(() => expect(setLabels()).toEqual(['Serie 1, 15 reps, Hecha']));
   expect(screen.queryByText(removeError)).not.toBeOnTheScreen();
+});
+
+it('backs up an extra set when the workout finishes', async () => {
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await press('Completar serie 2');
+  await press('Volver');
+  await openExercise('Press de banca');
+  await press('Agregar serie');
+  await writeSet({ reps: '9', weight: '27,5' });
+  await press('Completar serie 3');
+
+  // The button is pressed before the list of exercises reads the new set.
+  const resumeQueries = pauseQueries();
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  await act(async () => resumeQueries());
+  await screen.findByRole('header', { name: 'Rutina A terminada' });
+
+  expect(screen.getByLabelText('3 series realizadas')).toBeOnTheScreen();
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(3));
+  expect(serverWorkoutSets).toContainEqual({
+    id: expect.any(String),
+    workout_exercise_id: serverWorkoutSets[0].workout_exercise_id,
+    position: 3,
+    planned_reps: 10,
+    planned_weight: 25,
+    weight_unit: 'kg',
+    reps: 9,
+    weight: 27.5,
+    completed_at: expect.any(String),
+    corrected_at: null,
+    created_at: expect.any(String),
+    updated_at: expect.any(String),
+  });
+});
+
+it('does not change the routine when adding sets', async () => {
+  await openAppWithRoutine([benchPress]);
+  await startWorkout();
+  await openExercise('Press de banca');
+  await press('Agregar serie');
+  await press('Completar serie 3');
+  await press('Volver');
+  await finishWorkout();
+  await press('Listo');
+
+  expect(await screen.findByText('1 ejercicio, 2 series')).toBeOnTheScreen();
+  await press('Editar Rutina A');
+  await openExercise('Press de banca');
+  expect(
+    screen.getAllByLabelText(/^Repeticiones, serie \d+$/).map((reps) => reps.props.value),
+  ).toEqual(['12', '10']);
+  await press('Volver');
+  await press('Volver');
+  await startWorkout();
+  await openExercise('Press de banca');
+  expect(setLabels()).toHaveLength(2);
 });
 
 async function openAppWithRoutine(exercises: ExerciseValues[]) {
