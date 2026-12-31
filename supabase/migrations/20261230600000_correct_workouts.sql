@@ -40,9 +40,9 @@ create trigger limit_future_corrections
   for each row execute function gym.limit_future_corrections();
 
 -- Like gym.push_changes_v4, but a workout can also be deleted, which always wins, and its sets can be
--- corrected: the newest correction of each one wins. A set without one never replaces another, because it comes from a restored phone that
--- finished the same workout again. It has another name because the first one would ignore these
--- changes without an error, and the app would take them as saved.
+-- corrected: the newest correction of each one wins. A set without one never replaces another, because
+-- it comes from a restored phone that finished the same workout again. It has another name because
+-- the first one would ignore these changes without an error, and the app would take them as saved.
 create function gym.push_changes_v5(changes jsonb) returns void
 language plpgsql
 security invoker

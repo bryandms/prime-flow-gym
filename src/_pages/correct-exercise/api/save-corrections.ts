@@ -8,7 +8,10 @@ import type { CorrectionsValues } from '../model/corrections-schema';
 
 type CorrectedExercise = { loaded: WorkoutExercise; corrected: CorrectionsValues };
 
-/** The sets of both versions are in the same order. Writes only the ones that the user changed, each one whole: that is how the newest one wins. */
+/**
+ * Writes only the sets that the user changed, each one whole: that is how the newest one wins. The
+ * sets of both versions are in the same order.
+ */
 export async function saveCorrections(
   database: SQLiteDatabase,
   { loaded, corrected }: CorrectedExercise,
