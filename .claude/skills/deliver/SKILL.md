@@ -43,7 +43,7 @@ Run every command from the `prime-flow-gym` folder. Anything that writes to GitH
    - Body: `Closes #N`, `## What`, `## How it was tested`, `## Notes`, like the merged PRs. State only what was really checked, and under Notes what was not.
    - A comment with each test and the failure seen before its code, and the squash commit message.
 4. Wait for the `check` job. If it fails, fix it before telling Bryan.
-5. Build the APK with `pnpm apk` in the working copy.
+5. Build the APK with `pnpm apk` in the working copy. If the story adds a function to Supabase, it stops until Bryan runs the SQL: ask him first. The path it prints is inside the working copy, so copy the APK before removing it.
 6. Tell Bryan, in Spanish: the PR link, links to the updated mockups, the APK path, numbered steps to try on the phone, any Supabase SQL he must run and when, and what the tests do not prove.
 
 ## 5. After his review

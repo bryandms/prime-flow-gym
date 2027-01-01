@@ -168,6 +168,14 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - Unit tests for business logic, integration tests for persistence and sync, and tests of the main workout flows.
 - No simulated main features.
 
+## 13. Versions
+
+- The end of "Tus rutinas" shows the version of the app, such as "Versión 1.2.0", in every state of the screen and without internet.
+- Pressing it opens the changes of that version on GitHub, in `CHANGELOG.md`, which is in English. If it cannot be opened, a message says so.
+- Each APK has its version in the name of the file. It is not built if the changelog lacks that version, or if Supabase lacks a function that the app needs.
+- The APK is not published: it has the Supabase project of Bryan, so nobody else could sign in.
+- The app does not tell about new versions and does not update by itself.
+
 ## Out of scope for v1
 
 Progress charts, video uploads, light theme, sign-up, Play Store release, and the other PrimeFlow apps.

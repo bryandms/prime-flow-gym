@@ -35,6 +35,14 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Keep ESLint on 9 and TypeScript on 6.0 until the lint plugins Expo uses support newer versions.
 - Native libraries follow the versions of Expo's SDK template; the overrides in `pnpm-workspace.yaml` pin the ones pnpm installs on its own. After changing them, run prebuild with `--clean`.
 - `pnpm apk` builds the signed APK on this Mac. `android/` and `ios/` are generated, never committed.
+- The version is written only in `app.json`. `app.config.ts` calculates Android's `versionCode` from it, and `package.json` has none.
+
+## Release a version
+
+1. Raise `version` in `app.json`: three numbers up to 999. It can never go down, or Android refuses the update.
+2. Add its section to `CHANGELOG.md`, above the others. The heading is only `## ` and the version, because the app links to it: the date goes below. With new migrations, list them under "Before updating".
+3. Bryan runs those migrations in Supabase.
+4. `pnpm apk`. It stops if the changelog lacks the version, or if Supabase lacks a function that `src` calls with `.rpc(`. It reads the name and the parameters from the code, so write them as literals in the call. It asks without a session and with GET, which is read-only, so functions must stay without permission for anonymous users. It does not notice a migration that adds no function.
 
 ## Architecture (Feature-Sliced Design, checked with Steiger)
 
