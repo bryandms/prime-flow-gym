@@ -2,7 +2,11 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
-import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import {
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
 import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
@@ -148,6 +152,34 @@ it('adds and changes them in a saved exercise, in every routine', async () => {
   await reopenApp();
   await openTechnique('Rutina B', 'Press de banca');
   expect(shownTechnique()).toEqual(['Codos a 45 grados', '', NOTES]);
+});
+
+it('keeps what was written when saving fails', async () => {
+  const errorMessage = 'No se pudo guardar la técnica. Inténtalo de nuevo.';
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', { notes: NOTES });
+  await press('Volver');
+  await openTechnique('Rutina A', 'Press de banca');
+  await writeTechnique({ instructions: INSTRUCTIONS, videoLink: VIDEO_LINK });
+  runOnDatabase(`
+    CREATE TRIGGER reject_technique BEFORE UPDATE ON exercises
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await press('Guardar');
+
+  expect(screen.getByText(errorMessage)).toBeOnTheScreen();
+  expect(shownTechnique()).toEqual([INSTRUCTIONS, VIDEO_LINK, NOTES]);
+  expect(readFromDatabase('SELECT instructions, notes FROM exercises')).toEqual([
+    { instructions: null, notes: NOTES },
+  ]);
+
+  runOnDatabase('DROP TRIGGER reject_technique');
+  await press('Guardar');
+  expect(screen.queryByText(errorMessage)).not.toBeOnTheScreen();
+  await press('Técnica y video');
+  expect(shownTechnique()).toEqual([INSTRUCTIONS, VIDEO_LINK, NOTES]);
 });
 
 async function openApp() {

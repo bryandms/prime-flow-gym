@@ -10,7 +10,7 @@ import {
   toTechniqueInput,
   type Technique,
 } from '@/entities/exercise';
-import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import type { SavedTechnique } from '../api/find-technique';
 import { saveTechnique } from '../api/save-technique';
@@ -22,12 +22,17 @@ export function TechniqueForm({ technique }: { technique: SavedTechnique }) {
     resolver: zodResolver(techniqueSchema),
     defaultValues: toTechniqueInput(technique),
   });
-  const { isSubmitting, isSubmitSuccessful } = form.formState;
+  const { errors, isSubmitting, isSubmitSuccessful } = form.formState;
   const isSaving = isSubmitting || isSubmitSuccessful;
   const disablePrevention = usePreventRemove(isSubmitting, () => {});
 
   async function saveAndReturn(edited: Technique) {
-    await saveTechnique(database, { ...edited, exerciseId: technique.exerciseId });
+    try {
+      await saveTechnique(database, { ...edited, exerciseId: technique.exerciseId });
+    } catch {
+      form.setError('root', { message: 'No se pudo guardar la técnica. Inténtalo de nuevo.' });
+      return;
+    }
     disablePrevention();
     router.back();
   }
@@ -49,6 +54,7 @@ export function TechniqueForm({ technique }: { technique: SavedTechnique }) {
           <TechniqueFields />
         </FormProvider>
       </ScrollView>
+      {errors.root && <ErrorMessage message={errors.root.message} style={styles.saveError} />}
       <Button
         label={isSaving ? 'Guardando…' : 'Guardar'}
         isLoading={isSaving}
@@ -68,6 +74,10 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.medium,
     paddingBottom: spacing.medium,
+  },
+  saveError: {
+    marginBottom: spacing.medium,
+    textAlign: 'center',
   },
   title: {
     color: colors.text,
