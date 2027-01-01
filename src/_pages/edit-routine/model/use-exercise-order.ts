@@ -39,7 +39,7 @@ export function useExerciseOrder({
       setIsSaving(true);
       setHasFailed(false);
       try {
-        await moveExercise(database, { routineId, id, idsAbove: above.map((other) => other.id) });
+        await moveExercise(database, { routineId, id, idAbove: above.at(-1)?.id });
         await loadExercises();
       } catch {
         setHasFailed(true);

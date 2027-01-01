@@ -3,8 +3,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { NEXT_UPDATE_DATE } from '@/shared/database';
 import { saveWithBackup } from '@/shared/sync';
 
-/** `idsAbove` are the exercises above its new place, from top to bottom. */
-export type Move = { routineId: string; id: string; idsAbove: string[] };
+/** `idAbove` is the exercise right above its new place, or undefined if it goes first. */
+type Move = { routineId: string; id: string; idAbove?: string };
 
 type Place = { id: string; position: number; isRemoved: number };
 
@@ -13,10 +13,10 @@ type Place = { id: string; position: number; isRemoved: number };
  * exercises move too, so undoing a removal returns it between the same ones. That stays on the phone,
  * because the server never changes a deleted row.
  */
-export async function moveExercise(database: SQLiteDatabase, { routineId, id, idsAbove }: Move) {
+export async function moveExercise(database: SQLiteDatabase, { routineId, id, idAbove }: Move) {
   await saveWithBackup(database, async () => {
     const places = await listPlaces(database, routineId);
-    const movedPlaces = findNewPlaces(places, { id, idsAbove });
+    const movedPlaces = findNewPlaces(places, { id, idAbove });
     for (const place of movedPlaces) await savePosition(database, place);
     return movedPlaces
       .filter(({ isRemoved }) => !isRemoved)
@@ -34,13 +34,11 @@ function listPlaces(database: SQLiteDatabase, routineId: string) {
   );
 }
 
-function findNewPlaces(places: Place[], { id, idsAbove }: Omit<Move, 'routineId'>) {
+function findNewPlaces(places: Place[], { id, idAbove }: Omit<Move, 'routineId'>) {
   const moved = places.find((place) => place.id === id);
   if (!moved) return [];
 
   const others = places.filter((place) => place.id !== id);
-  // The closest one may not be there, if a download removed it while the exercise was dragged.
-  const idAbove = idsAbove.findLast((candidate) => others.some((place) => place.id === candidate));
   const index = others.findIndex((place) => place.id === idAbove) + 1;
   const ordered = [...others.slice(0, index), moved, ...others.slice(index)];
   return findChangedPlaces(
