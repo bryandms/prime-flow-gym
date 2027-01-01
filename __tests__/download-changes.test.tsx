@@ -35,6 +35,7 @@ const noChanges = {
   workouts: [],
   workout_exercises: [],
   workout_sets: [],
+  workout_incidents: [],
 };
 
 const backedUpRoutine = {

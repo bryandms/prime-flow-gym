@@ -3,7 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import { colors, radii, spacing } from '@/shared/ui';
 
 import type { Workout } from '../api/find-workout';
-import { countDoneExercises, findExerciseStatus } from '../model/exercise-progress';
+import {
+  countDoneExercises,
+  countSkippedExercises,
+  findExerciseStatus,
+} from '../model/exercise-progress';
+import { SKIPPED_STRIPES } from './skipped-stripes';
 
 const BAR_HEIGHT = 6;
 const PLATE_HEIGHTS = { normal: 44, small: 18 };
@@ -13,12 +18,12 @@ type PlatesBarProps = { workout: Workout; size?: keyof typeof PLATE_HEIGHTS };
 /** The progress of the workout, with one plate for each exercise. */
 export function PlatesBar({ workout: { exercises }, size = 'normal' }: PlatesBarProps) {
   const plateHeight = PLATE_HEIGHTS[size];
-  const doneCount = countDoneExercises(exercises);
+  const resolvedCount = countDoneExercises(exercises) + countSkippedExercises(exercises);
 
   return (
     <View
       accessible
-      accessibilityLabel={`Progreso: ${doneCount} de ${exercises.length} ejercicios resueltos`}
+      accessibilityLabel={`Progreso: ${resolvedCount} de ${exercises.length} ejercicios resueltos`}
       accessibilityRole="image"
       style={styles.plates}
     >
@@ -45,6 +50,7 @@ const plateStyles = StyleSheet.create({
   done: {
     backgroundColor: colors.text,
   },
+  skipped: SKIPPED_STRIPES,
 });
 
 const styles = StyleSheet.create({

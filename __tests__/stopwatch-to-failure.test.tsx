@@ -271,7 +271,9 @@ it('keeps the ring complete in a set to failure, and makes the time smaller from
 
   await press('Iniciar serie 2');
   expect(readRing('al fallo')).toEqual(completeRing);
-  await wait(3_598);
+  // Counting the whole hour, second by second, would take too much memory.
+  jest.setSystemTime(Date.now() + 3_597_000);
+  await wait(1);
   expect(readRing('al fallo')).toEqual(completeRing);
   expect(screen.getByText('59:59')).toHaveStyle({ fontSize: fontSizes.stopwatch });
   await wait(1);

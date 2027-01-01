@@ -1,9 +1,13 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Workout, WorkoutExercise, WorkoutSet } from './find-workout';
+import type { Incident, Workout, WorkoutExercise, WorkoutSet } from './find-workout';
 
 export type WorkoutRow = Omit<Workout, 'exercises'>;
-type ExerciseRow = Omit<WorkoutExercise, 'sets'> & { workoutId: string };
+type ExerciseRow = Omit<WorkoutExercise, 'sets' | 'incident'> & {
+  workoutId: string;
+  reason: Incident['reason'] | null;
+  notes: string | null;
+};
 type SetRow = Omit<WorkoutSet, 'isToFailure' | 'isExtra'> & {
   workoutExerciseId: string;
   isToFailure: number;
@@ -17,8 +21,10 @@ export async function addExercises<Row extends WorkoutRow>(
 ) {
   const workoutIds = JSON.stringify(workouts.map(({ id }) => id));
   const exercises = await database.getAllAsync<ExerciseRow>(
-    `SELECT id, name, type, workout_id AS workoutId
+    `SELECT workout_exercises.id, name, type, workout_id AS workoutId, reason, notes
      FROM workout_exercises
+     LEFT JOIN workout_incidents
+       ON workout_incidents.workout_exercise_id = workout_exercises.id
      WHERE workout_id IN (SELECT value FROM json_each(?))
      ORDER BY position`,
     [workoutIds],
@@ -44,7 +50,11 @@ export async function addExercises<Row extends WorkoutRow>(
     ({ workoutExerciseId }) => workoutExerciseId,
   );
   const exercisesByWorkout = groupBy(
-    exercises.map((exercise) => ({ ...exercise, sets: setsByExercise.get(exercise.id) ?? [] })),
+    exercises.map(({ reason, notes, ...exercise }) => ({
+      ...exercise,
+      sets: setsByExercise.get(exercise.id) ?? [],
+      incident: reason && { reason, notes },
+    })),
     ({ workoutId }) => workoutId,
   );
   return workouts.map((workout) => ({

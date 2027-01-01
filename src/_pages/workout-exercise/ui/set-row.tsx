@@ -13,14 +13,18 @@ type SetRowProps = {
   isCurrent: boolean;
   /** A pending set can always be opened. */
   canCorrect: boolean;
+  /** With its exercise. None of its sets can be opened. */
+  isSkipped: boolean;
   onPress: () => void;
 };
 
-export function SetRow({ position, set, isCurrent, canCorrect, onPress }: SetRowProps) {
+export function SetRow({ position, set, isCurrent, canCorrect, isSkipped, onPress }: SetRowProps) {
   const values = describeValues(findSetValues(set));
   const isCompleted = set.completedAt !== null;
-  const isDisabled = isCompleted && !canCorrect;
-  const status = isCompleted ? 'Hecha' : isCurrent ? 'Ahora' : 'Pendiente';
+  const isDisabled = isSkipped || (isCompleted && !canCorrect);
+  const pendingStatus = isCurrent ? 'Ahora' : 'Pendiente';
+  const notDoneStatus = isSkipped ? 'Sin hacer' : pendingStatus;
+  const status = isCompleted ? 'Hecha' : notDoneStatus;
 
   return (
     <Pressable

@@ -1253,6 +1253,7 @@ it('backs up a removed exercise', async () => {
     workouts: [],
     workout_exercises: [],
     workout_sets: [],
+    workout_incidents: [],
   });
   await signInOnAnotherDevice();
   await openEditor('Rutina A');

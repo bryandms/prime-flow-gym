@@ -58,6 +58,12 @@ type ServerWorkoutSet = ServerRow & {
   corrected_at: string | null;
 };
 
+type ServerWorkoutIncident = ServerRow & {
+  workout_exercise_id: string;
+  reason: string;
+  notes: string | null;
+};
+
 type Changes = {
   routines: ServerRoutine[];
   exercises: ServerExercise[];
@@ -66,6 +72,7 @@ type Changes = {
   workouts: ServerWorkout[];
   workout_exercises: ServerWorkoutExercise[];
   workout_sets: ServerWorkoutSet[];
+  workout_incidents: ServerWorkoutIncident[];
 };
 
 export let serverRoutines: ServerRoutine[] = [];
@@ -75,6 +82,9 @@ export let serverPlannedSets: ServerPlannedSet[] = [];
 export let serverWorkouts: ServerWorkout[] = [];
 export let serverWorkoutExercises: ServerWorkoutExercise[] = [];
 export let serverWorkoutSets: ServerWorkoutSet[] = [];
+export let serverWorkoutIncidents: ServerWorkoutIncident[] = [];
+
+const REASONS = ['out_of_service', 'equipment_busy', 'not_done', 'other'];
 
 type Numbering = { content: string; serverSeq: number };
 
@@ -96,14 +106,15 @@ export function startSupabaseServer() {
   serverWorkouts = [];
   serverWorkoutExercises = [];
   serverWorkoutSets = [];
+  serverWorkoutIncidents = [];
   numberings.clear();
   downloads = [];
   refreshTokens = ['refresh-token'];
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/rpc/push_changes_v8') return receiveChanges(request);
-    if (pathname === '/rest/v1/rpc/pull_changes_v8') return sendChanges(request);
+    if (pathname === '/rest/v1/rpc/push_changes_v9') return receiveChanges(request);
+    if (pathname === '/rest/v1/rpc/pull_changes_v9') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -144,10 +155,10 @@ function renewSession(request?: RequestInit) {
 }
 
 /**
- * Follows the rules of `gym.push_changes_v8`: everything is saved or nothing is. The newest version
+ * Follows the rules of `gym.push_changes_v9`: everything is saved or nothing is. The newest version
  * of each row wins, and its deletion always wins. The names of exercises and the workouts are only
  * added, except the deletion of a workout and the corrections of its sets, where the newest one wins.
- * Only finished workouts are accepted.
+ * Only finished workouts are accepted, and an incident only together with its exercise.
  */
 function receiveChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
@@ -180,10 +191,16 @@ function receiveChanges(request?: RequestInit) {
         countValues(set.planned_reps, set.planned_duration_seconds) !== countTargets(set) ||
         countValues(set.reps, set.duration_seconds) !== countValues(set.completed_at),
     );
-  if (hasRestOutOfRange || hasInvalidResult) {
+  const hasInvalidIncident = changes.workout_incidents.some(
+    ({ reason, notes }) => !REASONS.includes(reason) || (notes !== null && notes.length > 500),
+  );
+  if (hasRestOutOfRange || hasInvalidResult || hasInvalidIncident) {
     return respond(400, { code: '23514', message: 'violates check constraint' });
   }
 
+  const newIncidents = changes.workout_incidents.filter(
+    (incident) => !serverWorkoutExercises.some(({ id }) => id === incident.workout_exercise_id),
+  );
   saveNewestRows(serverRoutines, changes.routines);
   addMissingRows(serverExercises, changes.exercises);
   saveNewestRows(serverRoutineExercises, changes.routine_exercises);
@@ -193,6 +210,7 @@ function receiveChanges(request?: RequestInit) {
   addMissingRows(serverWorkoutExercises, changes.workout_exercises);
   addMissingRows(serverWorkoutSets, changes.workout_sets);
   saveNewestCorrections(changes.workout_sets);
+  addMissingRows(serverWorkoutIncidents, newIncidents);
   return new Response(null, { status: 204 });
 }
 
@@ -220,7 +238,8 @@ function hasMissingParent(changes: Changes) {
     changes.workout_exercises.some(
       (row) => !workoutIds.has(row.workout_id) || !exerciseIds.has(row.exercise_id),
     ) ||
-    changes.workout_sets.some((row) => !workoutExerciseIds.has(row.workout_exercise_id))
+    changes.workout_sets.some((row) => !workoutExerciseIds.has(row.workout_exercise_id)) ||
+    changes.workout_incidents.some((row) => !workoutExerciseIds.has(row.workout_exercise_id))
   );
 }
 
@@ -273,7 +292,7 @@ function replaces(change: DeletableRow, savedRow: DeletableRow) {
   return Date.parse(change.updated_at) > Date.parse(savedRow.updated_at);
 }
 
-/** Like `gym.pull_changes_v8`, replies with the rows changed after the cursor, in no order. */
+/** Like `gym.pull_changes_v9`, replies with the rows changed after the cursor, in no order. */
 function sendChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
@@ -290,6 +309,7 @@ function sendChanges(request?: RequestInit) {
     workouts: listChangedRows(serverWorkouts, previousCursor),
     workout_exercises: listChangedRows(serverWorkoutExercises, previousCursor),
     workout_sets: listChangedRows(serverWorkoutSets, previousCursor),
+    workout_incidents: listChangedRows(serverWorkoutIncidents, previousCursor),
   };
   downloads.push(changes);
   const cursor = Math.max(
@@ -309,6 +329,7 @@ function numberChanges() {
     serverWorkouts,
     serverWorkoutExercises,
     serverWorkoutSets,
+    serverWorkoutIncidents,
   ].flat();
   for (const row of rows) {
     const content = JSON.stringify(row);
@@ -346,7 +367,7 @@ export function countDownloads() {
 }
 
 function isDownload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/pull_changes_v8');
+  return String(address).includes('/rest/v1/rpc/pull_changes_v9');
 }
 
 /** The rows the last download returned. */
@@ -378,7 +399,7 @@ function readUploads(): Changes[] {
 }
 
 function isUpload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/push_changes_v8');
+  return String(address).includes('/rest/v1/rpc/push_changes_v9');
 }
 
 export function countSignInRequests() {

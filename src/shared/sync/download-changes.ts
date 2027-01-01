@@ -50,6 +50,7 @@ async function downloadNewChanges(database: SQLiteDatabase) {
   // Saved together: if the app closes before, the next download brings the same changes again.
   await runInTransaction(database, async () => {
     for (const table of listSyncedTables()) {
+      await deleteReplacedRows(database, { table, downloadedRows: rows });
       await saveRows(database, { table, rows: rows[table.name] });
     }
     await saveCursor(database, { cursor, isFirstDownload });
@@ -77,6 +78,21 @@ function saveCursor(database: SQLiteDatabase, { cursor, isFirstDownload }: Saved
   ]);
 }
 
+type ReplacedRows = { table: SyncedTable; downloadedRows: Record<string, unknown[]> };
+
+async function deleteReplacedRows(
+  database: SQLiteDatabase,
+  { table: { name, replacedWithParent }, downloadedRows }: ReplacedRows,
+) {
+  if (!replacedWithParent) return;
+
+  const { table: parentTable, column } = replacedWithParent;
+  await database.runAsync(
+    `DELETE FROM ${name} WHERE ${column} IN (SELECT value ->> 'id' FROM json_each(?))`,
+    [JSON.stringify(downloadedRows[parentTable])],
+  );
+}
+
 type DownloadedRows = { table: SyncedTable; rows: unknown[] };
 
 async function saveRows(database: SQLiteDatabase, { table, rows }: DownloadedRows) {
@@ -93,7 +109,7 @@ async function saveRows(database: SQLiteDatabase, { table, rows }: DownloadedRow
 }
 
 // A deletion always wins. Otherwise, a change made on the phone and not uploaded yet follows the rule
-// of gym.push_changes_v8, and without one the server is right even if its date is older: that is how
+// of gym.push_changes_v9, and without one the server is right even if its date is older: that is how
 // it corrects a phone whose clock was ahead.
 // The server and the phone write dates differently, so they are not compared as text.
 function conflictRule({ name, columns, editableColumns, serverWins }: SyncedTable) {
@@ -136,7 +152,7 @@ type Reply = { cursor: number } & Record<string, unknown[]>;
 async function requestChanges(previousCursor: number): Promise<Reply> {
   const { data, error } = await getSupabaseClient()
     .schema('gym')
-    .rpc('pull_changes_v8', { previous_cursor: previousCursor });
+    .rpc('pull_changes_v9', { previous_cursor: previousCursor });
   if (error) throw error;
   return data;
 }

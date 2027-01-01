@@ -23,9 +23,12 @@ export async function finishWorkout(database: SQLiteDatabase, workout: Workout) 
 
 function listRows({ id, exercises }: Workout) {
   const sets = exercises.flatMap((exercise) => exercise.sets);
+  const skippedExercises = exercises.filter(({ incident }) => incident !== null);
   return [
     { table: 'workouts', id },
     ...exercises.map((exercise) => ({ table: 'workout_exercises', id: exercise.id })),
     ...sets.map((set) => ({ table: 'workout_sets', id: set.id })),
+    // An incident has the id of its exercise.
+    ...skippedExercises.map((exercise) => ({ table: 'workout_incidents', id: exercise.id })),
   ];
 }

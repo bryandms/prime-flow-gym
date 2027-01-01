@@ -8,8 +8,8 @@ export async function endRest(database: SQLiteDatabase, workoutId: string) {
 }
 
 /**
- * For the transaction that removes a set of that exercise. There is nothing to rest for when it was
- * the last pending set of the workout.
+ * For the transaction that removes a set of that exercise, or skips it. There is nothing to rest for
+ * without pending sets in the workout.
  */
 export async function endRestWithoutPendingSets(
   database: SQLiteDatabase,

@@ -1,7 +1,12 @@
 import { Lucide } from '@react-native-vector-icons/lucide';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { countCompletedSets, findExerciseStatus, type WorkoutExercise } from '@/entities/workout';
+import {
+  SKIPPED_STRIPES,
+  countCompletedSets,
+  findExerciseStatus,
+  type WorkoutExercise,
+} from '@/entities/workout';
 import { colors, fonts, fontSizes, opacities, radii, spacing } from '@/shared/ui';
 
 type ExerciseRowProps = { exercise: WorkoutExercise; onPress: () => void };
@@ -59,6 +64,12 @@ const statusStyles = {
     color: colors.text,
     icon: 'check',
     mark: { backgroundColor: colors.text },
+  },
+  skipped: {
+    label: 'Omitido',
+    color: colors.mutedText,
+    icon: 'chevron-right',
+    mark: SKIPPED_STRIPES,
   },
 } as const;
 

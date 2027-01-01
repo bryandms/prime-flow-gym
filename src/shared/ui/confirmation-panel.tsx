@@ -1,9 +1,9 @@
-import { Modal, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text } from 'react-native';
 
+import { BottomPanel } from './bottom-panel';
 import { Button } from './button';
 import { ErrorMessage } from './error-message';
-import { colors, fonts, fontSizes, radii, spacing } from './theme';
+import { colors, fonts, fontSizes } from './theme';
 
 type ConfirmationPanelProps = {
   title: string;
@@ -17,7 +17,7 @@ type ConfirmationPanelProps = {
   onCancel: () => void;
 };
 
-/** Asks at the bottom of the screen, over it, before doing something. */
+/** Asks before doing something. */
 export function ConfirmationPanel({
   title,
   message,
@@ -28,58 +28,21 @@ export function ConfirmationPanel({
   onConfirm,
   onCancel,
 }: ConfirmationPanelProps) {
-  const insets = useSafeAreaInsets();
-
   function cancelUnlessRunning() {
     if (!isRunning) onCancel();
   }
 
   return (
-    <Modal
-      animationType="fade"
-      navigationBarTranslucent
-      onRequestClose={cancelUnlessRunning}
-      statusBarTranslucent
-      transparent
-    >
-      <View style={styles.backdrop}>
-        <View
-          accessibilityViewIsModal
-          style={[styles.panel, { paddingBottom: spacing.extraLarge + insets.bottom }]}
-        >
-          <Text accessibilityRole="header" style={styles.title}>
-            {title}
-          </Text>
-          <Text style={styles.message}>{message}</Text>
-          {errorMessage !== undefined && <ErrorMessage message={errorMessage} />}
-          <Button label={confirmLabel} isLoading={isRunning} onPress={onConfirm} />
-          <Button label={cancelLabel} variant="plain" onPress={cancelUnlessRunning} />
-        </View>
-      </View>
-    </Modal>
+    <BottomPanel title={title} onClose={cancelUnlessRunning}>
+      <Text style={styles.message}>{message}</Text>
+      {errorMessage !== undefined && <ErrorMessage message={errorMessage} />}
+      <Button label={confirmLabel} isLoading={isRunning} onPress={onConfirm} />
+      <Button label={cancelLabel} variant="plain" onPress={cancelUnlessRunning} />
+    </BottomPanel>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: colors.backdrop,
-  },
-  panel: {
-    gap: spacing.large,
-    paddingHorizontal: spacing.extraLarge,
-    paddingTop: spacing.huge,
-    borderTopLeftRadius: radii.extraLarge,
-    borderTopRightRadius: radii.extraLarge,
-    backgroundColor: colors.surface,
-  },
-  title: {
-    color: colors.text,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.panelTitle,
-    fontWeight: '700',
-  },
   message: {
     color: colors.mutedText,
     fontFamily: fonts.body,
