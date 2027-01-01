@@ -125,6 +125,27 @@ it('moves exercises that have the same position', async () => {
   expect(exerciseNames()).toEqual([third, second, first]);
 });
 
+it('restores a removed exercise between the same ones after moving another', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos', 'Remo', 'Curl']);
+
+  await removeExercise('Fondos');
+  await dragRow('Mover Press de banca', 3);
+  await wait(1);
+  expect(exerciseNames()).toEqual(['Aperturas', 'Remo', 'Curl', 'Press de banca']);
+  await press('Deshacer');
+  expect(exerciseNames()).toEqual(['Aperturas', 'Fondos', 'Remo', 'Curl', 'Press de banca']);
+
+  // Now the removed row and its copy are in the same place.
+  await removeExercise('Fondos');
+  await dragRow('Mover Press de banca', -3);
+  await wait(1);
+  await press('Deshacer');
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos', 'Remo', 'Curl']);
+  await reopenRoutine();
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos', 'Remo', 'Curl']);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -158,6 +179,12 @@ async function createExercise(name: string) {
   await screen.findByRole('header', { name });
   await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '12');
   await press('Listo');
+  await screen.findByRole('header', { name: 'Editar rutina' });
+}
+
+async function removeExercise(name: string) {
+  await press(`${name}, 1 serie`);
+  await press('Quitar ejercicio');
   await screen.findByRole('header', { name: 'Editar rutina' });
 }
 
