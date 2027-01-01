@@ -15,6 +15,7 @@ declare
   previous_date timestamptz;
   next_date timestamptz;
   corrected_date timestamptz;
+  ordered_date timestamptz;
 begin
   select given_date into first_given_date
   from gym.limited_dates
@@ -38,13 +39,18 @@ begin
     and clock_lead > phone_lead - interval '1 minute'
     and clock_lead < phone_lead + interval '1 minute';
 
-  corrected_date = least(
-    greatest(date_sent - phone_lead, previous_date + interval '1 millisecond'),
+  -- Under a minute, the lead looks the same as the time of a slow upload, so only future dates change.
+  corrected_date = case
+    when phone_lead >= interval '1 minute' then least(date_sent - phone_lead, now())
+    else least(date_sent, now())
+  end;
+  ordered_date = least(
+    greatest(corrected_date, previous_date + interval '1 millisecond'),
     next_date
   );
   insert into gym.limited_dates (user_id, row_id, sent_date, given_date, clock_lead)
-  values (auth.uid(), changed_row_id, date_sent, corrected_date, phone_lead);
-  return corrected_date;
+  values (auth.uid(), changed_row_id, date_sent, ordered_date, phone_lead);
+  return ordered_date;
 end;
 $$;
 
@@ -104,3 +110,35 @@ $$;
 
 revoke execute on function gym.push_changes_v12 (jsonb, timestamptz) from public;
 grant execute on function gym.push_changes_v12 (jsonb, timestamptz) to authenticated;
+
+-- The triggers limit the dates again when the rows are saved. One given by gym.correct_date stays, also
+-- when it is a moment later than the time of the server to keep the order of two edits.
+create or replace function gym.limit_date(owner_id uuid, changed_row_id uuid, date_sent timestamptz)
+returns timestamptz
+language plpgsql
+set search_path = ''
+as $$
+declare
+  first_given_date timestamptz;
+begin
+  perform from gym.limited_dates
+  where user_id = owner_id and row_id = changed_row_id and given_date = date_sent;
+  if found then
+    return date_sent;
+  end if;
+
+  select given_date into first_given_date
+  from gym.limited_dates
+  where user_id = owner_id and row_id = changed_row_id and sent_date = date_sent;
+  if found then
+    return first_given_date;
+  end if;
+  if date_sent is null or date_sent <= now() then
+    return date_sent;
+  end if;
+
+  insert into gym.limited_dates (user_id, row_id, sent_date, given_date)
+  values (owner_id, changed_row_id, date_sent, now());
+  return now();
+end;
+$$;
