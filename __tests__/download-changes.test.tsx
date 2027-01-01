@@ -241,6 +241,29 @@ it('shows the later edit of another device after sending an old one again', asyn
   expect(screen.queryByText('Rutina de pecho')).not.toBeOnTheScreen();
 });
 
+it.each([
+  { download: 'a later download', startDownload: returnToApp },
+  { download: 'the first download', startDownload: signInAgain },
+])(
+  'downloads again the rows that had pending changes, also in the first download ($download)',
+  async ({ startDownload }) => {
+    await openAppWithEditReplacedElsewhere();
+    const changedRoutine = {
+      ...noChanges,
+      routines: [expect.objectContaining({ id: '1', name: 'Rutina de pierna' })],
+    };
+
+    await startDownload();
+    expect(lastDownload()).toEqual(changedRoutine);
+    await returnToApp();
+    expect(lastDownload()).toEqual(changedRoutine);
+
+    expect(screen.getByText('Rutina de pierna')).toBeOnTheScreen();
+    await returnToApp();
+    expect(lastDownload()).toEqual(noChanges);
+  },
+);
+
 it('updates an open routine and keeps the name being written', async () => {
   await openAppWithRoutine();
   await openEditor('Rutina A');
@@ -1145,6 +1168,16 @@ function backUpExercise() {
 /** Also waits until the download ends. */
 async function returnToApp() {
   await act(async () => leaveAndReturnToApp());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+/** The app forgets what it downloaded, but keeps its data and its pending changes. */
+async function signInAgain() {
+  await screen.unmount();
+  startWithRejectedSession();
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+  await screen.findByRole('header', { name: 'Tus rutinas' });
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
 }
 

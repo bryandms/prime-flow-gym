@@ -53,9 +53,13 @@ async function downloadNewChanges(database: SQLiteDatabase) {
       await deleteReplacedRows(database, { table, downloadedRows: rows });
       await saveRows(database, { table, rows: rows[table.name] });
     }
-    // A pending change can lose against the row that just arrived. The next download brings it again.
-    if (!isFirstDownload && (await hasPendingChanges(database, rows))) return;
-    await saveCursor(database, { cursor, isFirstDownload });
+    // A pending change can lose on the server against the row that just arrived, so the next download
+    // has to bring it again.
+    const hasPendingRows = await hasPendingChanges(database, rows);
+    await saveCursor(database, {
+      cursor: hasPendingRows ? (previousCursor ?? 0) : cursor,
+      isFirstDownload,
+    });
   });
   recordDownload(database);
 }
