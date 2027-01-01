@@ -61,6 +61,8 @@ const WORKOUT_IN_PROGRESS = {
   message: 'Finalízalo o descártalo antes de cerrar sesión.',
 };
 
+const PENDING_NOTICE = 'Hay cambios sin sincronizar.';
+
 const DATA_STILL_HERE =
   'Tus datos siguen en este teléfono, con cambios sin sincronizar. Entra para subirlos o para cerrar sesión.';
 
@@ -365,6 +367,27 @@ it('stops saying that the data is still on the phone when it is deleted later', 
   await expectSignedOut();
   expect(listFilledTables()).toEqual([]);
   expect(screen.queryByText(DATA_STILL_HERE)).not.toBeOnTheScreen();
+});
+
+it('does not say that there are changes to sync after losing them and signing in again', async () => {
+  await openAppWithSavedData();
+  const recoverConnection = loseConnection();
+  await createRoutine('Rutina B');
+  expect(await screen.findByText(PENDING_NOTICE)).toBeOnTheScreen();
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+  await expectPanel(LOST_CHANGES);
+  await press('Cerrar sesión y perder cambios');
+  await expectSignedOut();
+
+  recoverConnection();
+  const firstDownload = holdNextDownload();
+  await signIn();
+
+  expect(await screen.findByText('Recuperando tus rutinas…')).toBeOnTheScreen();
+  expect(screen.queryByText(PENDING_NOTICE)).not.toBeOnTheScreen();
+  await act(async () => firstDownload.answer());
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
 });
 
 it.each([
