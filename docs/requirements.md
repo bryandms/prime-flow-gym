@@ -148,6 +148,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - Made to be used while training: clean, readable, large controls, few steps, clear states for exercises and sets.
 - Adapts to different screen sizes. Has loading, empty and error states. Reading from the local database shows no loading state: it is so fast that it would only flicker.
 - Dark theme only in v1, graphite with an orange accent. Progress is drawn as plates on a bar.
+- The logo is a white dumbbell with orange plates, on graphite. It is on the app icon, the splash screen, the notifications and the sign-in screen.
 - UI in Spanish.
 - The same situation always gives feedback in the same way. A message stays while the user has something to do; it may leave on its own only when it just informs. When the result is already visible, no message is shown.
 

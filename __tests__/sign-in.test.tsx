@@ -30,6 +30,17 @@ it('shows the sign-in screen when not signed in', async () => {
   expect(screen.queryByRole('header', { name: 'Tus rutinas' })).not.toBeOnTheScreen();
 });
 
+it('shows the logo on the sign-in screen', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+
+  // Screen readers skip it, because the title next to it already names the app.
+  const logo = await screen.findByTestId('logo', { includeHiddenElements: true });
+  expect(logo).toHaveProp(
+    'source',
+    expect.objectContaining({ testUri: expect.stringMatching(/assets\/logo\.png$/) }),
+  );
+});
+
 it('shows routines created before signing in after entering the right credentials', async () => {
   await renderRouter('./app', { initialUrl: '/' });
   await screen.findByRole('header', { name: 'PrimeFlow Gym' });
