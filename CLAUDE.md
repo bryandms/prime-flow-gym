@@ -40,7 +40,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 ## Release a version
 
 1. Raise `version` in `app.json`: three numbers up to 999. It can never go down, or Android refuses the update.
-2. Add its section to `CHANGELOG.md`, above the others. The heading is only `## ` and the version, because the app links to it: the date goes below. With new migrations, list them under "Before updating".
+2. Add its section to `CHANGELOG.md`, above the others. The heading is only `## ` and the version, because the app links to it: the date goes below. The link has no dots, so 1.11.0 cannot follow 1.1.10: `pnpm apk` stops when two versions share it. With new migrations, list them under "Before updating".
 3. Bryan runs those migrations in Supabase.
 4. `pnpm apk`. It stops if the changelog lacks the version, or if Supabase lacks a function that `src` calls with `.rpc(`. It reads the name and the parameters from the code, so write them as literals in the call. It asks without a session and with GET, which is read-only, so functions must stay without permission for anonymous users. It does not notice a migration that adds no function.
 

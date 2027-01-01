@@ -63,6 +63,21 @@ function rejectVersionWithoutChanges(version) {
   if (!lines.includes(`## ${version}`)) {
     throw new Error(`CHANGELOG.md has no "## ${version}" section, the version of app.json.`);
   }
+
+  const otherVersion = lines
+    .filter((line) => line.startsWith('## '))
+    .map((heading) => heading.slice('## '.length))
+    .find((other) => other !== version && withoutDots(other) === withoutDots(version));
+  if (otherVersion) {
+    throw new Error(
+      `${version} and ${otherVersion} have the same link in CHANGELOG.md. Use another version.`,
+    );
+  }
+}
+
+// GitHub makes the link of a heading without its dots.
+function withoutDots(version) {
+  return version.replaceAll('.', '');
 }
 
 function readSigningProperties() {

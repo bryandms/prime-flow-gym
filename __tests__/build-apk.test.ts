@@ -16,9 +16,28 @@ it.each(['1.3.0', '1.2', '1.2.00', '11.2.0'])(
   async (version) => {
     server = await startFunctionServer({ ...PUSH, ...PULL });
 
-    const { errorOutput } = await buildApkWith({ files: projectFiles({ version }) });
+    const { exitCode, errorOutput } = await buildApkWith({ files: projectFiles({ version }) });
 
     expect(errorOutput).toContain(`CHANGELOG.md has no "## ${version}" section`);
+    expect(exitCode).toBe(1);
+  },
+);
+
+it.each([
+  { version: '1.11.0', olderVersion: '1.1.10' },
+  { version: '1.1.10', olderVersion: '11.1.0' },
+])(
+  'does not build an APK when $version has the link of $olderVersion',
+  async ({ version, olderVersion }) => {
+    server = await startFunctionServer({ ...PUSH, ...PULL });
+    const changelog = `# Changelog\n\n## ${version}\n\n## 1.2.0\n\n## ${olderVersion}\n`;
+
+    const { exitCode, errorOutput } = await buildApkWith({
+      files: { ...projectFiles({ version }), 'CHANGELOG.md': changelog },
+    });
+
+    expect(errorOutput).toContain(`${version} and ${olderVersion} have the same link`);
+    expect(exitCode).toBe(1);
   },
 );
 
@@ -38,10 +57,11 @@ it.each([
   async ({ missing, functions }) => {
     server = await startFunctionServer(functions);
 
-    const { errorOutput } = await buildApkWith({ files: projectFiles() });
+    const { exitCode, errorOutput } = await buildApkWith({ files: projectFiles() });
 
     expect(errorOutput).toContain(`Supabase lacks: ${missing}.`);
     expect(errorOutput).toContain('supabase/migrations');
+    expect(exitCode).toBe(1);
   },
 );
 
@@ -50,11 +70,13 @@ it('does not build an APK when it cannot check Supabase', async () => {
   const brokenBuild = await buildApkWith({ files: projectFiles() });
   expect(brokenBuild.errorOutput).toContain('unexpected reply from Supabase');
   expect(brokenBuild.errorOutput).toContain('503');
+  expect(brokenBuild.exitCode).toBe(1);
 
   await server.stop();
   const offlineBuild = await buildApkWith({ files: projectFiles() });
   server = undefined;
   expect(offlineBuild.errorOutput).toContain('could not connect to Supabase');
+  expect(offlineBuild.exitCode).toBe(1);
 });
 
 it('writes the version in the name of the APK', async () => {
@@ -62,7 +84,7 @@ it('writes the version in the name of the APK', async () => {
   const gradle =
     'mkdir -p app/build/outputs/apk/release && touch app/build/outputs/apk/release/app-release.apk';
 
-  const { output, files } = await buildApkWith({
+  const { exitCode, output, files } = await buildApkWith({
     files: {
       ...projectFiles(),
       '.config/prime-flow/signing.properties': 'storeFile=any.p12\npassword=any\nkeyAlias=any\n',
@@ -73,6 +95,7 @@ it('writes the version in the name of the APK', async () => {
     programs: ['android-sdk/build-tools/37.0.0/apksigner', 'bin/pnpm', 'android/gradlew'],
   });
 
+  expect(exitCode).toBe(0);
   expect(files).toContain('prime-flow-gym-1.2.0.apk');
   expect(output).toMatch(/APK: \/.*\/prime-flow-gym-1\.2\.0\.apk\n$/);
 });

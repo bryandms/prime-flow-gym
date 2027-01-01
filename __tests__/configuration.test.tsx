@@ -47,9 +47,10 @@ it.each([
   { missingName: URL_NAME, content: `${KEY_NAME}=any-key` },
   { missingName: KEY_NAME, content: `${URL_NAME}=https://any.supabase.co\n${KEY_NAME}=` },
 ])('does not build an APK without $missingName', async ({ missingName, content }) => {
-  const { errorOutput } = await buildApkWith({ files: { '.env': content } });
+  const { exitCode, errorOutput } = await buildApkWith({ files: { '.env': content } });
 
   expect(errorOutput).toContain(`missing in .env: ${missingName}.`);
+  expect(exitCode).toBe(1);
 });
 
 function openSignInRoute() {

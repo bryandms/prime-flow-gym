@@ -10,6 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -42,8 +43,12 @@ export async function buildApkWith({ files, programs = [] }: BuildFolder) {
         ANDROID_HOME: join(folder, 'android-sdk'),
       },
     });
-    const [output, errorOutput] = await Promise.all([text(build.stdout), text(build.stderr)]);
-    return { output, errorOutput, files: readdirSync(folder) };
+    const [output, errorOutput, [exitCode]] = await Promise.all([
+      text(build.stdout),
+      text(build.stderr),
+      once(build, 'close'),
+    ]);
+    return { exitCode, output, errorOutput, files: readdirSync(folder) };
   } finally {
     rmSync(folder, { recursive: true });
   }
