@@ -12,10 +12,10 @@ import { useExerciseDraft } from '../model/exercise-draft';
 export function NewSetsScreen() {
   const router = useRouter();
   const database = useSQLiteContext();
-  const { routineId, routineName, name, type, setsForm } = useExerciseDraft();
+  const { routineId, routineName, details, type, setsForm } = useExerciseDraft();
 
-  // Only a link opens this screen without a name.
-  if (name === '') {
+  // Only a link opens this screen without them.
+  if (!details) {
     return (
       <Redirect href={{ pathname: '/routines/[id]/exercises/new', params: { id: routineId } }} />
     );
@@ -25,10 +25,10 @@ export function NewSetsScreen() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title={routineName} onBack={() => router.back()} />
       <SetsForm
-        exerciseName={name}
+        exerciseName={details.name}
         type={type}
         form={setsForm}
-        onSave={(values) => saveExercise(database, { routineId, name, type, ...values })}
+        onSave={(values) => saveExercise(database, { routineId, ...details, type, ...values })}
         onSaved={() => router.dismissTo({ pathname: '/routines/[id]', params: { id: routineId } })}
       />
     </SafeAreaView>

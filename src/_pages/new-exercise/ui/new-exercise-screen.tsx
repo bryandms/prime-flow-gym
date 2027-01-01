@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
-import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, StyleSheet, Text, View } from 'react-native';
+import { Controller, FormProvider, useForm } from 'react-hook-form';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EMPTY_TECHNIQUE, TechniqueFields } from '@/entities/exercise';
 import type { ExerciseType } from '@/shared/exercise-type';
 import {
   Button,
@@ -16,9 +17,9 @@ import {
   spacing,
 } from '@/shared/ui';
 
+import { detailsSchema } from '../model/details-schema';
 import { useExerciseDraft } from '../model/exercise-draft';
 import { TYPE_LABELS } from '../model/exercise-types';
-import { nameSchema } from '../model/name-schema';
 
 const TYPES = (['reps', 'time', 'cardio'] satisfies ExerciseType[]).map((type) => ({
   value: type,
@@ -27,14 +28,14 @@ const TYPES = (['reps', 'time', 'cardio'] satisfies ExerciseType[]).map((type) =
 
 export function NewExerciseScreen() {
   const router = useRouter();
-  const { routineId, setName, type, chooseType, setsForm } = useExerciseDraft();
-  const { control, handleSubmit } = useForm({
-    resolver: zodResolver(nameSchema),
-    defaultValues: { name: '' },
+  const { routineId, setDetails, type, chooseType, setsForm } = useExerciseDraft();
+  const form = useForm({
+    resolver: zodResolver(detailsSchema),
+    defaultValues: { name: '', ...EMPTY_TECHNIQUE },
   });
 
-  const submit = handleSubmit(({ name }) => {
-    setName(name);
+  const submit = form.handleSubmit((details) => {
+    setDetails(details);
     setsForm.clearErrors('root');
     router.push({
       pathname: '/routines/[id]/exercises/new/sets',
@@ -46,9 +47,13 @@ export function NewExerciseScreen() {
     <SafeAreaView style={styles.screen}>
       <ScreenHeader title="Nuevo ejercicio" onBack={() => router.back()} />
       <KeyboardAvoidingView behavior="padding" style={styles.content}>
-        <View style={[styles.content, styles.fields]}>
+        <ScrollView
+          contentContainerStyle={styles.fields}
+          keyboardShouldPersistTaps="handled"
+          style={styles.content}
+        >
           <Controller
-            control={control}
+            control={form.control}
             name="name"
             render={({ field, fieldState }) => (
               <TextField
@@ -73,7 +78,10 @@ export function NewExerciseScreen() {
               onChange={chooseType}
             />
           </View>
-        </View>
+          <FormProvider {...form}>
+            <TechniqueFields />
+          </FormProvider>
+        </ScrollView>
         <Button label="Continuar" onPress={submit} />
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -93,6 +101,7 @@ const styles = StyleSheet.create({
   },
   fields: {
     gap: spacing.medium,
+    paddingBottom: spacing.medium,
   },
   type: {
     gap: spacing.extraSmall,

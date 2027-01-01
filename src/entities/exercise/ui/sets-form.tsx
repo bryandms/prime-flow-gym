@@ -1,5 +1,5 @@
 import { usePreventRemove } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useFieldArray, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -24,6 +24,8 @@ type SetsFormProps = {
   isLocked?: boolean;
   /** Changes when the sets are replaced from outside, which closes the pending undo. */
   version?: number;
+  /** Goes under the name of the exercise. */
+  children?: ReactNode;
   onSave: (values: SetsValues) => Promise<void>;
   onSaved: () => void;
 };
@@ -41,6 +43,7 @@ export function SetsForm({
   form,
   isLocked = false,
   version = 0,
+  children,
   onSave,
   onSaved,
 }: SetsFormProps) {
@@ -138,6 +141,7 @@ export function SetsForm({
         <Text accessibilityRole="header" style={styles.title}>
           {exerciseName}
         </Text>
+        {children}
         {type === 'cardio' ? (
           <CardioFields control={control} onEdit={editUnlessSaving} />
         ) : (

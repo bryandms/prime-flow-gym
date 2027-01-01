@@ -1,0 +1,136 @@
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+
+import { startInForeground } from '../test-support/app-state';
+import { disconnectNetwork, startWithNetwork } from '../test-support/network';
+import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { startWithNotifications } from '../test-support/notifications';
+import { startSignedIn } from '../test-support/secure-store';
+import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
+
+const INSTRUCTIONS = 'Baja la barra al pecho con control.\nEmpuja sin despegar la espalda.';
+const VIDEO_LINK = 'https://youtu.be/press-de-banca';
+const NOTES = 'Banco en la posición 3';
+
+type Technique = { instructions?: string; videoLink?: string; notes?: string };
+
+beforeEach(() => {
+  startWithEmptyDatabase();
+  startSignedIn();
+  startSupabaseServer();
+  startWithNetwork();
+  startInForeground();
+  startWithNotifications();
+});
+
+it('creates an exercise with instructions, notes and video', async () => {
+  await openApp();
+  await goOffline();
+  await createRoutine('Rutina A');
+
+  await createExercise('Press de banca', {
+    instructions: ` ${INSTRUCTIONS}\n`,
+    videoLink: ` ${VIDEO_LINK} `,
+    notes: ` ${NOTES} `,
+  });
+
+  await reopenApp();
+  await openTechnique('Rutina A', 'Press de banca');
+  expect(shownTechnique()).toEqual([INSTRUCTIONS, VIDEO_LINK, NOTES]);
+});
+
+async function openApp() {
+  await renderRouter('./app', { initialUrl: '/' });
+}
+
+async function reopenApp() {
+  await screen.unmount();
+  await openApp();
+}
+
+async function goOffline() {
+  loseConnection();
+  await act(async () => disconnectNetwork());
+}
+
+/** From the list of routines. Leaves its editor open. */
+async function createRoutine(name: string) {
+  await press('Crear rutina');
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
+  await press('Guardar rutina');
+  await openEditor(name);
+}
+
+async function openEditor(name: string) {
+  await press(`Editar ${name}`);
+  await screen.findByDisplayValue(name);
+}
+
+/** From the editor of a routine, where it returns. Each exercise has one set of 12 reps × 20 kg. */
+async function createExercise(name: string, technique: Technique) {
+  await openNewExercise();
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
+  await writeTechnique(technique);
+  await press('Continuar');
+  await saveOnlySet(name);
+}
+
+async function openNewExercise() {
+  await press('Agregar ejercicio');
+  await press('Crear ejercicio nuevo');
+  await screen.findByRole('header', { name: 'Nuevo ejercicio' });
+}
+
+async function saveOnlySet(exerciseName: string) {
+  await screen.findByRole('header', { name: exerciseName });
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '12');
+  await fireEvent.changeText(screen.getByLabelText('Peso en kg, serie 1'), '20');
+  await press('Listo');
+  await screen.findByRole('header', { name: 'Editar rutina' });
+}
+
+async function writeTechnique({ instructions, videoLink, notes }: Technique) {
+  if (instructions !== undefined) await fireEvent.changeText(instructionsInput(), instructions);
+  if (videoLink !== undefined) await fireEvent.changeText(videoLinkInput(), videoLink);
+  if (notes !== undefined) await fireEvent.changeText(notesInput(), notes);
+}
+
+/** From the list of routines. */
+async function openTechnique(routineName: string, exerciseName: string) {
+  await openEditor(routineName);
+  await openExercise(exerciseName);
+  await press('Técnica y video');
+  await screen.findByRole('header', { name: 'Técnica y video' });
+}
+
+/** From the editor of a routine or the list of exercises of a workout. */
+async function openExercise(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
+  await screen.findByRole('header', { name });
+}
+
+/** What the fields have, from top to bottom. */
+function shownTechnique() {
+  return [instructionsInput(), videoLinkInput(), notesInput()].map((input) => input.props.value);
+}
+
+function instructionsInput() {
+  return screen.getByLabelText('Instrucciones (opcional)');
+}
+
+function videoLinkInput() {
+  return screen.getByLabelText('Enlace del video (opcional)');
+}
+
+function notesInput() {
+  return screen.getByLabelText('Notas (opcional)');
+}
+
+/** Lets a save end, and also the time when the buttons ignore presses after it. */
+async function press(name: string) {
+  await fireEvent.press(await screen.findByRole('button', { name }));
+  await wait(1);
+}
+
+async function wait(seconds: number) {
+  await act(async () => jest.advanceTimersByTimeAsync(seconds * 1_000));
+}

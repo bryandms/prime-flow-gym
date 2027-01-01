@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 18;
+const DATABASE_VERSION = 19;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -49,6 +49,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await createWorkoutIncidents(database);
       await restartDownloads(database);
     }
+    if (currentVersion < 19) await addTechnique(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -340,5 +341,13 @@ function createWorkoutIncidents(database: SQLiteDatabase) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )
+  `);
+}
+
+function addTechnique(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE exercises ADD COLUMN instructions TEXT;
+    ALTER TABLE exercises ADD COLUMN video_url TEXT;
+    ALTER TABLE exercises ADD COLUMN notes TEXT;
   `);
 }
