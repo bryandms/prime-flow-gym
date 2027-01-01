@@ -253,6 +253,7 @@ it('never shows less than 0:00 in a set to failure when the clock of the phone g
   expect(screen.getByText('0:00')).toBeOnTheScreen();
 });
 
+// It counts an hour second by second, which takes longer than the usual limit on a slow server.
 it('keeps the ring complete in a set to failure, and makes the time smaller from an hour on', async () => {
   await openOlderWorkout([{ name: 'Plancha', sets: [{ time: '45' }, {}] }]);
   await openExercise('Plancha');
@@ -277,7 +278,7 @@ it('keeps the ring complete in a set to failure, and makes the time smaller from
   await wait(1);
   expect(screen.getByText('1:00:00')).toHaveStyle({ fontSize: fontSizes.display });
   expect(readRing('al fallo')).toEqual(completeRing);
-});
+}, 60_000);
 
 /** Without a time, it is to failure. */
 type SetValues = { time?: string; weight?: string };
