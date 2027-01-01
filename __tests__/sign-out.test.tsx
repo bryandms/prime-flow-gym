@@ -25,6 +25,7 @@ import {
 import {
   account,
   holdNextDownload,
+  holdNextRenewal,
   listActiveSessions,
   loseConnection,
   pauseServer,
@@ -144,6 +145,29 @@ it.each([
 
     await signIn();
     expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  },
+);
+
+it.each([
+  { moment: 'after signing in', signInDuringRefusal: signInBeforeRefusal },
+  { moment: 'while signing in', signInDuringRefusal: signInBeforeSlowDeletion },
+])(
+  'keeps the new session when an old renewal is refused ($moment)',
+  async ({ signInDuringRefusal }) => {
+    await openAppWithSavedData();
+    startWithExpiredSession();
+    const renewal = holdNextRenewal();
+    await act(async () => leaveAndReturnToApp());
+    await press('Cerrar sesión');
+    await confirm('Cerrar sesión');
+    await expectSignedOut();
+    await waitFor(() => expect(listActiveSessions()).toEqual(['another device']));
+
+    await signInDuringRefusal(() => act(async () => renewal.answer()));
+    await wait(30);
+
+    expect(getItem('session')).not.toBeNull();
+    expect(screen.getByText('Rutina A')).toBeOnTheScreen();
   },
 );
 
@@ -353,6 +377,21 @@ async function openAppWithSavedData() {
     'workout_sets',
     'workouts',
   ]);
+}
+
+async function signInBeforeRefusal(refuseRenewal: () => Promise<void>) {
+  await signIn();
+  await screen.findByText('Rutina A');
+  await refuseRenewal();
+}
+
+/** The refusal arrives before the new session, but what it deletes is deleted after saving it. */
+async function signInBeforeSlowDeletion(refuseRenewal: () => Promise<void>) {
+  const resumeDeletions = holdDeletions();
+  await refuseRenewal();
+  await signIn();
+  await screen.findByText('Rutina A');
+  await act(async () => resumeDeletions());
 }
 
 /** Fails after the rows of other tables were deleted. */

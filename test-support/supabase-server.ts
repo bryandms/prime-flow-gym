@@ -609,11 +609,20 @@ export function delayDownloads() {
 
 /** Leaves only the next download waiting, until it is told to answer or to fail. */
 export function holdNextDownload() {
+  return holdNextRequest(isDownload);
+}
+
+/** Leaves only the next session renewal waiting, until it is told to answer or to fail. */
+export function holdNextRenewal() {
+  return holdNextRequest((address) => String(address).includes('grant_type=refresh_token'));
+}
+
+function holdNextRequest(isExpected: (address: RequestInfo | URL) => boolean) {
   const { promise, resolve, reject } = Promise.withResolvers<void>();
   const answerRequest = jest.mocked(fetch).getMockImplementation()!;
   let isHeld = false;
   jest.mocked(fetch).mockImplementation(async (address, request) => {
-    if (isDownload(address) && !isHeld) {
+    if (isExpected(address) && !isHeld) {
       isHeld = true;
       await promise;
     }
