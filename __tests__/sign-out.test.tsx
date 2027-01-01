@@ -183,6 +183,8 @@ it.each([
     await press('Cerrar sesión');
     await confirm('Cerrar sesión');
     await wait(1);
+    await press('Cancelar');
+    await expectPanel(SIGN_OUT);
     expect(listFilledTables()).toContain('outbox');
     expect(getItem('session')).not.toBeNull();
     await act(async () => resumeUploads());
