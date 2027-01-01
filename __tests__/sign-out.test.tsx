@@ -7,7 +7,7 @@ import {
   returnToApp,
   startInForeground,
 } from '../test-support/app-state';
-import { startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
   readFromDatabase,
   runOnDatabase,
@@ -45,6 +45,11 @@ const savedDate = '2026-01-01T00:00:00.000Z';
 const SIGN_OUT = {
   title: '¿Cerrar sesión?',
   message: 'Tus datos se borrarán de este teléfono. Los recuperarás al volver a entrar.',
+};
+
+const LOST_CHANGES = {
+  title: 'Hay cambios sin sincronizar',
+  message: 'No se pudieron subir a tu cuenta. Si cierras sesión ahora, los perderás.',
 };
 
 const SIGN_OUT_ERROR = 'No se pudo cerrar la sesión. Inténtalo de nuevo.';
@@ -182,6 +187,40 @@ it.each([
     expect(listFilledTables()).toEqual([]);
   },
 );
+
+it('warns before losing changes that could not be uploaded', async () => {
+  await openAppWithSavedData();
+  const recoverConnection = loseConnection();
+  await act(async () => disconnectNetwork());
+  await createRoutine('Rutina B');
+  const dataBeforeSigningOut = readSavedData();
+
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+  await expectPanel(LOST_CHANGES);
+  expect(screen.queryByRole('header', { name: SIGN_OUT.title })).not.toBeOnTheScreen();
+  await press('Cancelar');
+  await wait(1);
+  expect(screen.queryByRole('header', { name: LOST_CHANGES.title })).not.toBeOnTheScreen();
+  expect(readSavedData()).toEqual(dataBeforeSigningOut);
+  expect(getItem('session')).not.toBeNull();
+
+  await press('Cerrar sesión');
+  await expectPanel(SIGN_OUT);
+  await confirm('Cerrar sesión');
+  await expectPanel(LOST_CHANGES);
+  await press('Cerrar sesión y perder cambios');
+  await expectSignedOut();
+  expect(listFilledTables()).toEqual([]);
+
+  recoverConnection();
+  await act(async () => reconnectNetwork());
+  await signIn();
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  await wait(1);
+  expect(screen.queryByText('Rutina B')).not.toBeOnTheScreen();
+  expect(serverRoutines.map(({ name }) => name)).toEqual(['Rutina A']);
+});
 
 /** One row in each table of the backup. */
 async function openAppWithSavedData() {
