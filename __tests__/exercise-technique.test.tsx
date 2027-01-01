@@ -1,5 +1,4 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-
 import { Linking } from 'react-native';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
@@ -16,6 +15,8 @@ import {
   account,
   loseConnection,
   serverExercises,
+  serverRoutineExercises,
+  serverRoutines,
   startSupabaseServer,
 } from '../test-support/supabase-server';
 
@@ -408,6 +409,24 @@ it('keeps what the user is writing when a download arrives', async () => {
       notes: 'Banco en la posición 4',
     }),
   ]);
+});
+
+it('says when the exercise or its routine was removed on another device', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca');
+  await press('Volver');
+  await openTechnique('Rutina A', 'Press de banca');
+  const now = new Date().toISOString();
+
+  Object.assign(serverRoutineExercises[0], { updated_at: now, deleted_at: now });
+  await returnToApp();
+  expect(screen.getByText('Este ejercicio se quitó en otro dispositivo.')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeOnTheScreen();
+
+  Object.assign(serverRoutines[0], { updated_at: now, deleted_at: now });
+  await returnToApp();
+  expect(screen.getByText('Esta rutina se eliminó en otro dispositivo.')).toBeOnTheScreen();
 });
 
 async function openApp() {
