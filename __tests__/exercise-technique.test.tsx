@@ -121,6 +121,35 @@ it('rejects texts longer than their limits', async () => {
   ]);
 });
 
+it('adds and changes them in a saved exercise, in every routine', async () => {
+  await openApp();
+  await goOffline();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca');
+  await press('Volver');
+  await createRoutine('Rutina B');
+  await reuseExercise('Press de banca');
+
+  await openExercise('Press de banca');
+  await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '9');
+  await press('Técnica y video');
+  expect(screen.getByText('Los cambios se ven en todas las rutinas.')).toBeOnTheScreen();
+  await writeTechnique({ instructions: INSTRUCTIONS, videoLink: VIDEO_LINK });
+  await press('Guardar');
+  // Returns to the exercise, with what was not saved yet.
+  expect(screen.getByLabelText('Repeticiones, serie 1')).toHaveDisplayValue('9');
+
+  await reopenApp();
+  await openTechnique('Rutina A', 'Press de banca');
+  expect(shownTechnique()).toEqual([INSTRUCTIONS, VIDEO_LINK, '']);
+  await writeTechnique({ instructions: 'Codos a 45 grados', videoLink: ' ', notes: NOTES });
+  await press('Guardar');
+
+  await reopenApp();
+  await openTechnique('Rutina B', 'Press de banca');
+  expect(shownTechnique()).toEqual(['Codos a 45 grados', '', NOTES]);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -149,11 +178,18 @@ async function openEditor(name: string) {
 }
 
 /** From the editor of a routine, where it returns. Each exercise has one set of 12 reps × 20 kg. */
-async function createExercise(name: string, technique: Technique) {
+async function createExercise(name: string, technique: Technique = {}) {
   await openNewExercise();
   await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
   await writeTechnique(technique);
   await press('Continuar');
+  await saveOnlySet(name);
+}
+
+/** From the editor of a routine, where it returns. */
+async function reuseExercise(name: string) {
+  await press('Agregar ejercicio');
+  await openExercise(name);
   await saveOnlySet(name);
 }
 

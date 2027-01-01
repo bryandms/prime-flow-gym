@@ -1,17 +1,36 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { usePreventRemove, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { FormProvider, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { TechniqueFields, techniqueSchema, toTechniqueInput } from '@/entities/exercise';
-import { colors, fonts, fontSizes, spacing } from '@/shared/ui';
+import {
+  TechniqueFields,
+  techniqueSchema,
+  toTechniqueInput,
+  type Technique,
+} from '@/entities/exercise';
+import { Button, colors, fonts, fontSizes, spacing } from '@/shared/ui';
 
 import type { SavedTechnique } from '../api/find-technique';
+import { saveTechnique } from '../api/save-technique';
 
 export function TechniqueForm({ technique }: { technique: SavedTechnique }) {
+  const router = useRouter();
+  const database = useSQLiteContext();
   const form = useForm({
     resolver: zodResolver(techniqueSchema),
     defaultValues: toTechniqueInput(technique),
   });
+  const { isSubmitting, isSubmitSuccessful } = form.formState;
+  const isSaving = isSubmitting || isSubmitSuccessful;
+  const disablePrevention = usePreventRemove(isSubmitting, () => {});
+
+  async function saveAndReturn(edited: Technique) {
+    await saveTechnique(database, { ...edited, exerciseId: technique.exerciseId });
+    disablePrevention();
+    router.back();
+  }
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.keyboardArea}>
@@ -30,6 +49,11 @@ export function TechniqueForm({ technique }: { technique: SavedTechnique }) {
           <TechniqueFields />
         </FormProvider>
       </ScrollView>
+      <Button
+        label={isSaving ? 'Guardando…' : 'Guardar'}
+        isLoading={isSaving}
+        onPress={form.handleSubmit(saveAndReturn)}
+      />
     </KeyboardAvoidingView>
   );
 }
