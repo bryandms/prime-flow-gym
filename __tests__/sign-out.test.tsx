@@ -52,6 +52,11 @@ const LOST_CHANGES = {
   message: 'No se pudieron subir a tu cuenta. Si cierras sesión ahora, los perderás.',
 };
 
+const WORKOUT_IN_PROGRESS = {
+  title: 'Tienes un entrenamiento en curso',
+  message: 'Finalízalo o descártalo antes de cerrar sesión.',
+};
+
 const SIGN_OUT_ERROR = 'No se pudo cerrar la sesión. Inténtalo de nuevo.';
 
 beforeEach(() => {
@@ -237,6 +242,28 @@ it.each([
   expect(listFilledTables()).toEqual([]);
 });
 
+it.each([
+  { moment: 'before', tapSignOut: tapSignOutDuringWorkout },
+  { moment: 'after', tapSignOut: startWorkoutAfterTappingSignOut },
+])(
+  'does not sign out during a workout (started $moment tapping the button)',
+  async ({ tapSignOut }) => {
+    await openAppWithSavedData();
+
+    await tapSignOut();
+
+    await expectPanel(WORKOUT_IN_PROGRESS);
+    expect(screen.queryByRole('header', { name: SIGN_OUT.title })).not.toBeOnTheScreen();
+    await press('Entendido');
+    await wait(1);
+    expect(screen.queryByRole('header', { name: WORKOUT_IN_PROGRESS.title })).not.toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Tus rutinas' })).toBeOnTheScreen();
+    expect(readFromDatabase('SELECT 1 FROM workouts WHERE finished_at IS NULL')).toHaveLength(1);
+    expect(readFromDatabase('SELECT 1 FROM routines')).toHaveLength(1);
+    expect(getItem('session')).not.toBeNull();
+  },
+);
+
 /** One row in each table of the backup. */
 async function openAppWithSavedData() {
   const dates = { created_at: savedDate, updated_at: savedDate };
@@ -397,6 +424,25 @@ async function signIn() {
   await fireEvent.changeText(screen.getByLabelText('Correo'), account.email);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
   await press('Entrar');
+}
+
+async function tapSignOutDuringWorkout() {
+  await press('Iniciar Rutina A');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+  await press('Volver');
+  await screen.findByRole('button', { name: 'Continuar entrenamiento' });
+  await press('Cerrar sesión');
+}
+
+/** Like a start that was still being saved. */
+async function startWorkoutAfterTappingSignOut() {
+  await press('Cerrar sesión');
+  await expectPanel(SIGN_OUT);
+  runOnDatabase(`
+    INSERT INTO workouts (id, routine_id, routine_name, started_at, created_at, updated_at)
+    VALUES ('10', '1', 'Rutina A', '${savedDate}', '${savedDate}', '${savedDate}')
+  `);
+  await confirm('Cerrar sesión');
 }
 
 /** The app is trying to renew the session, which the library repeats for about 30 seconds. */

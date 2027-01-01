@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { updateRestAlert } from '@/entities/workout';
+import { findWorkoutInProgress, updateRestAlert } from '@/entities/workout';
 import { endSession } from '@/shared/auth';
 import { runInTransaction } from '@/shared/database';
 import {
@@ -9,6 +9,8 @@ import {
   hasPendingChanges,
   interruptTransfers,
 } from '@/shared/sync';
+
+export type SignOutObstacle = 'workoutInProgress' | 'pendingChanges';
 
 type SignOutOptions = { losesPendingChanges: boolean };
 
@@ -19,17 +21,20 @@ type SignOutOptions = { losesPendingChanges: boolean };
 export async function signOut(
   database: SQLiteDatabase,
   { losesPendingChanges }: SignOutOptions,
-): Promise<'pendingChanges' | null> {
+): Promise<SignOutObstacle | null> {
   if (!losesPendingChanges && (await hasPendingChanges(database))) await backUpChanges(database);
 
   // A download that ends later would bring the data back.
   return interruptTransfers(database, async () => {
-    const hasDeletedData = await runInTransaction(database, async () => {
-      if (!losesPendingChanges && (await hasPendingChanges(database))) return false;
+    // Checked in the same transaction, so nothing can be saved in between.
+    const obstacle = await runInTransaction(database, async () => {
+      // It is only on this phone until it is finished.
+      if (await findWorkoutInProgress(database)) return 'workoutInProgress';
+      if (!losesPendingChanges && (await hasPendingChanges(database))) return 'pendingChanges';
       await deleteSyncedData(database);
-      return true;
+      return null;
     });
-    if (!hasDeletedData) return 'pendingChanges';
+    if (obstacle) return obstacle;
 
     updateRestAlert(database);
     await endSession();

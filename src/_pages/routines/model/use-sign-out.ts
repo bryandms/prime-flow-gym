@@ -1,9 +1,9 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
-import { signOut } from '../api/sign-out';
+import { findWorkoutInProgress } from '@/entities/workout';
 
-type SignOutQuestion = 'confirmation' | 'pendingChanges';
+import { signOut, type SignOutObstacle } from '../api/sign-out';
 
 type SignOutOptions = {
   /** Loads the screen again, because the data can be deleted even if the session could not end. */
@@ -12,13 +12,15 @@ type SignOutOptions = {
 
 export function useSignOut({ onFailed }: SignOutOptions) {
   const database = useSQLiteContext();
-  const [question, setQuestion] = useState<SignOutQuestion>();
+  const [panel, setPanel] = useState<'confirmation' | SignOutObstacle>();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
 
-  function askForConfirmation() {
+  async function askForConfirmation() {
     setHasFailed(false);
-    setQuestion('confirmation');
+    // If it cannot be read, signing out checks it again and says it.
+    const workout = await findWorkoutInProgress(database).catch(() => null);
+    setPanel(workout ? 'workoutInProgress' : 'confirmation');
   }
 
   async function confirm() {
@@ -26,11 +28,11 @@ export function useSignOut({ onFailed }: SignOutOptions) {
     setHasFailed(false);
     try {
       const obstacle = await signOut(database, {
-        losesPendingChanges: question === 'pendingChanges',
+        losesPendingChanges: panel === 'pendingChanges',
       });
       // Without obstacles, the screen is closing.
       if (!obstacle) return;
-      setQuestion(obstacle);
+      setPanel(obstacle);
     } catch {
       setHasFailed(true);
       onFailed();
@@ -39,11 +41,11 @@ export function useSignOut({ onFailed }: SignOutOptions) {
   }
 
   return {
-    question,
+    panel,
     isSigningOut,
     hasFailed,
     askForConfirmation,
     confirm,
-    cancel: () => setQuestion(undefined),
+    cancel: () => setPanel(undefined),
   };
 }

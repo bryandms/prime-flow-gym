@@ -1,4 +1,14 @@
-import { ConfirmationPanel, IconButton } from '@/shared/ui';
+import { StyleSheet, Text } from 'react-native';
+
+import {
+  BottomPanel,
+  Button,
+  ConfirmationPanel,
+  IconButton,
+  colors,
+  fonts,
+  fontSizes,
+} from '@/shared/ui';
 
 import { useSignOut } from '../model/use-sign-out';
 
@@ -16,16 +26,17 @@ const QUESTIONS = {
 };
 
 export function SignOut({ onFailed }: { onFailed: () => void }) {
-  const { question, isSigningOut, hasFailed, askForConfirmation, confirm, cancel } = useSignOut({
+  const { panel, isSigningOut, hasFailed, askForConfirmation, confirm, cancel } = useSignOut({
     onFailed,
   });
 
   return (
     <>
       <IconButton icon="log-out" label="Cerrar sesión" onPress={askForConfirmation} />
-      {question && (
+      {panel === 'workoutInProgress' && <WorkoutInProgressPanel onClose={cancel} />}
+      {panel && panel !== 'workoutInProgress' && (
         <ConfirmationPanel
-          {...QUESTIONS[question]}
+          {...QUESTIONS[panel]}
           cancelLabel="Cancelar"
           isRunning={isSigningOut}
           errorMessage={hasFailed ? 'No se pudo cerrar la sesión. Inténtalo de nuevo.' : undefined}
@@ -36,3 +47,20 @@ export function SignOut({ onFailed }: { onFailed: () => void }) {
     </>
   );
 }
+
+function WorkoutInProgressPanel({ onClose }: { onClose: () => void }) {
+  return (
+    <BottomPanel title="Tienes un entrenamiento en curso" onClose={onClose}>
+      <Text style={styles.message}>Finalízalo o descártalo antes de cerrar sesión.</Text>
+      <Button label="Entendido" onPress={onClose} />
+    </BottomPanel>
+  );
+}
+
+const styles = StyleSheet.create({
+  message: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.body,
+  },
+});
