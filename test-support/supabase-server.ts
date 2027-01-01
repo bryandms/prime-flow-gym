@@ -82,6 +82,8 @@ type Changes = {
   workout_incidents: ServerWorkoutIncident[];
 };
 
+type Upload = { changes: Changes; phone_time: string };
+
 export let serverRoutines: ServerRoutine[] = [];
 export let serverExercises: ServerExercise[] = [];
 export let serverRoutineExercises: ServerRoutineExercise[] = [];
@@ -102,8 +104,8 @@ let lastServerSeq = 0;
 /** How far the clock of the phone is ahead of the one of the server. */
 let phoneClockLead = 0;
 
-/** The date that each future one got the first time, like `gym.limited_dates`. */
-const limitedDates = new Map<string, string>();
+/** The date that each changed one got the first time, like `gym.limited_dates`. */
+const givenDates = new Map<string, string>();
 
 /** What each download returned, from oldest to newest. */
 let downloads: Changes[] = [];
@@ -122,13 +124,13 @@ export function startSupabaseServer() {
   serverWorkoutIncidents = [];
   numberings.clear();
   phoneClockLead = 0;
-  limitedDates.clear();
+  givenDates.clear();
   downloads = [];
   refreshTokens = ['refresh-token'];
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/rpc/push_changes_v11') return receiveChanges(request);
+    if (pathname === '/rest/v1/rpc/push_changes_v12') return receiveChanges(request);
     if (pathname === '/rest/v1/rpc/pull_changes_v10') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
@@ -170,20 +172,22 @@ function renewSession(request?: RequestInit) {
 }
 
 /**
- * Follows the rules of `gym.push_changes_v11`: everything is saved or nothing is. The newest version
+ * Follows the rules of `gym.push_changes_v12`: everything is saved or nothing is. The newest version
  * of each row wins, and its deletion always wins. Only the technique of an exercise can change, not its
  * name or type. Workouts are only added, except their deletion and the corrections of their sets, where
  * the newest one wins.
  * Only finished workouts are accepted, and an incident only together with its exercise.
- * A future date becomes the one of the server, and keeps it when it is sent again.
+ * The dates of a phone with its clock at least a minute ahead are corrected, and any other future date
+ * becomes the one of the server. A date sent again gets the same one.
  */
 function receiveChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
   if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
-  const { changes: sentChanges }: { changes: Changes } = JSON.parse(String(request?.body));
-  const changes = withLimitedDates(sentChanges);
+  const { changes: sentChanges, phone_time: phoneTime }: Upload = JSON.parse(String(request?.body));
+  if (Number.isNaN(Date.parse(phoneTime))) throw new Error('Unexpected time of the phone');
+  const changes = withRightDates(sentChanges, Date.parse(phoneTime) - Date.parse(readServerDate()));
   if (hasMissingParent(changes)) {
     return respond(409, { code: '23503', message: 'violates foreign key constraint' });
   }
@@ -243,38 +247,46 @@ function receiveChanges(request?: RequestInit) {
 /**
  * Only after `movePhoneClockAhead`. In the other tests both clocks are the same and hardly move, so the
  * app dates quick edits some milliseconds later, which the real server already reached on arrival.
+ * The real server also keeps the order of the edits when an upload is slow, which is not simulated.
  */
-function withLimitedDates(changes: Changes): Changes {
+function withRightDates(changes: Changes, clockLead: number): Changes {
   if (phoneClockLead === 0) return changes;
+  const correctRow = <Row extends ServerRow>(row: Row) => correctDates(row, clockLead);
   return {
     ...changes,
-    routines: changes.routines.map(limitDates),
-    exercises: changes.exercises.map(limitDates),
-    routine_exercises: changes.routine_exercises.map(limitDates),
-    planned_sets: changes.planned_sets.map(limitDates),
-    workouts: changes.workouts.map(limitDates),
-    workout_sets: changes.workout_sets.map(limitDates),
+    routines: changes.routines.map(correctRow),
+    exercises: changes.exercises.map(correctRow),
+    routine_exercises: changes.routine_exercises.map(correctRow),
+    planned_sets: changes.planned_sets.map(correctRow),
+    workouts: changes.workouts.map(correctRow),
+    workout_sets: changes.workout_sets.map(correctRow),
   };
 }
 
-function limitDates<Row extends ServerRow>(row: Row): Row {
-  const limitedColumns = ['updated_at', 'deleted_at', 'corrected_at'];
+function correctDates<Row extends ServerRow>(row: Row, clockLead: number): Row {
+  const correctedColumns = ['updated_at', 'deleted_at', 'corrected_at'];
   const values = Object.entries(row).map(([column, value]) => [
     column,
-    limitedColumns.includes(column) && value ? limitDate(row.id, value) : value,
+    correctedColumns.includes(column) && value
+      ? correctDate({ rowId: row.id, sentDate: value }, clockLead)
+      : value,
   ]);
   return Object.fromEntries(values);
 }
 
-function limitDate(rowId: string, sentDate: string) {
+type SentDate = { rowId: string; sentDate: string };
+
+function correctDate({ rowId, sentDate }: SentDate, clockLead: number) {
   const sentDateOfRow = `${rowId} ${sentDate}`;
-  const firstGivenDate = limitedDates.get(sentDateOfRow);
+  const firstGivenDate = givenDates.get(sentDateOfRow);
   if (firstGivenDate) return firstGivenDate;
 
-  const serverDate = readServerDate();
-  if (Date.parse(sentDate) <= Date.parse(serverDate)) return sentDate;
-  limitedDates.set(sentDateOfRow, serverDate);
-  return serverDate;
+  const correction = clockLead >= 60_000 ? clockLead : 0;
+  const rightTime = Math.min(Date.parse(sentDate) - correction, Date.parse(readServerDate()));
+  if (rightTime === Date.parse(sentDate)) return sentDate;
+  const givenDate = new Date(rightTime).toISOString();
+  givenDates.set(sentDateOfRow, givenDate);
+  return givenDate;
 }
 
 /** The right time, also when the clock of the phone is ahead. */
@@ -481,7 +493,7 @@ function readUploads(): Changes[] {
 }
 
 function isUpload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/push_changes_v11');
+  return String(address).includes('/rest/v1/rpc/push_changes_v12');
 }
 
 export function countSignInRequests() {

@@ -86,7 +86,10 @@ function withBooleans(row: Row, booleanColumns: string[]) {
 }
 
 async function uploadChanges(changes: Changes) {
-  const { error } = await getSupabaseClient().schema('gym').rpc('push_changes_v11', { changes });
+  // With the time of the phone, the server finds out whether its clock is ahead and corrects the dates.
+  const { error } = await getSupabaseClient()
+    .schema('gym')
+    .rpc('push_changes_v12', { changes, phone_time: new Date().toISOString() });
   if (error) throw error;
 }
 

@@ -135,7 +135,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - Pending changes sync when the connection returns, without duplicates.
 - Changes made on another device appear when opening the app, when returning to it and when the connection returns, also on the screen that is open, without losing what the user is writing.
 - If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps or time, or its mark of to failure, its weight and its unit. The technique of an exercise wins whole too: instructions, video and notes. So do its place in a routine and its rest time together. If both devices reorder the same routine, the order can be mixed.
-- If the clock of a phone is ahead, sending an edit again never replaces a later one from another device. That phone shows the later one in its next sync.
+- If the clock of a phone is ahead, its edits count from when they were really made, also those made without internet, so they never replace a later one from another device. That phone shows the later one in its next sync. This needs the clock to be at least one minute ahead, and not to change between the edit and the upload. With two phones ahead, two edits of the same thing made less than a minute apart can be resolved the wrong way round.
 - If the open routine, exercise or past workout was deleted on another device, the screen says so.
 - Workouts sync when finished. A workout in progress exists only on its device.
 

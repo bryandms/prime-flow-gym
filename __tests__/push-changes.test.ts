@@ -7,6 +7,10 @@ import {
   users,
 } from '../test-support/local-postgres';
 
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+
 const dates = {
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-01T00:00:00.000Z',
@@ -1860,6 +1864,238 @@ it('does not let a user read or add limited dates of another', async () => {
   expect(await runSql(readRows)).toEqual(ownerRows);
 });
 
+it.each([
+  {
+    row: 'routine',
+    table: 'routines',
+    savedRow: routine,
+    offlineEdit: { name: 'Rutina vieja' },
+    laterEdit: { name: 'Rutina nueva' },
+  },
+  {
+    row: 'technique',
+    table: 'exercises',
+    savedRow: exercise,
+    offlineEdit: { notes: 'Viejas' },
+    laterEdit: { notes: 'Nuevas' },
+  },
+  {
+    row: 'exercise of a routine',
+    table: 'routine_exercises',
+    savedRow: routineExercise,
+    offlineEdit: { position: 2, rest_seconds: 60 },
+    laterEdit: { position: 3, rest_seconds: 90 },
+  },
+  {
+    row: 'planned set',
+    table: 'planned_sets',
+    savedRow: firstSet,
+    offlineEdit: { reps: 8 },
+    laterEdit: { reps: 6 },
+  },
+  {
+    row: 'correction',
+    table: 'workout_sets',
+    savedRow: completedSet,
+    offlineEdit: { reps: 7 },
+    laterEdit: { reps: 9 },
+  },
+])(
+  'keeps a later edit over an offline one from a phone ahead ($row)',
+  async ({ table, savedRow, offlineEdit, laterEdit }) => {
+    const edit = (change: object, date: string) => ({
+      ...noChanges,
+      [table]: [
+        {
+          ...savedRow,
+          ...change,
+          updated_at: date,
+          ...(table === 'workout_sets' && { corrected_at: date }),
+        },
+      ],
+    });
+    await pushChanges(users.owner, changesWithWorkout);
+    await pushChanges(users.owner, edit(laterEdit, dateFromNow(-10 * MINUTE)));
+
+    await pushFromPhoneAhead(edit(offlineEdit, dateFromNow(-20 * MINUTE + HOUR)));
+
+    expect(await runSql(`SELECT * FROM gym.${table} WHERE id = '${savedRow.id}'`)).toEqual([
+      expect.objectContaining(laterEdit),
+    ]);
+  },
+);
+
+it('corrects an offline date that is no longer in the future', async () => {
+  await pushChanges(users.owner, changes);
+  await pushChanges(users.owner, editSet(6, dateFromNow(-80 * MINUTE)));
+
+  // Made 90 minutes ago, with the clock one hour ahead.
+  await pushFromPhoneAhead(editSet(8, dateFromNow(-30 * MINUTE)));
+
+  expect(await readReps()).toBe(6);
+});
+
+it('keeps the edit of the phone ahead when it is the newest', async () => {
+  await pushChanges(users.owner, changes);
+  await pushChanges(users.owner, editSet(6, dateFromNow(-20 * MINUTE)));
+
+  await pushFromPhoneAhead(editSet(8, dateFromNow(-10 * MINUTE + HOUR)));
+
+  expect(await readReps()).toBe(8);
+});
+
+it('keeps a deletion from the phone ahead', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  const laterDate = dateFromNow(-10 * MINUTE);
+  await pushChanges(users.owner, {
+    ...editSet(6, laterDate),
+    workout_sets: [correct(completedSet, { reps: 9 }, laterDate)],
+  });
+
+  const deletionDate = dateFromNow(-20 * MINUTE + HOUR);
+  const deletion = { updated_at: deletionDate, deleted_at: deletionDate };
+  await pushFromPhoneAhead({
+    ...noChanges,
+    routines: [{ ...routine, ...deletion }],
+    routine_exercises: [{ ...routineExercise, ...deletion }],
+    planned_sets: [{ ...firstSet, ...deletion }],
+    workouts: [{ ...workout, ...deletion }],
+  });
+  await pushChanges(users.owner, editSet(7, dateFromNow(0)));
+
+  for (const table of ['routines', 'routine_exercises', 'planned_sets', 'workouts']) {
+    const deletedRows = `SELECT id FROM gym.${table} WHERE deleted_at < now() - interval '19 minutes'`;
+    expect(await runSql(deletedRows)).toHaveLength(1);
+  }
+});
+
+// With 65 seconds, the slow upload makes the clock look less than a minute ahead.
+it.each([{ clockLead: HOUR }, { clockLead: 65 * SECOND }])(
+  'keeps the second edit when the first upload was slower ($clockLead ms ahead)',
+  async ({ clockLead }) => {
+    await pushChanges(users.owner, changes);
+    const firstEdit = editSet(8, dateFromNow(-15 * SECOND + clockLead));
+    const secondEdit = editSet(6, dateFromNow(-12 * SECOND + clockLead));
+
+    await pushFromPhoneAhead(firstEdit, { clockLead, delay: 10 * SECOND });
+    await pushFromPhoneAhead(secondEdit, { clockLead });
+
+    expect(await readReps()).toBe(6);
+  },
+);
+
+it('keeps the second edit when both uploads arrive at the same time', async () => {
+  await pushChanges(users.owner, changes);
+  const clockLead = 65 * SECOND;
+  const firstEdit = editSet(8, dateFromNow(-15 * SECOND + clockLead));
+  const secondEdit = editSet(6, dateFromNow(-12 * SECOND + clockLead));
+
+  // In one transaction, so the time of the server is the same in both.
+  await runAsUser(
+    users.owner,
+    `SELECT
+      gym.push_changes_v12(changes => $1, phone_time => $2),
+      gym.push_changes_v12(changes => $3, phone_time => $4)`,
+    [
+      JSON.stringify(firstEdit),
+      dateFromNow(clockLead - 10 * SECOND),
+      JSON.stringify(secondEdit),
+      dateFromNow(clockLead),
+    ],
+  );
+
+  expect(await readReps()).toBe(6);
+});
+
+it('keeps the second edit when the first upload arrives after it', async () => {
+  await pushChanges(users.owner, changes);
+
+  await pushFromPhoneAhead(editSet(6, dateFromNow(-27 * SECOND + HOUR)));
+  await pushFromPhoneAhead(editSet(8, dateFromNow(-30 * SECOND + HOUR)), { delay: 20 * SECOND });
+
+  expect(await readReps()).toBe(6);
+});
+
+it('gives the same date to an edit sent again', async () => {
+  await pushChanges(users.owner, changes);
+  const offlineEdit = editSet(8, dateFromNow(-60 * SECOND + HOUR));
+  await pushFromPhoneAhead(offlineEdit);
+  await pushChanges(users.owner, editSet(6, dateFromNow(-55 * SECOND)));
+
+  await pushFromPhoneAhead(offlineEdit, { delay: 10 * SECOND });
+
+  expect(await readReps()).toBe(6);
+});
+
+it.each([{ clockLead: 2 * SECOND }, { clockLead: 5 * MINUTE }])(
+  'keeps the next edit after the clock is moved back before the upload ($clockLead ms ahead)',
+  async ({ clockLead }) => {
+    await pushChanges(users.owner, changes);
+    await pushFromPhoneAhead(editSet(8, dateFromNow(HOUR)), { clockLead });
+    await runSql('SELECT pg_sleep(0.01)');
+
+    // The phone already downloaded the right date of the first edit, so it uses its new clock.
+    await pushFromPhoneAhead(editSet(6, dateFromNow(clockLead)), { clockLead });
+
+    expect(await readReps()).toBe(6);
+  },
+);
+
+it.each([{ clockLead: 2 * SECOND }, { clockLead: 5 * MINUTE }])(
+  'keeps the next edit also when the phone did not download the first one ($clockLead ms ahead)',
+  async ({ clockLead }) => {
+    await pushChanges(users.owner, changes);
+    const firstDate = dateFromNow(HOUR);
+    await pushFromPhoneAhead(editSet(8, firstDate), { clockLead });
+    await runSql('SELECT pg_sleep(0.01)');
+
+    // The app dates an edit after the one it replaces, even if the clock was moved back.
+    const nextDate = new Date(Date.parse(firstDate) + 1).toISOString();
+    await pushFromPhoneAhead(editSet(6, nextDate), { clockLead });
+
+    expect(await readReps()).toBe(6);
+  },
+);
+
+it('keeps the later edit of another phone when both are less than a minute ahead', async () => {
+  await pushChanges(users.owner, changes);
+  await pushFromPhoneAhead(editSet(8, dateFromNow(50 * SECOND)), { clockLead: 50 * SECOND });
+  await runSql('SELECT pg_sleep(0.01)');
+
+  await pushFromPhoneAhead(editSet(6, dateFromNow(2 * SECOND)), { clockLead: 2 * SECOND });
+
+  expect(await readReps()).toBe(6);
+});
+
+it('does not correct a clock less than a minute ahead', async () => {
+  await pushChanges(users.owner, changes);
+  await pushChanges(users.owner, editSet(6, dateFromNow(-20 * MINUTE)));
+  const offlineDate = dateFromNow(-20 * MINUTE + 20 * SECOND);
+
+  // Corrected, it would be older than the other edit.
+  await pushFromPhoneAhead(editSet(8, offlineDate), { clockLead: 50 * SECOND });
+
+  expect(
+    await runSql(`SELECT reps, updated_at FROM gym.planned_sets WHERE id = '${firstSet.id}'`),
+  ).toEqual([{ reps: 8, updated_at: new Date(offlineDate) }]);
+});
+
+it('still accepts changes from the previous app, which does not send its time', async () => {
+  const pushAsPreviousApp = (batch: Changes) =>
+    runAsUser(users.owner, 'SELECT gym.push_changes_v11(changes => $1)', [JSON.stringify(batch)]);
+  await pushAsPreviousApp(changesWithIncident);
+  const futureEdit = editSet(8, dateFromNow(HOUR));
+  await pushAsPreviousApp(futureEdit);
+  expect(await readReps()).toBe(8);
+  await pushChanges(users.owner, editSet(6, await readLaterDate()));
+  await runSql('SELECT pg_sleep(0.01)');
+
+  await pushAsPreviousApp(futureEdit);
+
+  expect(await readReps()).toBe(6);
+  expect((await pullChanges(users.owner, 0)).workouts).toHaveLength(1);
+});
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,
@@ -1907,6 +2143,16 @@ function withoutTypes(row: object) {
   return Object.fromEntries(Object.entries(row).filter(([column]) => !newColumns.includes(column)));
 }
 
+/** An edit of the first set. */
+function editSet(reps: number, date: string) {
+  return { ...noChanges, planned_sets: [{ ...firstSet, reps, updated_at: date }] };
+}
+
+async function readReps() {
+  const [{ reps }] = await runSql(`SELECT reps FROM gym.planned_sets WHERE id = '${firstSet.id}'`);
+  return reps;
+}
+
 /** The time of the server, after everything it already saved: its clock counts milliseconds. */
 async function readLaterDate() {
   await runSql('SELECT pg_sleep(0.01)');
@@ -1918,8 +2164,21 @@ function correct(set: object, result: object, date: string) {
   return { ...set, ...result, updated_at: date, corrected_at: date };
 }
 
-function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v11(changes => $1)', [JSON.stringify(batch)]);
+function pushChanges(userId: string, batch: Changes, phoneTime = dateFromNow(0)) {
+  return runAsUser(userId, 'SELECT gym.push_changes_v12(changes => $1, phone_time => $2)', [
+    JSON.stringify(batch),
+    phoneTime,
+  ]);
+}
+
+/** `delay` is how long the upload takes to arrive. */
+function pushFromPhoneAhead(batch: Changes, { clockLead = HOUR, delay = 0 } = {}) {
+  return pushChanges(users.owner, batch, dateFromNow(clockLead - delay));
+}
+
+/** With the clock of the server, which is the one of this computer. */
+function dateFromNow(milliseconds: number) {
+  return new Date(Date.now() + milliseconds).toISOString();
 }
 
 function pushRest(change: object) {
