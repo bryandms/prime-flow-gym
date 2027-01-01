@@ -399,7 +399,7 @@ Out of scope for the first version: progress charts, video uploads, a light them
 
 ## License and credits
 
-[MIT](LICENSE) © 2026 Bryan Morales
+[MIT](LICENSE) © 2027 Bryan Morales
 
 - [Barlow](https://github.com/jpt/barlow), by The Barlow Project Authors: [SIL Open Font License 1.1](https://openfontlicense.org/)
 - [Lucide](https://lucide.dev/) icons, by Lucide Icons and Contributors: [ISC License](https://lucide.dev/license)
