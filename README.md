@@ -185,7 +185,7 @@ It generates the `android/` folder, builds a debug version, installs it and star
 
 Use the account that you created in Supabase.
 
-The next times, run `pnpm start` and open PrimeFlow Gym on the device. Build again only when a native dependency or `app.json` changes.
+The next times, run `pnpm start` and open PrimeFlow Gym on the device. On a phone connected by USB, first run `adb reverse tcp:8081 tcp:8081`, so the app can reach the server. Build again only when a native dependency or `app.json` changes.
 
 <details>
 <summary><strong>Common problems</strong></summary>
