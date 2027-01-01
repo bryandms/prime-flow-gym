@@ -1682,6 +1682,24 @@ it('keeps accepting the previous app', async () => {
   expect((reply as Download).exercises[0]).not.toHaveProperty('instructions');
 });
 
+it('keeps the newest position of an exercise and ignores an older one', async () => {
+  await pushChanges(users.owner, changes);
+  const { cursor } = await pullChanges(users.owner, 0);
+
+  await pushPosition({ position: 3, updated_at: '2026-01-03T00:00:00.000Z' });
+  await pushPosition({ position: 2, updated_at: '2026-01-02T00:00:00.000Z' });
+
+  const { routine_exercises: movedExercises } = await pullChanges(users.owner, cursor);
+  expect(movedExercises).toEqual([
+    {
+      ...routineExercise,
+      ...serverDates,
+      position: 3,
+      updated_at: '2026-01-03T00:00:00+00:00',
+    },
+  ]);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -1695,6 +1713,13 @@ it('does not return the changes of another user', async () => {
   expect(ownerCursor).toBeLessThan(cursor);
   expect(ownerRows.routines.map(({ id }) => id)).toEqual([routine.id]);
 });
+
+function pushPosition(change: object) {
+  return pushChanges(users.owner, {
+    ...noChanges,
+    routine_exercises: [{ ...routineExercise, ...change }],
+  });
+}
 
 function pushTechnique(change: object) {
   return pushChanges(users.owner, { ...noChanges, exercises: [{ ...exercise, ...change }] });
@@ -1741,7 +1766,7 @@ function correct(set: object, result: object, date: string) {
 }
 
 function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v10(changes => $1)', [JSON.stringify(batch)]);
+  return runAsUser(userId, 'SELECT gym.push_changes_v11(changes => $1)', [JSON.stringify(batch)]);
 }
 
 function pushRest(change: object) {
