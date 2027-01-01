@@ -146,6 +146,22 @@ it('restores a removed exercise between the same ones after moving another', asy
   expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos', 'Remo', 'Curl']);
 });
 
+it('keeps the unsaved name of the routine when moving an exercise', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas']);
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Rutina B');
+
+  await dragRow('Mover Press de banca', 1);
+  await wait(1);
+
+  expect(screen.getByLabelText('Nombre').props.value).toBe('Rutina B');
+  expect(exerciseNames()).toEqual(['Aperturas', 'Press de banca']);
+  expect(readFromDatabase('SELECT name FROM routines')).toEqual([{ name: 'Rutina A' }]);
+  await press('Guardar rutina');
+  await press('Editar Rutina B');
+  expect(exerciseNames()).toEqual(['Aperturas', 'Press de banca']);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
