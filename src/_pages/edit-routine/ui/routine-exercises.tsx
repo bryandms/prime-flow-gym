@@ -19,7 +19,7 @@ export function RoutineExercises({
   loadExercises,
 }: RoutineExercisesProps) {
   const router = useRouter();
-  const { exercises, hasFailed, holdOrder, releaseOrder, moveTo } = useExerciseOrder({
+  const { exercises, isSaving, hasFailed, holdOrder, releaseOrder, moveTo } = useExerciseOrder({
     routineId,
     savedExercises,
     loadExercises,
@@ -55,6 +55,7 @@ export function RoutineExercises({
                   exercise={exercise}
                   isFirst={index === 0}
                   isLast={index === exercises.length - 1}
+                  isDisabled={isSaving}
                   {...dragActions}
                   onStep={(step) => moveTo(exercise.id, index + step)}
                 />

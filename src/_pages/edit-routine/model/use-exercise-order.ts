@@ -18,6 +18,7 @@ export function useExerciseOrder({
   const database = useSQLiteContext();
   /** What the screen shows during a drag and until it is saved, even if a download brings changes. */
   const [heldExercises, setHeldExercises] = useState<RoutineExercise[] | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   const exercises = heldExercises ?? savedExercises;
 
@@ -35,6 +36,7 @@ export function useExerciseOrder({
       const others = exercises.filter((other) => other !== exercise);
       const above = others.slice(0, newIndex);
       setHeldExercises([...above, exercise, ...others.slice(newIndex)]);
+      setIsSaving(true);
       setHasFailed(false);
       try {
         await moveExercise(database, { routineId, id, idsAbove: above.map((other) => other.id) });
@@ -42,10 +44,11 @@ export function useExerciseOrder({
       } catch {
         setHasFailed(true);
       }
+      setIsSaving(false);
       releaseOrder();
     },
     [database, exercises, loadExercises, releaseOrder, routineId],
   );
 
-  return { exercises, hasFailed, holdOrder, releaseOrder, moveTo };
+  return { exercises, isSaving, hasFailed, holdOrder, releaseOrder, moveTo };
 }

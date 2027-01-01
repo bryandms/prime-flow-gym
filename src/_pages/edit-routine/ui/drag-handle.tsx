@@ -10,6 +10,7 @@ type DragHandleProps = {
   exercise: RoutineExercise;
   isFirst: boolean;
   isLast: boolean;
+  isDisabled: boolean;
   /** They cannot change during a drag, or it would forget where it started. */
   onGrab: (id: string) => void;
   onMove: (id: string, distance: number) => void;
@@ -26,6 +27,7 @@ export function DragHandle({
   exercise: { id, name },
   isFirst,
   isLast,
+  isDisabled,
   onGrab,
   onMove,
   onDrop,
@@ -35,7 +37,7 @@ export function DragHandle({
   const { panHandlers } = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponder: () => !isDisabled,
         onPanResponderGrant: () => onGrab(id),
         onPanResponderMove: (_event, { dy }) => onMove(id, dy),
         onPanResponderRelease: (_event, { dy }) => onDrop(id, dy),
@@ -43,7 +45,7 @@ export function DragHandle({
         onPanResponderTerminationRequest: () => false,
         onPanResponderTerminate: onCancel,
       }),
-    [id, onGrab, onMove, onDrop, onCancel],
+    [id, isDisabled, onGrab, onMove, onDrop, onCancel],
   );
 
   return (
@@ -51,9 +53,9 @@ export function DragHandle({
       accessible
       accessibilityLabel={`Mover ${name}`}
       accessibilityActions={[...(isFirst ? [] : [MOVE_UP]), ...(isLast ? [] : [MOVE_DOWN])]}
-      onAccessibilityAction={({ nativeEvent }) =>
-        onStep(nativeEvent.actionName === MOVE_UP.name ? -1 : 1)
-      }
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (!isDisabled) onStep(nativeEvent.actionName === MOVE_UP.name ? -1 : 1);
+      }}
       style={styles.handle}
       {...panHandlers}
     >

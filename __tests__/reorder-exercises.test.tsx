@@ -7,6 +7,7 @@ import { leaveAndReturnToApp, startInForeground } from '../test-support/app-stat
 import { dragRow, holdRow } from '../test-support/drag';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
+  holdQueries,
   readFromDatabase,
   runOnDatabase,
   startWithEmptyDatabase,
@@ -272,6 +273,24 @@ it('moves nothing when the phone interrupts the drag', async () => {
   moveElsewhere(['Fondos', 'Press de banca', 'Aperturas']);
   await returnToApp();
   expect(exerciseNames()).toEqual(['Fondos', 'Press de banca', 'Aperturas']);
+});
+
+it('does not move another exercise until the order is saved', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
+  const saveOrder = holdQueries('UPDATE routine_exercises');
+  await dragRow('Mover Press de banca', 2);
+
+  await expect(holdRow('Mover Aperturas')).rejects.toThrow('does not accept the touch');
+  await chooseAction('Aperturas', 'Bajar');
+  expect(exerciseNames()).toEqual(['Aperturas', 'Fondos', 'Press de banca']);
+
+  saveOrder();
+  await wait(1);
+  expect(exerciseNames()).toEqual(['Aperturas', 'Fondos', 'Press de banca']);
+  await dragRow('Mover Aperturas', 1);
+  await wait(1);
+  expect(exerciseNames()).toEqual(['Fondos', 'Aperturas', 'Press de banca']);
 });
 
 async function openApp() {
