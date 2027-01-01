@@ -41,14 +41,16 @@ export function RoutineExercises({
               }
             }
             handle={
-              <DragHandle
-                exercise={exercise}
-                isFirst={index === 0}
-                isLast={index === exercises.length - 1}
-                onMove={moveRow}
-                onDrop={dropRow}
-                onStep={(step) => moveTo(exercise.id, index + step)}
-              />
+              exercises.length > 1 && (
+                <DragHandle
+                  exercise={exercise}
+                  isFirst={index === 0}
+                  isLast={index === exercises.length - 1}
+                  onMove={moveRow}
+                  onDrop={dropRow}
+                  onStep={(step) => moveTo(exercise.id, index + step)}
+                />
+              )
             }
             onPress={() =>
               router.push({

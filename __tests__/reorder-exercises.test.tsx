@@ -65,6 +65,16 @@ it('saves nothing when an exercise is dropped in its own place', async () => {
   expect(listUploads()).toHaveLength(uploadCount);
 });
 
+it('shows no handle for a single exercise', async () => {
+  await openApp();
+  await createRoutine(['Press de banca']);
+  expect(exerciseNames()).toEqual(['Press de banca']);
+  expect(screen.queryByLabelText(/^Mover /)).not.toBeOnTheScreen();
+
+  await createExercise('Aperturas');
+  expect(screen.getAllByLabelText(/^Mover /)).toHaveLength(2);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
