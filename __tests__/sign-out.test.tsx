@@ -26,7 +26,9 @@ import {
   account,
   holdNextDownload,
   listActiveSessions,
+  loseConnection,
   pauseServer,
+  pauseUploads,
   serverExercises,
   serverPlannedSets,
   serverRoutineExercises,
@@ -158,6 +160,28 @@ it.each([
   await expectSignedOut();
   expect(listFilledTables()).toEqual([]);
 });
+
+it.each([
+  { situation: 'failed before', leavePendingChange: createRoutineOffline },
+  { situation: 'is running', leavePendingChange: createRoutineWithSlowUpload },
+])(
+  'uploads the pending changes before signing out (the upload $situation)',
+  async ({ leavePendingChange }) => {
+    await openAppWithSavedData();
+    const resumeUploads = await leavePendingChange('Rutina B');
+
+    await press('Cerrar sesión');
+    await confirm('Cerrar sesión');
+    await wait(1);
+    expect(listFilledTables()).toContain('outbox');
+    expect(getItem('session')).not.toBeNull();
+    await act(async () => resumeUploads());
+
+    await expectSignedOut();
+    expect(serverRoutines.map(({ name }) => name)).toEqual(['Rutina A', 'Rutina B']);
+    expect(listFilledTables()).toEqual([]);
+  },
+);
 
 /** One row in each table of the backup. */
 async function openAppWithSavedData() {
@@ -319,6 +343,27 @@ async function signIn() {
   await fireEvent.changeText(screen.getByLabelText('Correo'), account.email);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
   await press('Entrar');
+}
+
+/** The connection returns, but the next upload waits until the returned function is called. */
+async function createRoutineOffline(name: string) {
+  const recoverConnection = loseConnection();
+  await createRoutine(name);
+  recoverConnection();
+  return pauseUploads();
+}
+
+async function createRoutineWithSlowUpload(name: string) {
+  const resumeUploads = pauseUploads();
+  await createRoutine(name);
+  return resumeUploads;
+}
+
+async function createRoutine(name: string) {
+  await press('Crear rutina');
+  await fireEvent.changeText(await screen.findByLabelText('Nombre'), name);
+  await press('Guardar rutina');
+  await screen.findByText(name);
 }
 
 async function press(name: string) {

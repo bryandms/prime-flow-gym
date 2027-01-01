@@ -1,7 +1,9 @@
+export { backUpChanges } from './back-up-changes';
 export { deleteSyncedData } from './delete-synced-data';
 export { isDataRecovered } from './download-changes';
 export { useDownloadCount } from './download-count';
 export { forgetRecovery } from './forget-recovery';
+export { hasPendingChanges } from './has-pending-changes';
 export { interruptTransfers } from './interrupt-transfers';
 export { saveWithBackup } from './save-with-backup';
 export { syncChanges } from './sync-changes';

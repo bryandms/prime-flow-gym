@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-type Backup = {
-  isRunning: boolean;
+export type Backup = {
+  running?: Promise<void>;
   isRequested: boolean;
   hasFailed: boolean;
   listeners: Set<() => void>;
@@ -21,5 +21,5 @@ export function recordBackupResult(backup: Backup, hasFailed: boolean) {
 }
 
 function createBackup(): Backup {
-  return { isRunning: false, isRequested: false, hasFailed: false, listeners: new Set() };
+  return { isRequested: false, hasFailed: false, listeners: new Set() };
 }

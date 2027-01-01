@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { getSupabaseClient } from '@/shared/auth';
 import { runInTransaction } from '@/shared/database';
 
-import { getBackup, recordBackupResult } from './backup';
+import { getBackup, recordBackupResult, type Backup } from './backup';
 import { runRequest } from './run-request';
 import { runTransfer } from './run-transfer';
 import { listSyncedTables, type SyncedTable } from './synced-tables';
@@ -15,19 +15,25 @@ const UPLOAD_TIME_LIMIT = 15_000;
 type Row = Record<string, string | number | boolean | null>;
 type Changes = Record<string, Row[]>;
 
-/** Only one backup runs at a time. A request made meanwhile repeats it when it ends. */
-export async function backUpChanges(database: SQLiteDatabase) {
+/**
+ * Only one backup runs at a time. A request made meanwhile repeats it when it ends, and waits for the
+ * same one. It never fails: the changes that could not be uploaded stay pending.
+ */
+export function backUpChanges(database: SQLiteDatabase) {
   const backup = getBackup(database);
   backup.isRequested = true;
-  if (backup.isRunning) return;
+  backup.running ??= runRequestedBackups(database, backup);
+  return backup.running;
+}
 
-  backup.isRunning = true;
+async function runRequestedBackups(database: SQLiteDatabase, backup: Backup) {
   while (backup.isRequested) {
     backup.isRequested = false;
     const hasSucceeded = await runTransfer(database, () => backUpPendingChanges(database));
     recordBackupResult(backup, !hasSucceeded);
   }
-  backup.isRunning = false;
+  // Right after the last check, so no request is lost in between.
+  backup.running = undefined;
 }
 
 async function backUpPendingChanges(database: SQLiteDatabase) {
