@@ -1,14 +1,27 @@
 import { scheduleNotificationAsync } from 'expo-notifications';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
-import { leaveApp, returnToApp, startInForeground } from '../test-support/app-state';
+import {
+  leaveAndReturnToApp,
+  leaveApp,
+  returnToApp,
+  startInForeground,
+} from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
 import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { listShownNotifications, startWithNotifications } from '../test-support/notifications';
-import { getItem, startSignedIn } from '../test-support/secure-store';
+import {
+  deleteAfterNextRead,
+  getItem,
+  holdDeletions,
+  startSignedIn,
+  startWithExpiredSession,
+} from '../test-support/secure-store';
 import {
   account,
+  holdNextDownload,
   listActiveSessions,
+  pauseServer,
   serverExercises,
   serverPlannedSets,
   serverRoutineExercises,
@@ -89,6 +102,31 @@ it('keeps everything when the sign-out is cancelled', async () => {
   expect(listActiveSessions()).toEqual(['this device', 'another device']);
   expect(getItem('session')).not.toBeNull();
 });
+
+it.each([
+  { request: 'a download that is waiting', startRequest: startSlowDownload },
+  { request: 'a download asked for while signing out', startRequest: startDownloadWhileSigningOut },
+  { request: 'a session renewal', startRequest: startSlowRenewal },
+  { request: 'a session renewal saved while signing out', startRequest: startRenewalSavedLate },
+])(
+  'stays signed out when a download or a session renewal ends late ($request)',
+  async ({ startRequest }) => {
+    await openAppWithSavedData();
+    const endRequest = await startRequest();
+
+    await press('Cerrar sesión');
+    await confirm('Cerrar sesión');
+    await wait(1);
+    await endRequest();
+    await wait(30);
+
+    await expectSignedOut();
+    expect(listFilledTables()).toEqual([]);
+
+    await signIn();
+    expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  },
+);
 
 /** One row in each table of the backup. */
 async function openAppWithSavedData() {
@@ -177,6 +215,35 @@ async function openAppWithSavedData() {
     'workout_sets',
     'workouts',
   ]);
+}
+
+async function startSlowDownload() {
+  serverRoutines.push({ ...serverRoutines[0], id: '9', name: 'Rutina B' });
+  const download = holdNextDownload();
+  await act(async () => leaveAndReturnToApp());
+  return () => act(async () => download.answer());
+}
+
+async function startDownloadWhileSigningOut() {
+  const resumeDeletions = holdDeletions();
+  return async () => {
+    await act(async () => leaveAndReturnToApp());
+    await wait(1);
+    await act(async () => resumeDeletions());
+  };
+}
+
+async function startSlowRenewal() {
+  startWithExpiredSession();
+  const resumeServer = pauseServer();
+  await act(async () => leaveAndReturnToApp());
+  return () => act(async () => resumeServer());
+}
+
+async function startRenewalSavedLate() {
+  const endRenewal = await startSlowRenewal();
+  deleteAfterNextRead();
+  return endRenewal;
 }
 
 /** Like the one of a rest that rang late, after its workout ended. */

@@ -1,11 +1,11 @@
-import { SESSION_KEY, sessionStorage } from './stored-session';
+import { SESSION_KEY, deleteStoredSession, readStoredSession } from './stored-session';
 import { createSupabaseClient, discardSupabaseClient } from './supabase-client';
 
 /** Ends only the session of this device. It does not wait for Supabase, so it works offline. */
 export async function endSession() {
-  const session = sessionStorage.getItem(SESSION_KEY);
+  const session = readStoredSession();
   discardSupabaseClient();
-  await sessionStorage.removeItem(SESSION_KEY);
+  await deleteStoredSession();
   if (session) revokeSession(session).catch(() => {});
 }
 

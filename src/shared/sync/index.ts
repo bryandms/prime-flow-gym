@@ -2,6 +2,7 @@ export { deleteSyncedData } from './delete-synced-data';
 export { isDataRecovered } from './download-changes';
 export { useDownloadCount } from './download-count';
 export { forgetRecovery } from './forget-recovery';
+export { interruptTransfers } from './interrupt-transfers';
 export { saveWithBackup } from './save-with-backup';
 export { syncChanges } from './sync-changes';
 export { SyncNotice } from './sync-notice';
