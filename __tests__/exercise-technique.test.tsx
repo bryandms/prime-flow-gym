@@ -88,6 +88,39 @@ it('rejects a video that is not a web link', async () => {
   ]);
 });
 
+it('rejects texts longer than their limits', async () => {
+  const longTextError = 'Escribe 2.000 caracteres como máximo.';
+  const longNotesError = 'Escribe 500 caracteres como máximo.';
+  const linkStart = 'https://example.com/';
+  const longest = {
+    instructions: 'a'.repeat(2_000),
+    videoLink: linkStart.padEnd(2_000, 'a'),
+    notes: 'a'.repeat(500),
+  };
+  await openApp();
+  await createRoutine('Rutina A');
+  await openNewExercise();
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Press de banca');
+
+  await writeTechnique({
+    instructions: `${longest.instructions}a`,
+    videoLink: `${longest.videoLink}a`,
+    notes: `${longest.notes}a`,
+  });
+  await press('Continuar');
+  expect(screen.getAllByText(longTextError)).toHaveLength(2);
+  expect(screen.getByText(longNotesError)).toBeOnTheScreen();
+
+  await writeTechnique(longest);
+  expect(screen.queryByText(longTextError)).not.toBeOnTheScreen();
+  expect(screen.queryByText(longNotesError)).not.toBeOnTheScreen();
+  await press('Continuar');
+  await saveOnlySet('Press de banca');
+  expect(readFromDatabase('SELECT instructions, video_url, notes FROM exercises')).toEqual([
+    { instructions: longest.instructions, video_url: longest.videoLink, notes: longest.notes },
+  ]);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
