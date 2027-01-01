@@ -1700,6 +1700,32 @@ it('keeps the newest position of an exercise and ignores an older one', async ()
   ]);
 });
 
+it('accepts changes from the app from before the order, without moving the exercise', async () => {
+  const pushAsPreviousApp = (batch: Changes) =>
+    runAsUser(users.owner, 'SELECT gym.push_changes_v10(changes => $1)', [JSON.stringify(batch)]);
+  await pushAsPreviousApp(changesWithIncident);
+  await pushPosition({ position: 3, updated_at: '2026-01-02T00:00:00.000Z' });
+
+  await pushAsPreviousApp({
+    ...noChanges,
+    routine_exercises: [
+      { ...routineExercise, rest_seconds: 90, updated_at: '2026-01-03T00:00:00.000Z' },
+    ],
+  });
+
+  const { routine_exercises: savedExercises, workouts } = await pullChanges(users.owner, 0);
+  expect(savedExercises).toEqual([
+    {
+      ...routineExercise,
+      ...serverDates,
+      position: 3,
+      rest_seconds: 90,
+      updated_at: '2026-01-03T00:00:00+00:00',
+    },
+  ]);
+  expect(workouts).toHaveLength(1);
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
