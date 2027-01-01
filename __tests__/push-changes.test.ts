@@ -1805,6 +1805,25 @@ it('keeps it also when the future date has already passed', async () => {
   expect(await runSql(readReps)).toEqual([{ reps: 6 }]);
 });
 
+it('keeps a later correction when one with a future date is sent again', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  const correctionFromPhoneAhead = {
+    ...noChanges,
+    workout_sets: [correct(completedSet, { reps: 7 }, '2100-01-01T00:00:00.000Z')],
+  };
+  await pushChanges(users.owner, correctionFromPhoneAhead);
+  await pushChanges(users.owner, {
+    ...noChanges,
+    workout_sets: [correct(completedSet, { reps: 9 }, await readLaterDate())],
+  });
+  await runSql('SELECT pg_sleep(0.01)');
+
+  await pushChanges(users.owner, correctionFromPhoneAhead);
+
+  const readReps = `SELECT reps FROM gym.workout_sets WHERE id = '${completedSet.id}'`;
+  expect(await runSql(readReps)).toEqual([{ reps: 9 }]);
+});
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,

@@ -60,3 +60,14 @@ begin
   return new;
 end;
 $$;
+
+create or replace function gym.limit_future_corrections() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at = gym.limit_date(new.user_id, new.id, new.updated_at);
+  new.corrected_at = gym.limit_date(new.user_id, new.id, new.corrected_at);
+  return new;
+end;
+$$;
