@@ -2040,6 +2040,22 @@ it('does not correct a clock less than a minute ahead', async () => {
   ).toEqual([{ reps: 8, updated_at: new Date(offlineDate) }]);
 });
 
+it('still accepts changes from the previous app, which does not send its time', async () => {
+  const pushAsPreviousApp = (batch: Changes) =>
+    runAsUser(users.owner, 'SELECT gym.push_changes_v11(changes => $1)', [JSON.stringify(batch)]);
+  await pushAsPreviousApp(changesWithIncident);
+  const futureEdit = editSet(8, dateFromNow(HOUR));
+  await pushAsPreviousApp(futureEdit);
+  expect(await readReps()).toBe(8);
+  await pushChanges(users.owner, editSet(6, await readLaterDate()));
+  await runSql('SELECT pg_sleep(0.01)');
+
+  await pushAsPreviousApp(futureEdit);
+
+  expect(await readReps()).toBe(6);
+  expect((await pullChanges(users.owner, 0)).workouts).toHaveLength(1);
+});
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,
