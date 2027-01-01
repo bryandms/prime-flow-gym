@@ -15,7 +15,7 @@ PrimeFlow is a family of independent wellbeing apps: Gym, Nutrition, Sleep and W
 - No sign-up and no password recovery screen: the account is managed by hand in Supabase.
 - Signing in on another device with the same account recovers the data.
 - "Cerrar sesión", in the header of "Tus rutinas", asks for confirmation, deletes all the data from the phone and returns to the sign-in screen. Signing in again recovers it. It also works without internet, and the other devices stay signed in.
-- Changes waiting to sync are uploaded before signing out. If they cannot be uploaded, the app warns that they will be lost, and the user decides.
+- Changes waiting to sync are uploaded before signing out. If they cannot be uploaded, the app warns that they will be lost, and the user decides. Without internet, it warns at once.
 - During a workout it is not possible to sign out: it has to be finished or discarded first, because it is only on that phone.
 - When the session expires by itself, the data stays on the phone.
 

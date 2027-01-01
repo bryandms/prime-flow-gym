@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 
 import { findWorkoutInProgress } from '@/entities/workout';
+import { useIsOffline } from '@/shared/network';
 
 import { signOut, type SignOutObstacle } from '../api/sign-out';
 
@@ -12,6 +13,7 @@ type SignOutOptions = {
 
 export function useSignOut({ onFailed }: SignOutOptions) {
   const database = useSQLiteContext();
+  const isOffline = useIsOffline();
   const [panel, setPanel] = useState<'confirmation' | SignOutObstacle>();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
@@ -29,6 +31,7 @@ export function useSignOut({ onFailed }: SignOutOptions) {
     try {
       const obstacle = await signOut(database, {
         losesPendingChanges: panel === 'pendingChanges',
+        isOffline,
       });
       // Without obstacles, the screen is closing.
       if (!obstacle) return;

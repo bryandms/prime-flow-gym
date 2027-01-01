@@ -12,7 +12,7 @@ import {
 
 export type SignOutObstacle = 'workoutInProgress' | 'pendingChanges';
 
-type SignOutOptions = { losesPendingChanges: boolean };
+type SignOutOptions = { losesPendingChanges: boolean; isOffline: boolean };
 
 /**
  * Deletes the data of the phone and ends its session, or returns what prevents it and changes nothing.
@@ -20,9 +20,13 @@ type SignOutOptions = { losesPendingChanges: boolean };
  */
 export async function signOut(
   database: SQLiteDatabase,
-  { losesPendingChanges }: SignOutOptions,
+  { losesPendingChanges, isOffline }: SignOutOptions,
 ): Promise<SignOutObstacle | null> {
-  if (!losesPendingChanges && (await hasPendingChanges(database))) await backUpChanges(database);
+  if (!losesPendingChanges && (await hasPendingChanges(database))) {
+    // With an expired session, the upload would take a long time to fail.
+    if (isOffline) return 'pendingChanges';
+    await backUpChanges(database);
+  }
 
   // A download that ends later would bring the data back.
   return interruptTransfers(database, async () => {

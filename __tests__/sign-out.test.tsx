@@ -27,6 +27,7 @@ import {
   holdNextDownload,
   holdNextRenewal,
   listActiveSessions,
+  listUploads,
   loseConnection,
   pauseServer,
   pauseUploads,
@@ -268,6 +269,36 @@ it.each([
   expect(listFilledTables()).toEqual([]);
 });
 
+it('warns at once about pending changes when the phone is offline', async () => {
+  await openAppWithSavedData();
+  startWithExpiredSession();
+  loseConnection();
+  await act(async () => disconnectNetwork());
+  await act(async () => leaveAndReturnToApp());
+  await createRoutine('Rutina B');
+
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+
+  expect(screen.getByRole('header', { name: LOST_CHANGES.title })).toBeOnTheScreen();
+  expect(listFilledTables()).toContain('outbox');
+  expect(getItem('session')).not.toBeNull();
+});
+
+it('warns after trying to upload when the phone does not know that it has no internet', async () => {
+  await openAppWithSavedData();
+  loseConnection();
+  await createRoutine('Rutina B');
+  const previousUploads = listUploads().length;
+
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+
+  await expectPanel(LOST_CHANGES);
+  expect(listUploads()).toHaveLength(previousUploads + 1);
+  expect(listFilledTables()).toContain('outbox');
+});
+
 it.each([
   { moment: 'before', tapSignOut: tapSignOutDuringWorkout },
   { moment: 'after', tapSignOut: startWorkoutAfterTappingSignOut },
@@ -494,12 +525,10 @@ async function signOutWithoutWaiting() {
   await wait(1);
 }
 
-/** Waits for the time limit of two uploads: the one of the change, and the one of signing out. */
 async function signOutLosingRoutine() {
   await createRoutine('Rutina B');
   await press('Cerrar sesión');
   await confirm('Cerrar sesión');
-  await wait(30);
   await expectPanel(LOST_CHANGES);
   await press('Cerrar sesión y perder cambios');
   await wait(1);
