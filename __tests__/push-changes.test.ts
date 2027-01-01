@@ -1622,7 +1622,7 @@ it('keeps the newest change', async () => {
   await pushTechnique({ notes: 'Del futuro', updated_at: '2100-01-01T00:00:00.000Z' });
   // The clock of this Postgres counts milliseconds, and both batches can fit in one.
   await runSql('SELECT pg_sleep(0.01)');
-  await pushTechnique({ notes: 'Últimas', updated_at: '2100-01-01T00:00:00.000Z' });
+  await pushTechnique({ notes: 'Últimas', updated_at: '2100-01-01T00:00:00.001Z' });
   expect(await readTechnique()).toEqual([
     { instructions: null, video_url: null, notes: 'Últimas' },
   ]);
@@ -1747,6 +1747,13 @@ it.each([
     savedRow: routine,
     repeatedEdit: { name: 'Rutina vieja' },
     laterEdit: { name: 'Rutina nueva' },
+  },
+  {
+    row: 'technique',
+    table: 'exercises',
+    savedRow: exercise,
+    repeatedEdit: { notes: 'Viejas' },
+    laterEdit: { notes: 'Nuevas' },
   },
   {
     row: 'exercise of a routine',

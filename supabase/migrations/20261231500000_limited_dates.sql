@@ -71,3 +71,13 @@ begin
   return new;
 end;
 $$;
+
+create or replace function gym.limit_future_updates() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at = gym.limit_date(new.user_id, new.id, new.updated_at);
+  return new;
+end;
+$$;
