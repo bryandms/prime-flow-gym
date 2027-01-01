@@ -1,6 +1,6 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { dragRow, holdRow } from '../test-support/drag';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
@@ -115,6 +115,7 @@ it('moves exercises that have the same position', async () => {
   await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
   // Two devices without connection can give the same position. Then the id decides.
   runOnDatabase('UPDATE routine_exercises SET position = 1');
+  for (const routineExercise of serverRoutineExercises) routineExercise.position = 1;
   await reopenRoutine();
   const [first, second, third] = exerciseNames();
 
@@ -215,6 +216,20 @@ it('uploads an order changed offline when the connection returns', async () => {
   expect(readFromDatabase('SELECT * FROM outbox')).toEqual([]);
 });
 
+it('shows the order of another device', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
+  await returnToApp();
+
+  moveElsewhere(['Fondos', 'Press de banca', 'Aperturas']);
+  await returnToApp();
+
+  expect(exerciseNames()).toEqual(['Fondos', 'Press de banca', 'Aperturas']);
+  await press('Volver');
+  await press('Iniciar Rutina A');
+  expect(workoutExerciseNames()).toEqual(['Fondos', 'Press de banca', 'Aperturas']);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -229,6 +244,12 @@ async function goOffline() {
     await act(async () => reconnectNetwork());
     await wait(1);
   };
+}
+
+/** Also waits until the download ends. */
+async function returnToApp() {
+  await act(async () => leaveAndReturnToApp());
+  await wait(1);
 }
 
 async function reopenRoutine() {
@@ -323,6 +344,16 @@ function serverOrder() {
     .filter((routineExercise) => !routineExercise.deleted_at)
     .sort((first, second) => first.position - second.position)
     .map(({ exercise_id: id }) => serverExercises.find((exercise) => exercise.id === id)!.name);
+}
+
+/** Another device saves that order now, and it is already uploaded. */
+function moveElsewhere(names: string[]) {
+  for (const [index, name] of names.entries()) {
+    const { id: exerciseId } = serverExercises.find((exercise) => exercise.name === name)!;
+    const routineExercise = serverRoutineExercises.find((row) => row.exercise_id === exerciseId)!;
+    const change = { position: index + 1, updated_at: new Date().toISOString() };
+    Object.assign(routineExercise, change);
+  }
 }
 
 /** Lets a save end, and also the time when the buttons ignore presses after it. */
