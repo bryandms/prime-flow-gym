@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 18;
+const DATABASE_VERSION = 19;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -47,6 +47,10 @@ export async function migrateDatabase(database: SQLiteDatabase) {
     if (currentVersion < 17) await addFailureMark(database);
     if (currentVersion < 18) {
       await createWorkoutIncidents(database);
+      await restartDownloads(database);
+    }
+    if (currentVersion < 19) {
+      await addTechnique(database);
       await restartDownloads(database);
     }
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
@@ -257,8 +261,8 @@ function queueFinishedWorkouts(database: SQLiteDatabase) {
   `);
 }
 
-// The previous versions did not ask for workouts, for their deletions, for rest times or for incidents,
-// so their cursor can be after some they never received.
+// The previous versions did not ask for workouts, for their deletions, for rest times, for incidents or
+// for techniques, so their cursor can be after some they never received.
 function restartDownloads(database: SQLiteDatabase) {
   return database.execAsync('UPDATE recoveries SET last_server_seq = 0');
 }
@@ -340,5 +344,17 @@ function createWorkoutIncidents(database: SQLiteDatabase) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )
+  `);
+}
+
+// The workout has a copy, only on the phone, like the rest time.
+function addTechnique(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE exercises ADD COLUMN instructions TEXT;
+    ALTER TABLE exercises ADD COLUMN video_url TEXT;
+    ALTER TABLE exercises ADD COLUMN notes TEXT;
+    ALTER TABLE workout_exercises ADD COLUMN instructions TEXT;
+    ALTER TABLE workout_exercises ADD COLUMN video_url TEXT;
+    ALTER TABLE workout_exercises ADD COLUMN notes TEXT;
   `);
 }

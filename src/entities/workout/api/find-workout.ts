@@ -37,6 +37,10 @@ export type WorkoutExercise = {
   id: string;
   name: string;
   type: ExerciseType;
+  /** How to do it, copied when starting on this device. Null without it, like the next two. */
+  instructions: string | null;
+  videoUrl: string | null;
+  notes: string | null;
   sets: WorkoutSet[];
   /** Null unless the exercise was skipped. It can have completed sets too. */
   incident: Incident | null;

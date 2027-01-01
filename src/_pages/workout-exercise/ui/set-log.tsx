@@ -25,11 +25,11 @@ import {
 import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
 import { useLastResults } from '../model/use-last-results';
 import { useSetLog, type SetLogOptions } from '../model/use-set-log';
+import { ExerciseActions } from './exercise-actions';
 import { LastResultLabel } from './last-result-label';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
 import { SetStopwatch } from './set-stopwatch';
-import { SkipExercise } from './skip-exercise';
 
 type SetLogProps = SetLogOptions & { workout: SavedWorkout; exercise: WorkoutExercise };
 
@@ -158,13 +158,12 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             {name}
           </Text>
         </View>
-        {canSkip && (
-          <SkipExercise
-            exercise={exercise}
-            pressButton={pressButton}
-            onSkipped={() => router.back()}
-          />
-        )}
+        <ExerciseActions
+          exercise={exercise}
+          canSkip={canSkip}
+          pressButton={pressButton}
+          onSkipped={() => router.back()}
+        />
         {incident && (
           <View>
             <Text style={styles.reason}>{describeIncident(incident)}</Text>

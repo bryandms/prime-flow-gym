@@ -1,7 +1,21 @@
 import { runOnDatabase } from './node-sqlite';
 
+/** Leaves the device as the version without techniques did. */
+export function returnToVersionWithoutTechnique() {
+  runOnDatabase(`
+    ALTER TABLE exercises DROP COLUMN instructions;
+    ALTER TABLE exercises DROP COLUMN video_url;
+    ALTER TABLE exercises DROP COLUMN notes;
+    ALTER TABLE workout_exercises DROP COLUMN instructions;
+    ALTER TABLE workout_exercises DROP COLUMN video_url;
+    ALTER TABLE workout_exercises DROP COLUMN notes;
+    PRAGMA user_version = 18;
+  `);
+}
+
 /** Leaves the device as the version without skipped exercises did. */
 export function returnToVersionWithoutIncidents() {
+  returnToVersionWithoutTechnique();
   runOnDatabase(`
     DROP TABLE workout_incidents;
     PRAGMA user_version = 17;

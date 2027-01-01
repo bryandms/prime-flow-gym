@@ -6,9 +6,16 @@ import { colors, fonts, fontSizes, radii, spacing } from './theme';
 type TextFieldProps = Omit<TextInputProps, 'accessibilityLabel' | 'style'> & {
   label: string;
   errorMessage?: string;
+  /** For a long text in a single line, such as a link. */
+  hasBodyText?: boolean;
 };
 
-export function TextField({ label, errorMessage, ...inputProps }: TextFieldProps) {
+export function TextField({
+  label,
+  errorMessage,
+  hasBodyText = false,
+  ...inputProps
+}: TextFieldProps) {
   return (
     <View>
       <Text style={styles.label}>{label}</Text>
@@ -17,6 +24,7 @@ export function TextField({ label, errorMessage, ...inputProps }: TextFieldProps
         accessibilityLabel={label}
         style={[
           styles.input,
+          (hasBodyText || inputProps.multiline) && styles.bodyText,
           inputProps.multiline && styles.multilineInput,
           errorMessage !== undefined && styles.inputWithError,
         ]}
@@ -48,12 +56,14 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.input,
     fontWeight: '700',
   },
-  multilineInput: {
-    minHeight: 84,
-    paddingVertical: spacing.medium,
+  bodyText: {
     fontFamily: fonts.body,
     fontSize: fontSizes.body,
     fontWeight: '400',
+  },
+  multilineInput: {
+    minHeight: 84,
+    paddingVertical: spacing.medium,
     textAlignVertical: 'top',
   },
   inputWithError: {

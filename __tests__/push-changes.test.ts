@@ -22,7 +22,15 @@ const exercise = {
   id: '00000000-0000-4000-8000-00000000000b',
   name: 'Press de banca',
   type: 'reps',
+  instructions: null,
+  video_url: null,
+  notes: null,
   ...dates,
+};
+const technique = {
+  instructions: 'Baja la barra al pecho con control.',
+  video_url: 'https://youtu.be/press-de-banca',
+  notes: 'Banco en la posición 3',
 };
 const routineExercise = {
   id: '00000000-0000-4000-8000-00000000000c',
@@ -265,7 +273,7 @@ it('returns every row of the user, beyond 1_000', async () => {
     planned_sets: manySets,
   });
 
-  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v9(0) AS reply');
+  const replies = await runAsUser(users.owner, 'SELECT gym.pull_changes_v10(0) AS reply');
 
   // One value in one row, which the row limit of Supabase cannot cut.
   expect(replies).toHaveLength(1);
@@ -1531,7 +1539,7 @@ it('accepts the same incident twice', async () => {
   expect((await pullChanges(users.owner, 0)).workout_incidents).toEqual([]);
 });
 
-it('keeps accepting the previous app', async () => {
+it('keeps accepting the app from before skipped exercises', async () => {
   const pushAsPreviousApp = (batch: Changes) =>
     runAsUser(users.owner, 'SELECT gym.push_changes_v8(changes => $1)', [JSON.stringify(batch)]);
 
@@ -1559,6 +1567,121 @@ it('keeps accepting the previous app', async () => {
   expect((await pullChanges(users.owner, 0)).workout_incidents).toHaveLength(1);
 });
 
+it('saves and returns the technique of an exercise', async () => {
+  const exerciseWithTechnique = { ...exercise, ...technique };
+  const longestTechnique = {
+    instructions: 'á'.repeat(2_000),
+    video_url: 'HTTP://example.com/'.padEnd(2_000, 'a'),
+    notes: 'á'.repeat(500),
+  };
+  await pushChanges(users.owner, { ...changes, exercises: [exerciseWithTechnique] });
+  const { exercises, cursor } = await pullChanges(users.owner, 0);
+  expect(exercises).toEqual([{ ...exerciseWithTechnique, ...serverDates }]);
+
+  // A later change is returned too, also when it removes something.
+  await pushTechnique({ ...longestTechnique, updated_at: '2026-01-02T00:00:00.000Z' });
+  await pushTechnique({
+    ...longestTechnique,
+    notes: null,
+    updated_at: '2026-01-03T00:00:00.000Z',
+  });
+  const { exercises: changedExercises } = await pullChanges(users.owner, cursor);
+  expect(changedExercises).toEqual([
+    {
+      ...exercise,
+      ...longestTechnique,
+      notes: null,
+      ...serverDates,
+      updated_at: '2026-01-03T00:00:00+00:00',
+    },
+  ]);
+
+  const invalidValues = [
+    { instructions: 'a'.repeat(2_001) },
+    { video_url: 'https://example.com/'.padEnd(2_001, 'a') },
+    { video_url: 'youtu.be/press-de-banca' },
+    { video_url: 'javascript:alert(1)' },
+    { notes: 'a'.repeat(501) },
+  ];
+  for (const invalidValue of invalidValues) {
+    await expect(
+      pushTechnique({ ...invalidValue, updated_at: '2026-01-04T00:00:00.000Z' }),
+    ).rejects.toThrow('check constraint');
+  }
+});
+
+it('keeps the newest change', async () => {
+  await pushChanges(users.owner, { ...changes, exercises: [{ ...exercise, ...technique }] });
+  await pushTechnique({ notes: 'Nuevas', updated_at: '2026-01-03T00:00:00.000Z' });
+  const { cursor } = await pullChanges(users.owner, 0);
+  await pushTechnique({ ...technique, updated_at: '2026-01-02T00:00:00.000Z' });
+  expect(await readTechnique()).toEqual([{ instructions: null, video_url: null, notes: 'Nuevas' }]);
+  expect(await pullChanges(users.owner, cursor)).toEqual({ ...noChanges, cursor });
+
+  // A phone with its clock ahead does not win over every later change.
+  await pushTechnique({ notes: 'Del futuro', updated_at: '2100-01-01T00:00:00.000Z' });
+  // The clock of this Postgres counts milliseconds, and both batches can fit in one.
+  await runSql('SELECT pg_sleep(0.01)');
+  await pushTechnique({ notes: 'Últimas', updated_at: '2100-01-01T00:00:00.000Z' });
+  expect(await readTechnique()).toEqual([
+    { instructions: null, video_url: null, notes: 'Últimas' },
+  ]);
+  expect(await runSql('SELECT updated_at <= now() AS is_limited FROM gym.exercises')).toEqual([
+    { is_limited: true },
+  ]);
+});
+
+it('rejects changes to an exercise of another user, or to its name or type', async () => {
+  const laterDate = '2026-01-02T00:00:00.000Z';
+  await pushChanges(users.owner, { ...changes, exercises: [{ ...exercise, ...technique }] });
+
+  await expect(
+    pushChanges(users.stranger, {
+      ...noChanges,
+      exercises: [{ ...exercise, notes: 'Ajenas', updated_at: laterDate }],
+    }),
+  ).rejects.toThrow('row-level security');
+  // Without reading any column, so the rule for reading does not hide the row.
+  await runAsUser(users.stranger, "UPDATE gym.exercises SET notes = 'Ajenas'");
+  expect(await readTechnique()).toEqual([technique]);
+
+  for (const change of ["name = 'Fondos'", "type = 'time'", `user_id = '${users.stranger}'`]) {
+    await expect(runAsUser(users.owner, `UPDATE gym.exercises SET ${change}`)).rejects.toThrow(
+      'permission denied',
+    );
+  }
+  await pushTechnique({ ...technique, name: 'Fondos', type: 'time', updated_at: laterDate });
+  expect(await runSql('SELECT name, type FROM gym.exercises')).toEqual([
+    { name: 'Press de banca', type: 'reps' },
+  ]);
+});
+
+it('keeps accepting the previous app', async () => {
+  const { instructions: _instructions, video_url: _videoUrl, notes: _notes, ...row } = exercise;
+  const pushAsPreviousApp = (batch: Changes) =>
+    runAsUser(users.owner, 'SELECT gym.push_changes_v9(changes => $1)', [JSON.stringify(batch)]);
+
+  await pushAsPreviousApp({ ...changesWithIncident, exercises: [row] });
+  expect((await pullChanges(users.owner, 0)).exercises).toEqual([{ ...exercise, ...serverDates }]);
+
+  // It cannot remove a technique that it does not know.
+  await pushTechnique({ ...technique, updated_at: '2026-01-02T00:00:00.000Z' });
+  await pushAsPreviousApp({
+    ...noChanges,
+    exercises: [{ ...row, updated_at: '2026-01-03T00:00:00.000Z' }],
+  });
+  expect(await readTechnique()).toEqual([technique]);
+  const [{ reply }] = await runAsUser(
+    users.owner,
+    'SELECT gym.pull_changes_v9(previous_cursor => 0) AS reply',
+  );
+  expect(reply).toMatchObject({
+    exercises: [{ ...row, ...serverDates, updated_at: '2026-01-02T00:00:00+00:00' }],
+    workout_incidents: [{ id: incident.id }],
+  });
+  expect((reply as Download).exercises[0]).not.toHaveProperty('instructions');
+});
+
 it('does not return the changes of another user', async () => {
   await pushChanges(users.owner, changes);
 
@@ -1572,6 +1695,14 @@ it('does not return the changes of another user', async () => {
   expect(ownerCursor).toBeLessThan(cursor);
   expect(ownerRows.routines.map(({ id }) => id)).toEqual([routine.id]);
 });
+
+function pushTechnique(change: object) {
+  return pushChanges(users.owner, { ...noChanges, exercises: [{ ...exercise, ...change }] });
+}
+
+function readTechnique() {
+  return runSql('SELECT instructions, video_url, notes FROM gym.exercises');
+}
 
 function readTimes() {
   return runSql(`
@@ -1595,7 +1726,13 @@ function withoutMark({ is_to_failure: _isToFailure, ...set }: { is_to_failure: b
 
 /** As the apps from before timed exercises write and read it. */
 function withoutTypes(row: object) {
-  const newColumns = ['type', 'duration_seconds', 'planned_duration_seconds', 'is_to_failure'];
+  const newColumns = [
+    'type',
+    'duration_seconds',
+    'planned_duration_seconds',
+    'is_to_failure',
+    ...Object.keys(technique),
+  ];
   return Object.fromEntries(Object.entries(row).filter(([column]) => !newColumns.includes(column)));
 }
 
@@ -1604,7 +1741,7 @@ function correct(set: object, result: object, date: string) {
 }
 
 function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v9(changes => $1)', [JSON.stringify(batch)]);
+  return runAsUser(userId, 'SELECT gym.push_changes_v10(changes => $1)', [JSON.stringify(batch)]);
 }
 
 function pushRest(change: object) {
@@ -1635,7 +1772,7 @@ type Download = typeof changesWithIncident & { cursor: number };
 async function pullChanges(userId: string, previousCursor: number) {
   const [{ reply }] = await runAsUser(
     userId,
-    'SELECT gym.pull_changes_v9(previous_cursor => $1) AS reply',
+    'SELECT gym.pull_changes_v10(previous_cursor => $1) AS reply',
     [previousCursor],
   );
   return reply as Download;

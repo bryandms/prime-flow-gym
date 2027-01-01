@@ -23,7 +23,7 @@ PrimeFlow is a family of independent wellbeing apps: Gym, Nutrition, Sleep and W
 
 ## 3. Exercises
 
-Each exercise has: name, description and instructions, optional demo video (a link), type, number of sets, configuration per set, rest time, and notes.
+Each exercise has: name, optional instructions, optional demo video (a link), type, number of sets, configuration per set, rest time, and optional notes.
 
 An exercise can belong to several routines with a different configuration in each.
 
@@ -33,6 +33,12 @@ An exercise can belong to several routines with a different configuration in eac
 - If the chosen exercise arrives in the same routine from another device while its sets are being written, the screen says that it is already there, and what was written is discarded. If two devices add it without internet, the routine shows it twice, and one has to be removed by hand.
 - A reused exercise starts with one empty set and without rest, like a new one. Its sets and rest belong only to that routine.
 - The results of an exercise are shared: the last time is shown in every routine that has it.
+
+**Technique:** the instructions, the video and the notes. They belong to the exercise, so they are the same in every routine.
+
+- They are written when creating the exercise, or later in "Técnica y video", from any routine that has it. The name and the type cannot be changed.
+- The instructions and the link have 2,000 characters at most, and the notes 500. The link must start with `https://` or `http://`.
+- They are not shown in the history.
 
 Types and what each set configures:
 
@@ -60,7 +66,9 @@ Durations are required, except when planning a set to failure, and always shown 
 
 - Start by picking an available routine.
 - See all its exercises with their status, and do them **in any order**. An exercise can be left unfinished and resumed later.
-- See instructions, video, planned sets and overall progress.
+- See instructions, notes, video, planned sets and overall progress.
+- "Técnica" shows the instructions and the notes, also offline, and "Video" opens the link in another app, which needs internet. Each button is there only if the exercise has it, also when it is done or skipped, but not on the stopwatch screen. Neither loses what was written in the set.
+- The workout keeps the technique of when it started. A later change is seen in the next one.
 - Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached: the field starts empty, because a value already there could be saved by mistake, and the set cannot be logged by hand without it. One marked as not done keeps its values in the fields until the user leaves the exercise.
 - Mark sets and exercises as completed.
 - Edit or delete a logged set, and add extra sets, except to cardio. An extra set after one to failure is to failure too. Deleting a logged set leaves it pending. Only extra sets can be removed, and only when they are not done.
@@ -123,7 +131,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - Every action works without internet and is saved on the device immediately.
 - Pending changes sync when the connection returns, without duplicates.
 - Changes made on another device appear when opening the app, when returning to it and when the connection returns, also on the screen that is open, without losing what the user is writing.
-- If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps or time, or its mark of to failure, its weight and its unit.
+- If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps or time, or its mark of to failure, its weight and its unit. The technique of an exercise wins whole too: instructions, video and notes.
 - If the open routine, exercise or past workout was deleted on another device, the screen says so.
 - Workouts sync when finished. A workout in progress exists only on its device.
 

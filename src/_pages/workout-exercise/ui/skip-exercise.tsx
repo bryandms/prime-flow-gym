@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import type { WorkoutExercise } from '@/entities/workout';
 import { Button } from '@/shared/ui';
@@ -16,7 +15,7 @@ export function SkipExercise({ exercise, pressButton, onSkipped }: SkipExerciseP
   const [isPanelOpen, setIsPanelOpen] = useState(false);
 
   return (
-    <View style={styles.actions}>
+    <>
       <Button
         label="Omitir"
         variant="compactSecondary"
@@ -29,12 +28,6 @@ export function SkipExercise({ exercise, pressButton, onSkipped }: SkipExerciseP
           onCancel={() => setIsPanelOpen(false)}
         />
       )}
-    </View>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  actions: {
-    flexDirection: 'row',
-  },
-});
