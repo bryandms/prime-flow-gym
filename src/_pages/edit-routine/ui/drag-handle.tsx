@@ -1,0 +1,43 @@
+import { Lucide } from '@react-native-vector-icons/lucide';
+import { useMemo } from 'react';
+import { PanResponder, StyleSheet, View } from 'react-native';
+
+import { colors, spacing } from '@/shared/ui';
+
+type DragHandleProps = {
+  id: string;
+  label: string;
+  /** They cannot change during a drag, or it would forget where it started. */
+  onMove: (id: string, distance: number) => void;
+  onDrop: (id: string, distance: number) => void;
+};
+
+export function DragHandle({ id, label, onMove, onDrop }: DragHandleProps) {
+  const { panHandlers } = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => onMove(id, 0),
+        onPanResponderMove: (_event, { dy }) => onMove(id, dy),
+        onPanResponderRelease: (_event, { dy }) => onDrop(id, dy),
+      }),
+    [id, onMove, onDrop],
+  );
+
+  return (
+    <View accessible accessibilityLabel={label} style={styles.handle} {...panHandlers}>
+      <Lucide color={colors.mutedText} name="equal" size={20} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  handle: {
+    justifyContent: 'center',
+    alignSelf: 'stretch',
+    width: 48,
+    // The name starts closer than the area to touch ends, so this one goes over it.
+    marginRight: -spacing.medium,
+    zIndex: 1,
+  },
+});
