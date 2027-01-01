@@ -222,6 +222,21 @@ it('warns before losing changes that could not be uploaded', async () => {
   expect(serverRoutines.map(({ name }) => name)).toEqual(['Rutina A']);
 });
 
+it.each([
+  { situation: 'everything is synced', signOut: signOutWithoutWaiting },
+  { situation: 'there are changes', signOut: signOutLosingRoutine },
+])('signs out offline with an expired session ($situation)', async ({ signOut }) => {
+  await openAppWithSavedData();
+  startWithExpiredSession();
+  loseConnection();
+  await act(async () => disconnectNetwork());
+
+  await signOut();
+
+  await expectSignedOut();
+  expect(listFilledTables()).toEqual([]);
+});
+
 /** One row in each table of the backup. */
 async function openAppWithSavedData() {
   const dates = { created_at: savedDate, updated_at: savedDate };
@@ -382,6 +397,25 @@ async function signIn() {
   await fireEvent.changeText(screen.getByLabelText('Correo'), account.email);
   await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
   await press('Entrar');
+}
+
+/** The app is trying to renew the session, which the library repeats for about 30 seconds. */
+async function signOutWithoutWaiting() {
+  await act(async () => leaveAndReturnToApp());
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+  await wait(1);
+}
+
+/** Waits for the time limit of two uploads: the one of the change, and the one of signing out. */
+async function signOutLosingRoutine() {
+  await createRoutine('Rutina B');
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+  await wait(30);
+  await expectPanel(LOST_CHANGES);
+  await press('Cerrar sesión y perder cambios');
+  await wait(1);
 }
 
 /** The connection returns, but the next upload waits until the returned function is called. */
