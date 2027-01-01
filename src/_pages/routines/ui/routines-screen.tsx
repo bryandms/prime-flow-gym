@@ -17,6 +17,7 @@ import {
 
 import { useRoutines } from '../model/use-routines';
 import { useWorkoutStart } from '../model/use-workout-start';
+import { AppVersion } from './app-version';
 import { RoutineList } from './routine-list';
 import { SignOut } from './sign-out';
 import { StartWorkout } from './start-workout';
@@ -69,7 +70,14 @@ export function RoutinesScreen() {
             onStart={() => startAndOpen(routine.id)}
           />
         )}
-        footer={unavailableCount > 0 && <UnavailableRoutinesLink count={unavailableCount} />}
+        footer={
+          <>
+            {routines && unavailableCount > 0 && (
+              <UnavailableRoutinesLink count={unavailableCount} />
+            )}
+            <AppVersion />
+          </>
+        }
       />
     </SafeAreaView>
   );

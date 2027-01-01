@@ -1,5 +1,6 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { EmptyMessage, FooterError, FooterMessage, LoadError } from '@/shared/ui';
 
@@ -42,9 +43,21 @@ export function RoutineList({
   }, [newestRoutineId]);
 
   if (hasLoadError) {
-    return <LoadError message="No se pudieron cargar tus rutinas." onRetry={retryLoading} />;
+    return (
+      <>
+        <LoadError message="No se pudieron cargar tus rutinas." onRetry={retryLoading} />
+        {footer}
+      </>
+    );
   }
-  if (!routines) return null;
+  if (!routines) {
+    return (
+      <>
+        <View style={styles.emptySpace} />
+        {footer}
+      </>
+    );
+  }
 
   if (routines.length === 0) {
     return (
@@ -81,3 +94,9 @@ export function RoutineList({
     />
   );
 }
+
+const styles = StyleSheet.create({
+  emptySpace: {
+    flex: 1,
+  },
+});
