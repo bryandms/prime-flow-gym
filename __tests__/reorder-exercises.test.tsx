@@ -3,9 +3,15 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 import { startInForeground } from '../test-support/app-state';
 import { dragRow, holdRow } from '../test-support/drag';
 import { startWithNetwork } from '../test-support/network';
-import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import {
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
 import { listUploads, startSupabaseServer } from '../test-support/supabase-server';
+
+const ORDER_ERROR = 'No se pudo cambiar el orden. Inténtalo de nuevo.';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -73,6 +79,28 @@ it('shows no handle for a single exercise', async () => {
 
   await createExercise('Aperturas');
   expect(screen.getAllByLabelText(/^Mover /)).toHaveLength(2);
+});
+
+it('returns to the previous order with a message when saving fails', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
+  runOnDatabase(`
+    CREATE TRIGGER reject_entries BEFORE INSERT ON outbox
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+
+  await dragRow('Mover Press de banca', 2);
+  await wait(1);
+  expect(screen.getByText(ORDER_ERROR)).toBeOnTheScreen();
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos']);
+
+  runOnDatabase('DROP TRIGGER reject_entries');
+  await dragRow('Mover Press de banca', 1);
+  await wait(1);
+  expect(screen.queryByText(ORDER_ERROR)).not.toBeOnTheScreen();
+  expect(exerciseNames()).toEqual(['Aperturas', 'Press de banca', 'Fondos']);
+  await reopenRoutine();
+  expect(exerciseNames()).toEqual(['Aperturas', 'Press de banca', 'Fondos']);
 });
 
 async function openApp() {

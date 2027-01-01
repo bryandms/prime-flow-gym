@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, LoadError, spacing } from '@/shared/ui';
+import { Button, ErrorMessage, LoadError, spacing } from '@/shared/ui';
 
 import type { useExercises } from '../model/use-exercises';
 import { useExerciseOrder } from '../model/use-exercise-order';
@@ -19,7 +19,11 @@ export function RoutineExercises({
   loadExercises,
 }: RoutineExercisesProps) {
   const router = useRouter();
-  const { exercises, moveTo } = useExerciseOrder({ routineId, savedExercises, loadExercises });
+  const { exercises, hasFailed, moveTo } = useExerciseOrder({
+    routineId,
+    savedExercises,
+    loadExercises,
+  });
   const ids = useMemo(() => exercises.map(({ id }) => id), [exercises]);
   const { drag, offset, measureRow, moveRow, dropRow } = useRowDrag({ ids, onDrop: moveTo });
 
@@ -62,6 +66,12 @@ export function RoutineExercises({
           />
         ))}
       </View>
+      {hasFailed && (
+        <ErrorMessage
+          message="No se pudo cambiar el orden. Inténtalo de nuevo."
+          style={styles.error}
+        />
+      )}
       <Button
         label="Agregar ejercicio"
         icon="plus"
@@ -80,5 +90,8 @@ export function RoutineExercises({
 const styles = StyleSheet.create({
   content: {
     gap: spacing.medium,
+  },
+  error: {
+    textAlign: 'center',
   },
 });
