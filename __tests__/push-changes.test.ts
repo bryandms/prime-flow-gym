@@ -2041,6 +2041,22 @@ it.each([{ clockLead: 2 * SECOND }, { clockLead: 5 * MINUTE }])(
   },
 );
 
+it.each([{ clockLead: 2 * SECOND }, { clockLead: 5 * MINUTE }])(
+  'keeps the next edit also when the phone did not download the first one ($clockLead ms ahead)',
+  async ({ clockLead }) => {
+    await pushChanges(users.owner, changes);
+    const firstDate = dateFromNow(HOUR);
+    await pushFromPhoneAhead(editSet(8, firstDate), { clockLead });
+    await runSql('SELECT pg_sleep(0.01)');
+
+    // The app dates an edit after the one it replaces, even if the clock was moved back.
+    const nextDate = new Date(Date.parse(firstDate) + 1).toISOString();
+    await pushFromPhoneAhead(editSet(6, nextDate), { clockLead });
+
+    expect(await readReps()).toBe(6);
+  },
+);
+
 it('does not correct a clock less than a minute ahead', async () => {
   await pushChanges(users.owner, changes);
   await pushChanges(users.owner, editSet(6, dateFromNow(-20 * MINUTE)));
