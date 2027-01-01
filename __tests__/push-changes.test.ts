@@ -2057,6 +2057,16 @@ it.each([{ clockLead: 2 * SECOND }, { clockLead: 5 * MINUTE }])(
   },
 );
 
+it('keeps the later edit of another phone when both are less than a minute ahead', async () => {
+  await pushChanges(users.owner, changes);
+  await pushFromPhoneAhead(editSet(8, dateFromNow(50 * SECOND)), { clockLead: 50 * SECOND });
+  await runSql('SELECT pg_sleep(0.01)');
+
+  await pushFromPhoneAhead(editSet(6, dateFromNow(2 * SECOND)), { clockLead: 2 * SECOND });
+
+  expect(await readReps()).toBe(6);
+});
+
 it('does not correct a clock less than a minute ahead', async () => {
   await pushChanges(users.owner, changes);
   await pushChanges(users.owner, editSet(6, dateFromNow(-20 * MINUTE)));

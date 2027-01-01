@@ -35,7 +35,8 @@ begin
   end if;
 
   -- A slow upload gives later dates, so the edits of a phone keep the order in which it made them. A
-  -- different lead is from another phone, whose dates cannot be compared.
+  -- different lead is from another phone, whose dates cannot be compared. Two leads under a minute can
+  -- also be from different phones, and nothing was corrected, so their dates do not need it.
   select
     max(given_date) filter (where sent_date < date_sent),
     min(given_date) filter (where sent_date > date_sent)
@@ -44,7 +45,8 @@ begin
   where user_id = auth.uid()
     and row_id = changed_row_id
     and clock_lead > phone_lead - interval '1 minute'
-    and clock_lead < phone_lead + interval '1 minute';
+    and clock_lead < phone_lead + interval '1 minute'
+    and greatest(clock_lead, phone_lead) >= interval '1 minute';
 
   -- Under a minute, the lead looks the same as the time of a slow upload, so only future dates change.
   corrected_date = case
