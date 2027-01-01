@@ -1,5 +1,5 @@
 import { scheduleNotificationAsync } from 'expo-notifications';
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { leaveApp, returnToApp, startInForeground } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
@@ -8,6 +8,7 @@ import { listShownNotifications, startWithNotifications } from '../test-support/
 import { getItem, startSignedIn } from '../test-support/secure-store';
 import {
   account,
+  listActiveSessions,
   serverExercises,
   serverPlannedSets,
   serverRoutineExercises,
@@ -60,6 +61,17 @@ it('recovers everything after signing in again', async () => {
   expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
   await wait(1);
   expect(readSavedData()).toEqual(dataBeforeSigningOut);
+});
+
+it('signs out only on this device', async () => {
+  await openAppWithSavedData();
+  expect(listActiveSessions()).toEqual(['this device', 'another device']);
+
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+  await expectSignedOut();
+
+  await waitFor(() => expect(listActiveSessions()).toEqual(['another device']));
 });
 
 /** One row in each table of the backup. */
