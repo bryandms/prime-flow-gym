@@ -1,6 +1,8 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
-import { startInForeground } from '../test-support/app-state';
+import { Linking } from 'react-native';
+
+import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
   readFromDatabase,
@@ -24,6 +26,7 @@ beforeEach(() => {
   startWithNetwork();
   startInForeground();
   startWithNotifications();
+  jest.mocked(Linking.openURL).mockReset().mockResolvedValue(undefined);
 });
 
 it('creates an exercise with instructions, notes and video', async () => {
@@ -220,6 +223,29 @@ it('shows instructions and notes during a workout without losing the typed set',
   await press('Técnica');
   expect(screen.getByText('Con banda')).toBeOnTheScreen();
   expect(screen.queryByText('Instrucciones')).not.toBeOnTheScreen();
+});
+
+it('opens the video, and says when it cannot', async () => {
+  const errorMessage = 'No se pudo abrir el video. Inténtalo de nuevo.';
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', { videoLink: VIDEO_LINK });
+  await press('Volver');
+  await startWorkout();
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(), '9');
+
+  // Like Android without an app for links.
+  jest.mocked(Linking.openURL).mockRejectedValueOnce(new Error('Could not open URL'));
+  await press('Video');
+  expect(screen.getByText(errorMessage)).toBeOnTheScreen();
+
+  await press('Video');
+  expect(screen.queryByText(errorMessage)).not.toBeOnTheScreen();
+  expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[VIDEO_LINK], [VIDEO_LINK]]);
+  await act(async () => leaveAndReturnToApp());
+  await wait(1);
+  expect(repsInput()).toHaveDisplayValue('9');
 });
 
 async function openApp() {
