@@ -1,21 +1,52 @@
--- The right date of an edit, from a phone whose clock is ahead by clock_lead.
-create function gym.correct_date(date_sent timestamptz, clock_lead interval) returns timestamptz
+-- How far ahead the clock of the phone was when it sent the date. Null in the dates that came without it.
+alter table gym.limited_dates add column clock_lead interval;
+
+-- The right date of a changed row, which is in the column date_name, from a phone whose clock is ahead by
+-- phone_lead. A date sent again gets the same one.
+create function gym.correct_date(changed_row jsonb, date_name text, phone_lead interval)
+returns timestamptz
 language plpgsql
 set search_path = ''
 as $$
+declare
+  changed_row_id uuid = changed_row ->> 'id';
+  date_sent timestamptz = changed_row ->> date_name;
+  first_given_date timestamptz;
+  previous_date timestamptz;
+  corrected_date timestamptz;
 begin
-  if date_sent is null or clock_lead <= interval '0' then
+  select given_date into first_given_date
+  from gym.limited_dates
+  where user_id = auth.uid() and row_id = changed_row_id and sent_date = date_sent;
+  if found then
+    return first_given_date;
+  end if;
+  if date_sent is null or phone_lead <= interval '0' then
     return date_sent;
   end if;
-  return date_sent - clock_lead;
+
+  -- A slow upload gives later dates, so the edits of a phone keep the order in which it made them. A
+  -- different lead is from another phone, whose dates cannot be compared.
+  select max(given_date) into previous_date
+  from gym.limited_dates
+  where user_id = auth.uid()
+    and row_id = changed_row_id
+    and sent_date < date_sent
+    and clock_lead > phone_lead - interval '1 minute'
+    and clock_lead < phone_lead + interval '1 minute';
+
+  corrected_date = greatest(date_sent - phone_lead, previous_date + interval '1 millisecond');
+  insert into gym.limited_dates (user_id, row_id, sent_date, given_date, clock_lead)
+  values (auth.uid(), changed_row_id, date_sent, corrected_date, phone_lead);
+  return corrected_date;
 end;
 $$;
 
-revoke execute on function gym.correct_date (timestamptz, interval) from public;
-grant execute on function gym.correct_date (timestamptz, interval) to authenticated;
+revoke execute on function gym.correct_date (jsonb, text, interval) from public;
+grant execute on function gym.correct_date (jsonb, text, interval) to authenticated;
 
 -- The same rows, with the right dates of their edits, deletions and corrections.
-create function gym.correct_dates(changed_rows jsonb, clock_lead interval) returns jsonb
+create function gym.correct_dates(changed_rows jsonb, phone_lead interval) returns jsonb
 language sql
 set search_path = ''
 as $$
@@ -23,12 +54,9 @@ as $$
     jsonb_agg(
       changed_row || jsonb_strip_nulls(
         jsonb_build_object(
-          'updated_at',
-          gym.correct_date((changed_row ->> 'updated_at')::timestamptz, clock_lead),
-          'deleted_at',
-          gym.correct_date((changed_row ->> 'deleted_at')::timestamptz, clock_lead),
-          'corrected_at',
-          gym.correct_date((changed_row ->> 'corrected_at')::timestamptz, clock_lead)
+          'updated_at', gym.correct_date(changed_row, 'updated_at', phone_lead),
+          'deleted_at', gym.correct_date(changed_row, 'deleted_at', phone_lead),
+          'corrected_at', gym.correct_date(changed_row, 'corrected_at', phone_lead)
         )
       )
     ),
@@ -50,16 +78,19 @@ set search_path = ''
 as $$
 declare
   -- The time that the upload took makes it look smaller.
-  clock_lead interval = phone_time - now();
+  phone_lead interval = phone_time - now();
 begin
+  -- The one of gym.push_routines, before reading the dates that another upload may be saving.
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0));
+
   perform gym.push_changes_v11(
     changes || jsonb_build_object(
-      'routines', gym.correct_dates(changes -> 'routines', clock_lead),
-      'exercises', gym.correct_dates(changes -> 'exercises', clock_lead),
-      'routine_exercises', gym.correct_dates(changes -> 'routine_exercises', clock_lead),
-      'planned_sets', gym.correct_dates(changes -> 'planned_sets', clock_lead),
-      'workouts', gym.correct_dates(changes -> 'workouts', clock_lead),
-      'workout_sets', gym.correct_dates(changes -> 'workout_sets', clock_lead)
+      'routines', gym.correct_dates(changes -> 'routines', phone_lead),
+      'exercises', gym.correct_dates(changes -> 'exercises', phone_lead),
+      'routine_exercises', gym.correct_dates(changes -> 'routine_exercises', phone_lead),
+      'planned_sets', gym.correct_dates(changes -> 'planned_sets', phone_lead),
+      'workouts', gym.correct_dates(changes -> 'workouts', phone_lead),
+      'workout_sets', gym.correct_dates(changes -> 'workout_sets', phone_lead)
     )
   );
 end;

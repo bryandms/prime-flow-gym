@@ -1969,6 +1969,15 @@ it('keeps a deletion from the phone ahead', async () => {
   }
 });
 
+it('keeps the second edit when the first upload was slower', async () => {
+  await pushChanges(users.owner, changes);
+
+  await pushFromPhoneAhead(editSet(8, dateFromNow(-15 * SECOND + HOUR)), { delay: 10 * SECOND });
+  await pushFromPhoneAhead(editSet(6, dateFromNow(-12 * SECOND + HOUR)));
+
+  expect(await readReps()).toBe(6);
+});
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,
