@@ -162,6 +162,33 @@ it('keeps the unsaved name of the routine when moving an exercise', async () => 
   expect(exerciseNames()).toEqual(['Aperturas', 'Press de banca']);
 });
 
+it('starts a workout in the new order, without changing the one in progress or the history', async () => {
+  const firstOrder = ['Press de banca', 'Aperturas', 'Fondos'];
+  const newOrder = ['Aperturas', 'Fondos', 'Press de banca'];
+  await openApp();
+  await createRoutine(firstOrder);
+  await press('Volver');
+  await press('Iniciar Rutina A');
+  expect(workoutExerciseNames()).toEqual(firstOrder);
+
+  await press('Volver');
+  await openEditor();
+  await dragRow('Mover Press de banca', 2);
+  await wait(1);
+  await press('Volver');
+  await press('Continuar entrenamiento');
+  expect(workoutExerciseNames()).toEqual(firstOrder);
+
+  await finishWorkout();
+  await press('Iniciar Rutina A');
+  expect(workoutExerciseNames()).toEqual(newOrder);
+  await finishWorkout();
+  await press('Historial');
+  expect(await pastExerciseNames(0)).toEqual(newOrder);
+  await press('Volver');
+  expect(await pastExerciseNames(1)).toEqual(firstOrder);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -226,6 +253,30 @@ function exerciseNames() {
   return screen
     .getAllByRole('button', { name: /, \d+ series?$/ })
     .map(({ props }) => props.accessibilityLabel.replace(/, \d+ series?$/, ''));
+}
+
+/** From top to bottom, in the workout that is open. */
+function workoutExerciseNames() {
+  return screen
+    .getAllByRole('button', { name: /, Pendiente$/ })
+    .map(({ props }) => props.accessibilityLabel.split(',')[0]);
+}
+
+/** From the list of exercises of a workout without done sets. Leaves the list of routines open. */
+async function finishWorkout() {
+  await press('Finalizar entrenamiento');
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
+  await wait(1);
+  await press('Listo');
+}
+
+/** From the history, where the newest workout goes first. Leaves that workout open. */
+async function pastExerciseNames(index: number) {
+  await fireEvent.press(screen.getAllByRole('button', { name: /^Rutina A, / })[index]);
+  await wait(1);
+  return screen
+    .getAllByRole('button', { name: /^Corregir / })
+    .map(({ props }) => props.accessibilityLabel.replace('Corregir ', ''));
 }
 
 /** Lets a save end, and also the time when the buttons ignore presses after it. */
