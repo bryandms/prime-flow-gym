@@ -1987,6 +1987,17 @@ it('keeps the second edit when the first upload arrives after it', async () => {
   expect(await readReps()).toBe(6);
 });
 
+it('gives the same date to an edit sent again', async () => {
+  await pushChanges(users.owner, changes);
+  const offlineEdit = editSet(8, dateFromNow(-60 * SECOND + HOUR));
+  await pushFromPhoneAhead(offlineEdit);
+  await pushChanges(users.owner, editSet(6, dateFromNow(-55 * SECOND)));
+
+  await pushFromPhoneAhead(offlineEdit, { delay: 10 * SECOND });
+
+  expect(await readReps()).toBe(6);
+});
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,
