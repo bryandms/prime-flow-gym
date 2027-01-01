@@ -1978,6 +1978,15 @@ it('keeps the second edit when the first upload was slower', async () => {
   expect(await readReps()).toBe(6);
 });
 
+it('keeps the second edit when the first upload arrives after it', async () => {
+  await pushChanges(users.owner, changes);
+
+  await pushFromPhoneAhead(editSet(6, dateFromNow(-27 * SECOND + HOUR)));
+  await pushFromPhoneAhead(editSet(8, dateFromNow(-30 * SECOND + HOUR)), { delay: 20 * SECOND });
+
+  expect(await readReps()).toBe(6);
+});
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,

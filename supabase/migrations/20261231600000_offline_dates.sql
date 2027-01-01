@@ -13,6 +13,7 @@ declare
   date_sent timestamptz = changed_row ->> date_name;
   first_given_date timestamptz;
   previous_date timestamptz;
+  next_date timestamptz;
   corrected_date timestamptz;
 begin
   select given_date into first_given_date
@@ -27,15 +28,20 @@ begin
 
   -- A slow upload gives later dates, so the edits of a phone keep the order in which it made them. A
   -- different lead is from another phone, whose dates cannot be compared.
-  select max(given_date) into previous_date
+  select
+    max(given_date) filter (where sent_date < date_sent),
+    min(given_date) filter (where sent_date > date_sent)
+  into previous_date, next_date
   from gym.limited_dates
   where user_id = auth.uid()
     and row_id = changed_row_id
-    and sent_date < date_sent
     and clock_lead > phone_lead - interval '1 minute'
     and clock_lead < phone_lead + interval '1 minute';
 
-  corrected_date = greatest(date_sent - phone_lead, previous_date + interval '1 millisecond');
+  corrected_date = least(
+    greatest(date_sent - phone_lead, previous_date + interval '1 millisecond'),
+    next_date
+  );
   insert into gym.limited_dates (user_id, row_id, sent_date, given_date, clock_lead)
   values (auth.uid(), changed_row_id, date_sent, corrected_date, phone_lead);
   return corrected_date;
