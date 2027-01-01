@@ -1,6 +1,6 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient, type SupportedStorage } from '@supabase/supabase-js';
 
-import { SESSION_KEY, sessionStorage } from './stored-session';
+import { SESSION_KEY, createSessionStorage } from './stored-session';
 
 // Both values are public: they ship in the app, and row level security protects the data.
 const SUPABASE_URL = 'https://yubebsvjficojdnffxaa.supabase.co';
@@ -22,7 +22,7 @@ let supabaseClient: SupabaseClient | undefined;
 
 // Created on first use: a new client reads the saved session and, once expired, may delete it.
 export function getSupabaseClient() {
-  supabaseClient ??= createSupabaseClient();
+  supabaseClient ??= createSupabaseClient(createSessionStorage());
   return supabaseClient;
 }
 
@@ -31,10 +31,10 @@ export function discardSupabaseClient() {
   supabaseClient = undefined;
 }
 
-function createSupabaseClient() {
+export function createSupabaseClient(storage: SupportedStorage) {
   const client: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: {
-      storage: sessionStorage,
+      storage,
       storageKey: SESSION_KEY,
       autoRefreshToken: false,
       detectSessionInUrl: false,

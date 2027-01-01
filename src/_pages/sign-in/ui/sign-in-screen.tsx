@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getSupabaseClient } from '@/shared/auth';
-import { forgetRecovery } from '@/shared/sync';
+import { forgetRecovery, useHasPendingChanges } from '@/shared/sync';
 import {
   Button,
   ErrorMessage,
@@ -32,6 +32,7 @@ import { LoadedBar } from './loaded-bar';
 
 export function SignInScreen() {
   const database = useSQLiteContext();
+  const hasPendingChanges = useHasPendingChanges();
   const passwordInputRef = useRef<TextInputInstance>(null);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const {
@@ -74,6 +75,12 @@ export function SignInScreen() {
               <Text style={styles.introduction}>
                 Entra una vez. Después puedes entrenar sin conexión.
               </Text>
+              {hasPendingChanges && (
+                <Text style={styles.notice}>
+                  Tus datos siguen en este teléfono, con cambios sin sincronizar. Entra para
+                  subirlos o para cerrar sesión.
+                </Text>
+              )}
             </View>
             <Text style={styles.label}>Correo</Text>
             <Controller
@@ -190,6 +197,11 @@ const styles = StyleSheet.create({
     color: colors.mutedText,
     fontFamily: fonts.body,
     fontSize: fontSizes.body,
+  },
+  notice: {
+    color: colors.mutedText,
+    fontFamily: fonts.body,
+    fontSize: fontSizes.small,
   },
   label: {
     color: colors.text,

@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-type Backup = {
-  isRunning: boolean;
+export type Backup = {
+  running?: Promise<void>;
   isRequested: boolean;
   hasFailed: boolean;
   listeners: Set<() => void>;
@@ -20,6 +20,11 @@ export function recordBackupResult(backup: Backup, hasFailed: boolean) {
   backup.listeners.forEach((notify) => notify());
 }
 
+/** Call it after deleting the data: nothing is left to upload, so the last failure no longer matters. */
+export function forgetBackupFailure(database: SQLiteDatabase) {
+  recordBackupResult(getBackup(database), false);
+}
+
 function createBackup(): Backup {
-  return { isRunning: false, isRequested: false, hasFailed: false, listeners: new Set() };
+  return { isRequested: false, hasFailed: false, listeners: new Set() };
 }

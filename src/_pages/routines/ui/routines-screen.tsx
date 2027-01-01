@@ -18,6 +18,7 @@ import {
 import { useRoutines } from '../model/use-routines';
 import { useWorkoutStart } from '../model/use-workout-start';
 import { RoutineList } from './routine-list';
+import { SignOut } from './sign-out';
 import { StartWorkout } from './start-workout';
 import { WorkoutInProgressCard } from './workout-in-progress-card';
 
@@ -32,6 +33,7 @@ export function RoutinesScreen() {
     hasLoadError,
     hasNextPageError,
     loadRoutines,
+    retryLoading,
   } = loadedRoutines;
   const { startingRoutineId, failedRoutineId, startAndOpen } = useWorkoutStart({
     onStarted: loadRoutines,
@@ -47,6 +49,7 @@ export function RoutinesScreen() {
           <Text accessibilityRole="header" style={styles.title}>
             Tus rutinas
           </Text>
+          <SignOut onFailed={retryLoading} />
           {routines && !hasNoRoutines && <AddRoutineButton />}
         </View>
         {!showsError && <SyncNotice />}

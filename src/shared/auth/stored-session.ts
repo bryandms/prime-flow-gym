@@ -4,20 +4,41 @@ export const SESSION_KEY = 'session';
 
 const sessionListeners = new Set<() => void>();
 
-export const sessionStorage = {
-  getItem: readItem,
-  setItem(key: string, value: string) {
-    setItem(key, value);
-    notifyListeners();
-  },
-  async removeItem(key: string) {
-    await deleteItemAsync(key);
-    notifyListeners();
-  },
-};
+let deletionCount = 0;
+
+/**
+ * Each client has its own. After the session is deleted, the older ones change nothing: a renewal that
+ * ends late would save the session again.
+ */
+export function createSessionStorage() {
+  const initialDeletionCount = deletionCount;
+  return {
+    getItem: readItem,
+    setItem(key: string, value: string) {
+      if (deletionCount !== initialDeletionCount) return;
+      setItem(key, value);
+      notifyListeners();
+    },
+    async removeItem(key: string) {
+      if (deletionCount !== initialDeletionCount) return;
+      await deleteItemAsync(key);
+      notifyListeners();
+    },
+  };
+}
+
+export function readStoredSession() {
+  return readItem(SESSION_KEY);
+}
 
 export function hasStoredSession() {
-  return readItem(SESSION_KEY) !== null;
+  return readStoredSession() !== null;
+}
+
+export async function deleteStoredSession() {
+  deletionCount++;
+  await deleteItemAsync(SESSION_KEY);
+  notifyListeners();
 }
 
 export function subscribeToSession(listener: () => void) {

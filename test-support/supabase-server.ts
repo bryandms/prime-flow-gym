@@ -113,6 +113,9 @@ let downloads: Changes[] = [];
 /** The refresh tokens of the session, from oldest to newest. Only the last one is active. */
 let refreshTokens: string[] = [];
 
+/** Whether another phone with the same account still has its session. */
+let isOtherDeviceSignedIn = true;
+
 export function startSupabaseServer() {
   serverRoutines = [];
   serverExercises = [];
@@ -127,11 +130,13 @@ export function startSupabaseServer() {
   givenDates.clear();
   downloads = [];
   refreshTokens = ['refresh-token'];
+  isOtherDeviceSignedIn = true;
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
     if (pathname === '/rest/v1/rpc/push_changes_v12') return receiveChanges(request);
     if (pathname === '/rest/v1/rpc/pull_changes_v10') return sendChanges(request);
+    if (pathname === '/auth/v1/logout') return endSessions(searchParams.get('scope'), request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
     if (grantType !== 'password') {
@@ -169,6 +174,24 @@ function renewSession(request?: RequestInit) {
 
   if (renewalsSince === 0) refreshTokens.push(randomUUID());
   return respond(200, newSession());
+}
+
+/** Like Supabase, it needs a token that has not expired, and ends every session by default. */
+function endSessions(scope: string | null, request?: RequestInit) {
+  if (!isAuthorized(new Headers(request?.headers))) {
+    return respond(403, { code: 'bad_jwt', message: 'invalid JWT' });
+  }
+  if (scope !== 'others') refreshTokens = [];
+  if (scope !== 'local') isOtherDeviceSignedIn = false;
+  return new Response(null, { status: 204 });
+}
+
+/** The phone that the tests use, and another one with the same account. */
+export function listActiveSessions() {
+  return [
+    ...(refreshTokens.length > 0 ? ['this device'] : []),
+    ...(isOtherDeviceSignedIn ? ['another device'] : []),
+  ];
 }
 
 /**
@@ -586,11 +609,20 @@ export function delayDownloads() {
 
 /** Leaves only the next download waiting, until it is told to answer or to fail. */
 export function holdNextDownload() {
+  return holdNextRequest(isDownload);
+}
+
+/** Leaves only the next session renewal waiting, until it is told to answer or to fail. */
+export function holdNextRenewal() {
+  return holdNextRequest((address) => String(address).includes('grant_type=refresh_token'));
+}
+
+function holdNextRequest(isExpected: (address: RequestInfo | URL) => boolean) {
   const { promise, resolve, reject } = Promise.withResolvers<void>();
   const answerRequest = jest.mocked(fetch).getMockImplementation()!;
   let isHeld = false;
   jest.mocked(fetch).mockImplementation(async (address, request) => {
-    if (isDownload(address) && !isHeld) {
+    if (isExpected(address) && !isHeld) {
       isHeld = true;
       await promise;
     }
