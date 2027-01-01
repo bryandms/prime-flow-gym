@@ -1925,6 +1925,50 @@ it.each([
   },
 );
 
+it('corrects an offline date that is no longer in the future', async () => {
+  await pushChanges(users.owner, changes);
+  await pushChanges(users.owner, editSet(6, dateFromNow(-80 * MINUTE)));
+
+  // Made 90 minutes ago, with the clock one hour ahead.
+  await pushFromPhoneAhead(editSet(8, dateFromNow(-30 * MINUTE)));
+
+  expect(await readReps()).toBe(6);
+});
+
+it('keeps the edit of the phone ahead when it is the newest', async () => {
+  await pushChanges(users.owner, changes);
+  await pushChanges(users.owner, editSet(6, dateFromNow(-20 * MINUTE)));
+
+  await pushFromPhoneAhead(editSet(8, dateFromNow(-10 * MINUTE + HOUR)));
+
+  expect(await readReps()).toBe(8);
+});
+
+it('keeps a deletion from the phone ahead', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  const laterDate = dateFromNow(-10 * MINUTE);
+  await pushChanges(users.owner, {
+    ...editSet(6, laterDate),
+    workout_sets: [correct(completedSet, { reps: 9 }, laterDate)],
+  });
+
+  const deletionDate = dateFromNow(-20 * MINUTE + HOUR);
+  const deletion = { updated_at: deletionDate, deleted_at: deletionDate };
+  await pushFromPhoneAhead({
+    ...noChanges,
+    routines: [{ ...routine, ...deletion }],
+    routine_exercises: [{ ...routineExercise, ...deletion }],
+    planned_sets: [{ ...firstSet, ...deletion }],
+    workouts: [{ ...workout, ...deletion }],
+  });
+  await pushChanges(users.owner, editSet(7, dateFromNow(0)));
+
+  for (const table of ['routines', 'routine_exercises', 'planned_sets', 'workouts']) {
+    const deletedRows = `SELECT id FROM gym.${table} WHERE deleted_at < now() - interval '19 minutes'`;
+    expect(await runSql(deletedRows)).toHaveLength(1);
+  }
+});
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,
@@ -1970,6 +2014,16 @@ function withoutTypes(row: object) {
     ...Object.keys(technique),
   ];
   return Object.fromEntries(Object.entries(row).filter(([column]) => !newColumns.includes(column)));
+}
+
+/** An edit of the first set. */
+function editSet(reps: number, date: string) {
+  return { ...noChanges, planned_sets: [{ ...firstSet, reps, updated_at: date }] };
+}
+
+async function readReps() {
+  const [{ reps }] = await runSql(`SELECT reps FROM gym.planned_sets WHERE id = '${firstSet.id}'`);
+  return reps;
 }
 
 /** The time of the server, after everything it already saved: its clock counts milliseconds. */
