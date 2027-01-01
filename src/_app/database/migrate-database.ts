@@ -49,7 +49,10 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await createWorkoutIncidents(database);
       await restartDownloads(database);
     }
-    if (currentVersion < 19) await addTechnique(database);
+    if (currentVersion < 19) {
+      await addTechnique(database);
+      await restartDownloads(database);
+    }
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -258,8 +261,8 @@ function queueFinishedWorkouts(database: SQLiteDatabase) {
   `);
 }
 
-// The previous versions did not ask for workouts, for their deletions, for rest times or for incidents,
-// so their cursor can be after some they never received.
+// The previous versions did not ask for workouts, for their deletions, for rest times, for incidents or
+// for techniques, so their cursor can be after some they never received.
 function restartDownloads(database: SQLiteDatabase) {
   return database.execAsync('UPDATE recoveries SET last_server_seq = 0');
 }

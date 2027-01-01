@@ -10,6 +10,7 @@ import {
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
+import { returnToVersionWithoutTechnique } from '../test-support/previous-versions';
 import { startSignedIn, startSignedOut } from '../test-support/secure-store';
 import {
   account,
@@ -427,6 +428,49 @@ it('says when the exercise or its routine was removed on another device', async 
   Object.assign(serverRoutines[0], { updated_at: now, deleted_at: now });
   await returnToApp();
   expect(screen.getByText('Esta rutina se eliminó en otro dispositivo.')).toBeOnTheScreen();
+});
+
+it('keeps workouts and pending changes when updating from the previous version', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca');
+  await press('Volver');
+  // The previous version downloads this change without the technique, and its cursor goes past it.
+  changeElsewhere({ instructions: INSTRUCTIONS, video_url: VIDEO_LINK, notes: NOTES });
+  await returnToApp();
+  const recoverConnection = await goOffline();
+  await createRoutine('Rutina B');
+  await createExercise('Fondos');
+  await press('Volver');
+  await startWorkout();
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(), '9');
+  await press('Completar serie 1');
+  await screen.unmount();
+  returnToVersionWithoutTechnique();
+
+  await openApp();
+  await press('Continuar entrenamiento');
+  await openExercise('Press de banca');
+  expect(screen.getByLabelText('Serie 1, 9 reps × 20 kg, Hecha')).toBeOnTheScreen();
+  expect(exerciseActions()).toEqual([]);
+  expect(serverRoutines.map(({ name }) => name)).toEqual(['Rutina A']);
+  await recoverConnection();
+  expect(serverRoutines.map(({ name }) => name)).toEqual(['Rutina A', 'Rutina B']);
+  expect(serverExercises.map(({ name }) => name)).toEqual(['Press de banca', 'Fondos']);
+
+  // The workout keeps the copy of when it started.
+  expect(exerciseActions()).toEqual([]);
+  await press('Finalizar');
+  await press('Listo');
+  await openTechnique('Rutina A', 'Press de banca');
+  expect(shownTechnique()).toEqual([INSTRUCTIONS, VIDEO_LINK, NOTES]);
+  await press('Volver');
+  await press('Volver');
+  await press('Volver');
+  await startWorkout();
+  await openExercise('Press de banca');
+  expect(exerciseActions()).toEqual(['Técnica', 'Video', 'Omitir']);
 });
 
 async function openApp() {
