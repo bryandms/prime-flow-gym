@@ -53,7 +53,13 @@ async function downloadNewChanges(database: SQLiteDatabase) {
       await deleteReplacedRows(database, { table, downloadedRows: rows });
       await saveRows(database, { table, rows: rows[table.name] });
     }
-    await saveCursor(database, { cursor, isFirstDownload });
+    // A pending change can lose on the server against the row that just arrived, so the next download
+    // has to bring it again.
+    const hasPendingRows = await hasPendingChanges(database, rows);
+    await saveCursor(database, {
+      cursor: hasPendingRows ? (previousCursor ?? 0) : cursor,
+      isFirstDownload,
+    });
   });
   recordDownload(database);
 }
@@ -64,6 +70,19 @@ async function findCursor(database: SQLiteDatabase) {
     'SELECT last_server_seq AS cursor FROM recoveries',
   );
   return recovery && recovery.cursor;
+}
+
+/** Whether any of these rows has a change on the phone that is not uploaded yet. */
+async function hasPendingChanges(database: SQLiteDatabase, rows: Record<string, unknown[]>) {
+  for (const { name } of listSyncedTables()) {
+    const pendingChange = await database.getFirstAsync(
+      `SELECT 1 FROM outbox
+       WHERE table_name = ? AND row_id IN (SELECT value ->> 'id' FROM json_each(?))`,
+      [name, JSON.stringify(rows[name])],
+    );
+    if (pendingChange) return true;
+  }
+  return false;
 }
 
 type SavedCursor = { cursor: number; isFirstDownload: boolean };

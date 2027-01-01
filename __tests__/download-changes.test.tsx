@@ -14,6 +14,9 @@ import {
   lastUpload,
   listUploads,
   loseConnection,
+  loseReplies,
+  movePhoneClockAhead,
+  readServerDate,
   refuseDownloads,
   serverExercises,
   serverPlannedSets,
@@ -226,6 +229,40 @@ it('takes the version of the server when the clock of the phone was ahead', asyn
   expect(await screen.findByText('Rutina de pierna')).toBeOnTheScreen();
   expect(screen.queryByText('Rutina de pecho')).not.toBeOnTheScreen();
 });
+
+it('shows the later edit of another device after sending an old one again', async () => {
+  await openAppWithEditReplacedElsewhere();
+
+  await returnToApp();
+  expect(serverRoutines[0]).toMatchObject({ name: 'Rutina de pierna' });
+  await returnToApp();
+
+  expect(screen.getByText('Rutina de pierna')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina de pecho')).not.toBeOnTheScreen();
+});
+
+it.each([
+  { download: 'a later download', startDownload: returnToApp },
+  { download: 'the first download', startDownload: signInAgain },
+])(
+  'downloads again the rows that had pending changes, also in the first download ($download)',
+  async ({ startDownload }) => {
+    await openAppWithEditReplacedElsewhere();
+    const changedRoutine = {
+      ...noChanges,
+      routines: [expect.objectContaining({ id: '1', name: 'Rutina de pierna' })],
+    };
+
+    await startDownload();
+    expect(lastDownload()).toEqual(changedRoutine);
+    await returnToApp();
+    expect(lastDownload()).toEqual(changedRoutine);
+
+    expect(screen.getByText('Rutina de pierna')).toBeOnTheScreen();
+    await returnToApp();
+    expect(lastDownload()).toEqual(noChanges);
+  },
+);
 
 it('updates an open routine and keeps the name being written', async () => {
   await openAppWithRoutine();
@@ -1061,6 +1098,23 @@ async function openAppWithTwoRoutines() {
   expect(screen.getByText('Rutina B')).toBeOnTheScreen();
 }
 
+/**
+ * The phone, with its clock ahead, did not receive the reply to its edit, so it is still pending.
+ * Another device edited the same routine later.
+ */
+async function openAppWithEditReplacedElsewhere() {
+  await openAppWithRoutine();
+  movePhoneClockAhead(24 * 3_600_000);
+  const recoverReplies = loseReplies();
+  await renameRoutine('Rutina A', 'Rutina de pecho');
+  await screen.findByText('Rutina de pecho');
+  await waitFor(() => expect(serverRoutines[0]).toMatchObject({ name: 'Rutina de pecho' }));
+
+  await act(async () => jest.advanceTimersByTimeAsync(60_000));
+  Object.assign(serverRoutines[0], { name: 'Rutina de pierna', updated_at: readServerDate() });
+  recoverReplies();
+}
+
 /** Edits one routine, deletes the other and creates a third one. */
 function changeRoutinesElsewhere() {
   const [routineB, routineA] = serverRoutines;
@@ -1114,6 +1168,16 @@ function backUpExercise() {
 /** Also waits until the download ends. */
 async function returnToApp() {
   await act(async () => leaveAndReturnToApp());
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+}
+
+/** The app forgets what it downloaded, but keeps its data and its pending changes. */
+async function signInAgain() {
+  await screen.unmount();
+  startWithRejectedSession();
+  await renderRouter('./app', { initialUrl: '/' });
+  await signIn();
+  await screen.findByRole('header', { name: 'Tus rutinas' });
   await act(async () => jest.advanceTimersByTimeAsync(1_000));
 }
 

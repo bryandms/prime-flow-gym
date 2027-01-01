@@ -190,7 +190,7 @@ type Changes = { [Table in keyof typeof changesWithIncident]?: object[] };
 
 beforeAll(startPostgres, 60_000);
 afterAll(stopPostgres);
-beforeEach(() => runSql('TRUNCATE gym.routines, gym.exercises CASCADE'));
+beforeEach(() => runSql('TRUNCATE gym.routines, gym.exercises, gym.limited_dates CASCADE'));
 
 it('saves routines and exercises in one batch, applied only once', async () => {
   await pushChanges(users.owner, changes);
@@ -1503,7 +1503,7 @@ it('rejects an incident of another user or with an unknown reason', async () => 
   ).rejects.toThrow('row-level security');
   expect(await runSql('SELECT id FROM gym.workout_incidents')).toEqual([]);
 
-  await runSql('TRUNCATE gym.routines, gym.exercises CASCADE');
+  await runSql('TRUNCATE gym.routines, gym.exercises, gym.limited_dates CASCADE');
   const invalidIncidents = [
     { ...incident, reason: 'unknown' },
     { ...incident, reason: null },
@@ -1533,7 +1533,7 @@ it('accepts the same incident twice', async () => {
   expect(incidents).toEqual([{ ...incident, ...serverDates }]);
 
   // The saved workout has the exercise done, so the restored device cannot skip it.
-  await runSql('TRUNCATE gym.routines, gym.exercises CASCADE');
+  await runSql('TRUNCATE gym.routines, gym.exercises, gym.limited_dates CASCADE');
   await pushChanges(users.owner, changesWithWorkout);
   await pushChanges(users.owner, changesWithIncident);
   expect((await pullChanges(users.owner, 0)).workout_incidents).toEqual([]);
@@ -1549,7 +1549,7 @@ it('keeps accepting the app from before skipped exercises', async () => {
     workout_incidents: [],
   });
 
-  await runSql('TRUNCATE gym.routines, gym.exercises CASCADE');
+  await runSql('TRUNCATE gym.routines, gym.exercises, gym.limited_dates CASCADE');
   await pushChanges(users.owner, changesWithIncident);
   const correction = correct(completedSet, { reps: 9 }, '2026-01-02T00:00:00.000Z');
   await pushAsPreviousApp({ ...noChanges, workout_sets: [correction] });
@@ -1622,7 +1622,7 @@ it('keeps the newest change', async () => {
   await pushTechnique({ notes: 'Del futuro', updated_at: '2100-01-01T00:00:00.000Z' });
   // The clock of this Postgres counts milliseconds, and both batches can fit in one.
   await runSql('SELECT pg_sleep(0.01)');
-  await pushTechnique({ notes: 'Últimas', updated_at: '2100-01-01T00:00:00.000Z' });
+  await pushTechnique({ notes: 'Últimas', updated_at: '2100-01-01T00:00:00.001Z' });
   expect(await readTechnique()).toEqual([
     { instructions: null, video_url: null, notes: 'Últimas' },
   ]);
@@ -1740,6 +1740,126 @@ it('does not return the changes of another user', async () => {
   expect(ownerRows.routines.map(({ id }) => id)).toEqual([routine.id]);
 });
 
+it.each([
+  {
+    row: 'routine',
+    table: 'routines',
+    savedRow: routine,
+    repeatedEdit: { name: 'Rutina vieja' },
+    laterEdit: { name: 'Rutina nueva' },
+  },
+  {
+    row: 'technique',
+    table: 'exercises',
+    savedRow: exercise,
+    repeatedEdit: { notes: 'Viejas' },
+    laterEdit: { notes: 'Nuevas' },
+  },
+  {
+    row: 'exercise of a routine',
+    table: 'routine_exercises',
+    savedRow: routineExercise,
+    repeatedEdit: { position: 2, rest_seconds: 60 },
+    laterEdit: { position: 3, rest_seconds: 90 },
+  },
+  {
+    row: 'planned set',
+    table: 'planned_sets',
+    savedRow: firstSet,
+    repeatedEdit: { reps: 8 },
+    laterEdit: { reps: 6 },
+  },
+])(
+  'keeps a later edit when a change with a future date is sent again ($row)',
+  async ({ table, savedRow, repeatedEdit, laterEdit }) => {
+    await pushChanges(users.owner, changes);
+    const changeFromPhoneAhead = {
+      ...noChanges,
+      [table]: [{ ...savedRow, ...repeatedEdit, updated_at: '2100-01-01T00:00:00.000Z' }],
+    };
+    await pushChanges(users.owner, changeFromPhoneAhead);
+    await pushChanges(users.owner, {
+      ...noChanges,
+      [table]: [{ ...savedRow, ...laterEdit, updated_at: await readLaterDate() }],
+    });
+    await runSql('SELECT pg_sleep(0.01)');
+
+    await pushChanges(users.owner, changeFromPhoneAhead);
+
+    expect(await runSql(`SELECT * FROM gym.${table} WHERE id = '${savedRow.id}'`)).toEqual([
+      expect.objectContaining(laterEdit),
+    ]);
+  },
+);
+
+it('keeps it also when the future date has already passed', async () => {
+  await pushChanges(users.owner, changes);
+  const [{ date }] = await runSql("SELECT now() + interval '1 second' AS date");
+  const changeFromPhoneAhead = {
+    ...noChanges,
+    planned_sets: [{ ...firstSet, reps: 8, updated_at: (date as Date).toISOString() }],
+  };
+  await pushChanges(users.owner, changeFromPhoneAhead);
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...firstSet, reps: 6, updated_at: await readLaterDate() }],
+  });
+  await runSql('SELECT pg_sleep(1.1)');
+
+  await pushChanges(users.owner, changeFromPhoneAhead);
+
+  const readReps = `SELECT reps FROM gym.planned_sets WHERE id = '${firstSet.id}'`;
+  expect(await runSql(readReps)).toEqual([{ reps: 6 }]);
+});
+
+it('keeps a later correction when one with a future date is sent again', async () => {
+  await pushChanges(users.owner, changesWithWorkout);
+  const correctionFromPhoneAhead = {
+    ...noChanges,
+    workout_sets: [correct(completedSet, { reps: 7 }, '2100-01-01T00:00:00.000Z')],
+  };
+  await pushChanges(users.owner, correctionFromPhoneAhead);
+  await pushChanges(users.owner, {
+    ...noChanges,
+    workout_sets: [correct(completedSet, { reps: 9 }, await readLaterDate())],
+  });
+  await runSql('SELECT pg_sleep(0.01)');
+
+  await pushChanges(users.owner, correctionFromPhoneAhead);
+
+  const readReps = `SELECT reps FROM gym.workout_sets WHERE id = '${completedSet.id}'`;
+  expect(await runSql(readReps)).toEqual([{ reps: 9 }]);
+});
+
+it('accepts a new edit from the phone with its clock ahead', async () => {
+  await pushChanges(users.owner, changes);
+  await pushPosition({ position: 2, updated_at: '2100-01-01T00:00:00.000Z' });
+  await pushPosition({ position: 3, updated_at: await readLaterDate() });
+  await runSql('SELECT pg_sleep(0.01)');
+
+  await pushPosition({ position: 4, updated_at: '2100-01-01T00:01:00.000Z' });
+
+  expect(await runSql('SELECT position FROM gym.routine_exercises')).toEqual([{ position: 4 }]);
+});
+
+it('does not let a user read or add limited dates of another', async () => {
+  await pushChanges(users.owner, changes);
+  await pushPosition({ position: 2, updated_at: '2100-01-01T00:00:00.000Z' });
+  const readRows = 'SELECT row_id FROM gym.limited_dates';
+  const ownerRows = [{ row_id: routineExercise.id }];
+  expect(await runAsUser(users.owner, readRows)).toEqual(ownerRows);
+
+  expect(await runAsUser(users.stranger, readRows)).toEqual([]);
+  await expect(
+    runAsUser(
+      users.stranger,
+      `INSERT INTO gym.limited_dates (user_id, row_id, sent_date, given_date)
+       VALUES ('${users.owner}', '${routine.id}', '2100-01-01', '2000-01-01')`,
+    ),
+  ).rejects.toThrow('row-level security');
+  expect(await runSql(readRows)).toEqual(ownerRows);
+});
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,
@@ -1785,6 +1905,13 @@ function withoutTypes(row: object) {
     ...Object.keys(technique),
   ];
   return Object.fromEntries(Object.entries(row).filter(([column]) => !newColumns.includes(column)));
+}
+
+/** The time of the server, after everything it already saved: its clock counts milliseconds. */
+async function readLaterDate() {
+  await runSql('SELECT pg_sleep(0.01)');
+  const [{ date }] = await runSql('SELECT now() AS date');
+  return (date as Date).toISOString();
 }
 
 function correct(set: object, result: object, date: string) {
