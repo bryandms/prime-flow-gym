@@ -7,6 +7,7 @@ import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-s
 import { listShownNotifications, startWithNotifications } from '../test-support/notifications';
 import { getItem, startSignedIn } from '../test-support/secure-store';
 import {
+  account,
   serverExercises,
   serverPlannedSets,
   serverRoutineExercises,
@@ -45,6 +46,20 @@ it('signs out and deletes everything from the phone', async () => {
   await expectSignedOut();
   expect(listFilledTables()).toEqual([]);
   expect(listShownNotifications()).toEqual([]);
+});
+
+it('recovers everything after signing in again', async () => {
+  await openAppWithSavedData();
+  const dataBeforeSigningOut = readSavedData();
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+  await expectSignedOut();
+
+  await signIn();
+
+  expect(await screen.findByText('Rutina A')).toBeOnTheScreen();
+  await wait(1);
+  expect(readSavedData()).toEqual(dataBeforeSigningOut);
 });
 
 /** One row in each table of the backup. */
@@ -157,6 +172,18 @@ function listFilledTables() {
   return tables
     .map(({ name }) => String(name))
     .filter((name) => readFromDatabase(`SELECT 1 FROM ${name} LIMIT 1`).length > 0);
+}
+
+/** The rows of each table, except when they were recovered. */
+function readSavedData() {
+  const tables = listFilledTables().filter((name) => name !== 'recoveries');
+  return tables.map((name) => ({ name, rows: readFromDatabase(`SELECT * FROM ${name}`) }));
+}
+
+async function signIn() {
+  await fireEvent.changeText(screen.getByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+  await press('Entrar');
 }
 
 async function press(name: string) {
