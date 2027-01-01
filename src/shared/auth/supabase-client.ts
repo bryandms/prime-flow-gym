@@ -3,8 +3,12 @@ import { createClient, type SupabaseClient, type SupportedStorage } from '@supab
 import { SESSION_KEY, createSessionStorage } from './stored-session';
 
 // Both values are public: they ship in the app, and row level security protects the data.
-const SUPABASE_URL = 'https://yubebsvjficojdnffxaa.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Tgbc9K0XG69tqQNkeHP7DA_4_2vCL88';
+// Expo only replaces a variable written in full, so its name cannot be built or looked up.
+const SUPABASE_URL = requireValue('EXPO_PUBLIC_SUPABASE_URL', process.env.EXPO_PUBLIC_SUPABASE_URL);
+const SUPABASE_PUBLISHABLE_KEY = requireValue(
+  'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);
 
 const REQUEST_TIME_LIMIT = 15_000;
 
@@ -19,6 +23,12 @@ const INVALID_SESSION_CODES = [
 ];
 
 let supabaseClient: SupabaseClient | undefined;
+
+/** Runs when the app opens, so a missing value is not mistaken for a failed sign-in. */
+function requireValue(name: string, value: string | undefined) {
+  if (!value) throw new Error(`${name} is missing. Add it to .env, as in .env.example.`);
+  return value;
+}
 
 // Created on first use: a new client reads the saved session and, once expired, may delete it.
 export function getSupabaseClient() {

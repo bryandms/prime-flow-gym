@@ -98,6 +98,7 @@ The sections below are agreed direction, not work to do up front. Build each pie
 - Personal app with a single user. No sign-up in the app: the account is created by hand in Supabase and public sign-ups stay disabled there. RLS still applies.
 - Postgres schema `gym`, RLS on every table, one policy per operation: `to authenticated` with `(select auth.uid()) = user_id`. Minimal grants, composite foreign keys including `user_id`.
 - Only the publishable key ships in the app. Never the secret or service_role key.
+- The URL and the publishable key of Supabase come from `.env`, which is never committed; `.env.example` lists them. `shared/auth` stops the app, and `pnpm apk` the build, when one is missing. The tests use made-up values (`test-support/setup.ts`), so neither they nor CI need a `.env`.
 - Release signing key: `~/.config/prime-flow/`. Never commit it, print its password or regenerate it.
 - GitHub App key: `~/.config/prime-flow-gym-bot/`. Same rules.
 
