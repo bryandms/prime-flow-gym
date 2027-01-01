@@ -261,6 +261,25 @@ it('shows the later edit of another device after editing offline with the clock 
   expect(screen.queryByText('Rutina de pecho')).not.toBeOnTheScreen();
 });
 
+it('keeps an offline edit made with the clock ahead when it is the newest', async () => {
+  await openAppWithRoutine();
+  movePhoneClockAhead(3_600_000);
+  const recoverConnection = await goOffline();
+  Object.assign(serverRoutines[0], { name: 'Rutina de pierna', updated_at: readServerDate() });
+  await act(async () => jest.advanceTimersByTimeAsync(60_000));
+  await renameRoutine('Rutina A', 'Rutina de pecho');
+  await screen.findByText('Rutina de pecho');
+  await act(async () => jest.advanceTimersByTimeAsync(60_000));
+
+  await recoverConnection();
+  await act(async () => jest.advanceTimersByTimeAsync(1_000));
+  expect(serverRoutines[0]).toMatchObject({ name: 'Rutina de pecho' });
+  await returnToApp();
+
+  expect(screen.getByText('Rutina de pecho')).toBeOnTheScreen();
+  expect(screen.queryByText('Rutina de pierna')).not.toBeOnTheScreen();
+});
+
 it.each([
   { download: 'a later download', startDownload: returnToApp },
   { download: 'the first download', startDownload: signInAgain },
