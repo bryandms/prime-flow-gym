@@ -61,6 +61,13 @@ export async function holdRow(handleLabel: string) {
       await recordTouch({ eventName: 'topTouchEnd', pageY });
       await fireEvent(handle, 'responderRelease', currentEvent(pageY));
     },
+    /** The list asks for the touch to scroll. If the row gives it up, the drag ends there. */
+    async tryToScroll() {
+      const isGivenUp = await fireEvent(handle, 'responderTerminationRequest', currentEvent(pageY));
+      if (!isGivenUp) return;
+      await fireEvent(handle, 'responderTerminate', currentEvent(pageY));
+      throw new Error(`The scroll took the drag of ${handleLabel}.`);
+    },
     /** The system takes the touch, for example to show a call. */
     async interrupt() {
       await recordTouch({ eventName: 'topTouchCancel', pageY });

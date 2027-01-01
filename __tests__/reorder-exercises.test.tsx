@@ -276,6 +276,20 @@ it('moves nothing when the phone interrupts the drag', async () => {
   expect(exerciseNames()).toEqual(['Fondos', 'Press de banca', 'Aperturas']);
 });
 
+it('does not let the scroll take the drag', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
+
+  const { moveBy, tryToScroll, drop } = await holdRow('Mover Press de banca');
+  await moveBy(1);
+  await tryToScroll();
+  await moveBy(1);
+  await drop();
+  await wait(1);
+
+  expect(exerciseNames()).toEqual(['Aperturas', 'Fondos', 'Press de banca']);
+});
+
 it('does not move another exercise until the order is saved', async () => {
   await openApp();
   await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
