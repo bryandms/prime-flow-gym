@@ -99,6 +99,12 @@ type Numbering = { content: string; serverSeq: number };
 const numberings = new Map<ServerRow, Numbering>();
 let lastServerSeq = 0;
 
+/** How far the clock of the phone is ahead of the one of the server. */
+let phoneClockLead = 0;
+
+/** The date that each future one got the first time, like `gym.limited_dates`. */
+const limitedDates = new Map<string, string>();
+
 /** What each download returned, from oldest to newest. */
 let downloads: Changes[] = [];
 
@@ -115,6 +121,8 @@ export function startSupabaseServer() {
   serverWorkoutSets = [];
   serverWorkoutIncidents = [];
   numberings.clear();
+  phoneClockLead = 0;
+  limitedDates.clear();
   downloads = [];
   refreshTokens = ['refresh-token'];
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
@@ -167,13 +175,15 @@ function renewSession(request?: RequestInit) {
  * name or type. Workouts are only added, except their deletion and the corrections of their sets, where
  * the newest one wins.
  * Only finished workouts are accepted, and an incident only together with its exercise.
+ * A future date becomes the one of the server, and keeps it when it is sent again.
  */
 function receiveChanges(request?: RequestInit) {
   const headers = new Headers(request?.headers);
   if (!isAuthorized(headers)) return respond(401, { message: 'permission denied' });
   if (headers.get('Content-Profile') !== 'gym') throw new Error('Unexpected schema');
 
-  const { changes }: { changes: Changes } = JSON.parse(String(request?.body));
+  const { changes: sentChanges }: { changes: Changes } = JSON.parse(String(request?.body));
+  const changes = withLimitedDates(sentChanges);
   if (hasMissingParent(changes)) {
     return respond(409, { code: '23503', message: 'violates foreign key constraint' });
   }
@@ -228,6 +238,53 @@ function receiveChanges(request?: RequestInit) {
   saveNewestCorrections(changes.workout_sets);
   addMissingRows(serverWorkoutIncidents, newIncidents);
   return new Response(null, { status: 204 });
+}
+
+/**
+ * Only after `movePhoneClockAhead`. In the other tests both clocks are the same and hardly move, so the
+ * app dates quick edits some milliseconds later, which the real server already reached on arrival.
+ */
+function withLimitedDates(changes: Changes): Changes {
+  if (phoneClockLead === 0) return changes;
+  return {
+    ...changes,
+    routines: changes.routines.map(limitDates),
+    exercises: changes.exercises.map(limitDates),
+    routine_exercises: changes.routine_exercises.map(limitDates),
+    planned_sets: changes.planned_sets.map(limitDates),
+    workouts: changes.workouts.map(limitDates),
+    workout_sets: changes.workout_sets.map(limitDates),
+  };
+}
+
+function limitDates<Row extends ServerRow>(row: Row): Row {
+  const limitedColumns = ['updated_at', 'deleted_at', 'corrected_at'];
+  const values = Object.entries(row).map(([column, value]) => [
+    column,
+    limitedColumns.includes(column) && value ? limitDate(row.id, value) : value,
+  ]);
+  return Object.fromEntries(values);
+}
+
+function limitDate(rowId: string, sentDate: string) {
+  const sentDateOfRow = `${rowId} ${sentDate}`;
+  const firstGivenDate = limitedDates.get(sentDateOfRow);
+  if (firstGivenDate) return firstGivenDate;
+
+  const serverDate = readServerDate();
+  if (Date.parse(sentDate) <= Date.parse(serverDate)) return sentDate;
+  limitedDates.set(sentDateOfRow, serverDate);
+  return serverDate;
+}
+
+/** The right time, also when the clock of the phone is ahead. */
+export function readServerDate() {
+  return new Date(Date.now() - phoneClockLead).toISOString();
+}
+
+export function movePhoneClockAhead(milliseconds: number) {
+  jest.setSystemTime(Date.now() + milliseconds);
+  phoneClockLead += milliseconds;
 }
 
 /** Only a set to failure has none. */
