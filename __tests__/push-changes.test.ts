@@ -7,6 +7,10 @@ import {
   users,
 } from '../test-support/local-postgres';
 
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+
 const dates = {
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-01T00:00:00.000Z',
@@ -1860,6 +1864,67 @@ it('does not let a user read or add limited dates of another', async () => {
   expect(await runSql(readRows)).toEqual(ownerRows);
 });
 
+it.each([
+  {
+    row: 'routine',
+    table: 'routines',
+    savedRow: routine,
+    offlineEdit: { name: 'Rutina vieja' },
+    laterEdit: { name: 'Rutina nueva' },
+  },
+  {
+    row: 'technique',
+    table: 'exercises',
+    savedRow: exercise,
+    offlineEdit: { notes: 'Viejas' },
+    laterEdit: { notes: 'Nuevas' },
+  },
+  {
+    row: 'exercise of a routine',
+    table: 'routine_exercises',
+    savedRow: routineExercise,
+    offlineEdit: { position: 2, rest_seconds: 60 },
+    laterEdit: { position: 3, rest_seconds: 90 },
+  },
+  {
+    row: 'planned set',
+    table: 'planned_sets',
+    savedRow: firstSet,
+    offlineEdit: { reps: 8 },
+    laterEdit: { reps: 6 },
+  },
+  {
+    row: 'correction',
+    table: 'workout_sets',
+    savedRow: completedSet,
+    offlineEdit: { reps: 7 },
+    laterEdit: { reps: 9 },
+  },
+])(
+  'keeps a later edit over an offline one from a phone ahead ($row)',
+  async ({ table, savedRow, offlineEdit, laterEdit }) => {
+    const edit = (change: object, date: string) => ({
+      ...noChanges,
+      [table]: [
+        {
+          ...savedRow,
+          ...change,
+          updated_at: date,
+          ...(table === 'workout_sets' && { corrected_at: date }),
+        },
+      ],
+    });
+    await pushChanges(users.owner, changesWithWorkout);
+    await pushChanges(users.owner, edit(laterEdit, dateFromNow(-10 * MINUTE)));
+
+    await pushFromPhoneAhead(edit(offlineEdit, dateFromNow(-20 * MINUTE + HOUR)));
+
+    expect(await runSql(`SELECT * FROM gym.${table} WHERE id = '${savedRow.id}'`)).toEqual([
+      expect.objectContaining(laterEdit),
+    ]);
+  },
+);
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,
@@ -1918,8 +1983,21 @@ function correct(set: object, result: object, date: string) {
   return { ...set, ...result, updated_at: date, corrected_at: date };
 }
 
-function pushChanges(userId: string, batch: Changes) {
-  return runAsUser(userId, 'SELECT gym.push_changes_v11(changes => $1)', [JSON.stringify(batch)]);
+function pushChanges(userId: string, batch: Changes, phoneTime = dateFromNow(0)) {
+  return runAsUser(userId, 'SELECT gym.push_changes_v12(changes => $1, phone_time => $2)', [
+    JSON.stringify(batch),
+    phoneTime,
+  ]);
+}
+
+/** `delay` is how long the upload takes to arrive. */
+function pushFromPhoneAhead(batch: Changes, { clockLead = HOUR, delay = 0 } = {}) {
+  return pushChanges(users.owner, batch, dateFromNow(clockLead - delay));
+}
+
+/** With the clock of the server, which is the one of this computer. */
+function dateFromNow(milliseconds: number) {
+  return new Date(Date.now() + milliseconds).toISOString();
 }
 
 function pushRest(change: object) {
