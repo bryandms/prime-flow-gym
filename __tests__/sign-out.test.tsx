@@ -74,6 +74,22 @@ it('signs out only on this device', async () => {
   await waitFor(() => expect(listActiveSessions()).toEqual(['another device']));
 });
 
+it('keeps everything when the sign-out is cancelled', async () => {
+  await openAppWithSavedData();
+  const dataBeforeCancelling = readSavedData();
+
+  await press('Cerrar sesión');
+  await expectPanel(SIGN_OUT);
+  await press('Cancelar');
+  await wait(1);
+
+  expect(screen.queryByRole('header', { name: SIGN_OUT.title })).not.toBeOnTheScreen();
+  expect(screen.getByText('Rutina A')).toBeOnTheScreen();
+  expect(readSavedData()).toEqual(dataBeforeCancelling);
+  expect(listActiveSessions()).toEqual(['this device', 'another device']);
+  expect(getItem('session')).not.toBeNull();
+});
+
 /** One row in each table of the backup. */
 async function openAppWithSavedData() {
   const dates = { created_at: savedDate, updated_at: savedDate };
