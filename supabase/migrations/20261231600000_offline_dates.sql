@@ -1,4 +1,5 @@
--- How far ahead the clock of the phone was when it sent the date. Null in the dates that came without it.
+-- How far ahead the clock of the phone was when it sent the date. Null if it is not known: the date came
+-- without it, or the clock was moved back before the upload.
 alter table gym.limited_dates add column clock_lead interval;
 
 -- The right date of a changed row, which is in the column date_name, from a phone whose clock is ahead by
@@ -25,6 +26,12 @@ begin
   end if;
   if date_sent is null or phone_lead <= interval '0' then
     return date_sent;
+  end if;
+
+  -- The phone cannot date an edit after the time at which it sends it, so its clock was moved back in
+  -- between. Its lead says nothing about this date, which is limited and never orders others.
+  if date_sent - phone_lead > now() then
+    phone_lead = null;
   end if;
 
   -- A slow upload gives later dates, so the edits of a phone keep the order in which it made them. A

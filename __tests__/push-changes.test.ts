@@ -2027,6 +2027,20 @@ it('gives the same date to an edit sent again', async () => {
   expect(await readReps()).toBe(6);
 });
 
+it.each([{ clockLead: 2 * SECOND }, { clockLead: 5 * MINUTE }])(
+  'keeps the next edit after the clock is moved back before the upload ($clockLead ms ahead)',
+  async ({ clockLead }) => {
+    await pushChanges(users.owner, changes);
+    await pushFromPhoneAhead(editSet(8, dateFromNow(HOUR)), { clockLead });
+    await runSql('SELECT pg_sleep(0.01)');
+
+    // The phone already downloaded the right date of the first edit, so it uses its new clock.
+    await pushFromPhoneAhead(editSet(6, dateFromNow(clockLead)), { clockLead });
+
+    expect(await readReps()).toBe(6);
+  },
+);
+
 it('does not correct a clock less than a minute ahead', async () => {
   await pushChanges(users.owner, changes);
   await pushChanges(users.owner, editSet(6, dateFromNow(-20 * MINUTE)));
