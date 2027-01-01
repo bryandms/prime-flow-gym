@@ -1,11 +1,11 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
-import { dragRow } from '../test-support/drag';
+import { dragRow, holdRow } from '../test-support/drag';
 import { startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import { listUploads, startSupabaseServer } from '../test-support/supabase-server';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -46,6 +46,23 @@ it('moves an exercise with the actions of TalkBack', async () => {
 
   await reopenRoutine();
   expect(exerciseNames()).toEqual(['Aperturas', 'Fondos', 'Press de banca']);
+});
+
+it('saves nothing when an exercise is dropped in its own place', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
+  const savedRows = readFromDatabase('SELECT * FROM routine_exercises ORDER BY id');
+  const uploadCount = listUploads().length;
+
+  const { moveBy, drop } = await holdRow('Mover Aperturas');
+  await moveBy(1);
+  await moveBy(-1);
+  await drop();
+  await wait(1);
+
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos']);
+  expect(readFromDatabase('SELECT * FROM routine_exercises ORDER BY id')).toEqual(savedRows);
+  expect(listUploads()).toHaveLength(uploadCount);
 });
 
 async function openApp() {
