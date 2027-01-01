@@ -21,7 +21,8 @@ create policy "Add own limited dates" on gym.limited_dates
   for insert to authenticated
   with check ((select auth.uid()) = user_id);
 
--- The date for a row of a user: the one sent, or the time of the server if it is in the future.
+-- The date for a row of a user: the one sent, or the time of the server if it is in the future. A date
+-- that was in the future the first time keeps the one it got, also when it has already passed.
 create function gym.limit_date(owner_id uuid, changed_row_id uuid, date_sent timestamptz)
 returns timestamptz
 language plpgsql
@@ -30,15 +31,14 @@ as $$
 declare
   first_given_date timestamptz;
 begin
-  if date_sent is null or date_sent <= now() then
-    return date_sent;
-  end if;
-
   select given_date into first_given_date
   from gym.limited_dates
   where user_id = owner_id and row_id = changed_row_id and sent_date = date_sent;
   if found then
     return first_given_date;
+  end if;
+  if date_sent is null or date_sent <= now() then
+    return date_sent;
   end if;
 
   insert into gym.limited_dates (user_id, row_id, sent_date, given_date)

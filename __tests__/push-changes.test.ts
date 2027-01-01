@@ -1785,6 +1785,26 @@ it.each([
   },
 );
 
+it('keeps it also when the future date has already passed', async () => {
+  await pushChanges(users.owner, changes);
+  const [{ date }] = await runSql("SELECT now() + interval '1 second' AS date");
+  const changeFromPhoneAhead = {
+    ...noChanges,
+    planned_sets: [{ ...firstSet, reps: 8, updated_at: (date as Date).toISOString() }],
+  };
+  await pushChanges(users.owner, changeFromPhoneAhead);
+  await pushChanges(users.owner, {
+    ...noChanges,
+    planned_sets: [{ ...firstSet, reps: 6, updated_at: await readLaterDate() }],
+  });
+  await runSql('SELECT pg_sleep(1.1)');
+
+  await pushChanges(users.owner, changeFromPhoneAhead);
+
+  const readReps = `SELECT reps FROM gym.planned_sets WHERE id = '${firstSet.id}'`;
+  expect(await runSql(readReps)).toEqual([{ reps: 6 }]);
+});
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,
