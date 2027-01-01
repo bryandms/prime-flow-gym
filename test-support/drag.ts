@@ -61,6 +61,11 @@ export async function holdRow(handleLabel: string) {
       await recordTouch({ eventName: 'topTouchEnd', pageY });
       await fireEvent(handle, 'responderRelease', currentEvent(pageY));
     },
+    /** The system takes the touch, for example to show a call. */
+    async interrupt() {
+      await recordTouch({ eventName: 'topTouchCancel', pageY });
+      await fireEvent(handle, 'responderTerminate', currentEvent(pageY));
+    },
   };
 }
 
@@ -77,7 +82,7 @@ type TouchChange = { eventName: string; pageY: number };
 async function recordTouch({ eventName, pageY }: TouchChange) {
   await act(async () => jest.advanceTimersByTimeAsync(16));
   const touch = createTouch(pageY);
-  const touches = eventName === 'topTouchEnd' ? [] : [touch];
+  const touches = ['topTouchEnd', 'topTouchCancel'].includes(eventName) ? [] : [touch];
   touchStore.recordTouchTrack(eventName, { touches, changedTouches: [touch] });
 }
 

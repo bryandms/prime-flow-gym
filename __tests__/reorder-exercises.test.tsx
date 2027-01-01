@@ -258,6 +258,22 @@ it('does not interrupt a drag when a download arrives', async () => {
   expect(serverOrder()).toEqual(['Remo', 'Aperturas', 'Fondos', 'Press de banca']);
 });
 
+it('moves nothing when the phone interrupts the drag', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
+
+  const { moveBy, interrupt } = await holdRow('Mover Press de banca');
+  await moveBy(2);
+  await interrupt();
+  await wait(1);
+
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos']);
+  expect(rowStyle('Press de banca')).not.toHaveProperty('transform');
+  moveElsewhere(['Fondos', 'Press de banca', 'Aperturas']);
+  await returnToApp();
+  expect(exerciseNames()).toEqual(['Fondos', 'Press de banca', 'Aperturas']);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
