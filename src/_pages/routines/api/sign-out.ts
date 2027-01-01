@@ -6,6 +6,7 @@ import { runInTransaction } from '@/shared/database';
 import {
   backUpChanges,
   deleteSyncedData,
+  forgetBackupFailure,
   hasPendingChanges,
   interruptTransfers,
 } from '@/shared/sync';
@@ -40,6 +41,7 @@ export async function signOut(
     });
     if (obstacle) return obstacle;
 
+    forgetBackupFailure(database);
     updateRestAlert(database);
     await endSession();
     return null;

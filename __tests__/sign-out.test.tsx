@@ -9,6 +9,7 @@ import {
 } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
+  holdQueries,
   readFromDatabase,
   runOnDatabase,
   startWithEmptyDatabase,
@@ -21,6 +22,7 @@ import {
   holdDeletions,
   startSignedIn,
   startWithExpiredSession,
+  startWithRejectedSession,
 } from '../test-support/secure-store';
 import {
   account,
@@ -58,6 +60,9 @@ const WORKOUT_IN_PROGRESS = {
   title: 'Tienes un entrenamiento en curso',
   message: 'Finalízalo o descártalo antes de cerrar sesión.',
 };
+
+const DATA_STILL_HERE =
+  'Tus datos siguen en este teléfono, con cambios sin sincronizar. Entra para subirlos o para cerrar sesión.';
 
 const SIGN_OUT_ERROR = 'No se pudo cerrar la sesión. Inténtalo de nuevo.';
 
@@ -297,6 +302,69 @@ it('warns after trying to upload when the phone does not know that it has no int
   await expectPanel(LOST_CHANGES);
   expect(listUploads()).toHaveLength(previousUploads + 1);
   expect(listFilledTables()).toContain('outbox');
+});
+
+it('says that the data is still on the phone when the session is refused while signing out', async () => {
+  await openAppWithSavedData();
+  const recoverConnection = loseConnection();
+  await createRoutine('Rutina B');
+  recoverConnection();
+  startWithRejectedSession();
+
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+  await expectSignedOut();
+  await wait(30);
+
+  expect(screen.getByText(DATA_STILL_HERE)).toBeOnTheScreen();
+  expect(readFromDatabase('SELECT name FROM routines ORDER BY name')).toEqual([
+    { name: 'Rutina A' },
+    { name: 'Rutina B' },
+  ]);
+
+  await signIn();
+  expect(await screen.findByText('Rutina B')).toBeOnTheScreen();
+  await waitFor(() =>
+    expect(serverRoutines.map(({ name }) => name)).toEqual(['Rutina A', 'Rutina B']),
+  );
+});
+
+it('does not say that the data is still on the phone after a normal sign-out', async () => {
+  await openAppWithSavedData();
+  const resumeUploads = await createRoutineOffline('Rutina B');
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+  await act(async () => resumeUploads());
+
+  await expectSignedOut();
+  await wait(1);
+
+  expect(screen.queryByText(DATA_STILL_HERE)).not.toBeOnTheScreen();
+});
+
+it('stops saying that the data is still on the phone when it is deleted later', async () => {
+  await openAppWithSavedData();
+  const recoverConnection = loseConnection();
+  await createRoutine('Rutina B');
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+  await expectPanel(LOST_CHANGES);
+  recoverConnection();
+  startWithRejectedSession();
+  const renewal = holdNextRenewal();
+  await act(async () => leaveAndReturnToApp());
+
+  // The session is refused during the deletion, so the sign-in screen opens before it ends.
+  const resumeDeletion = holdQueries('DELETE FROM workout_incidents');
+  await press('Cerrar sesión y perder cambios');
+  await act(async () => renewal.answer());
+  expect(await screen.findByText(DATA_STILL_HERE)).toBeOnTheScreen();
+  await act(async () => resumeDeletion());
+  await wait(1);
+
+  await expectSignedOut();
+  expect(listFilledTables()).toEqual([]);
+  expect(screen.queryByText(DATA_STILL_HERE)).not.toBeOnTheScreen();
 });
 
 it.each([
