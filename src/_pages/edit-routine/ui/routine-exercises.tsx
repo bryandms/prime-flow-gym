@@ -7,6 +7,7 @@ import { Button, LoadError, spacing } from '@/shared/ui';
 import type { useExercises } from '../model/use-exercises';
 import { useExerciseOrder } from '../model/use-exercise-order';
 import { findShift, useRowDrag } from '../model/use-row-drag';
+import { DragHandle } from './drag-handle';
 import { ExerciseRow } from './exercise-row';
 
 type RoutineExercisesProps = ReturnType<typeof useExercises> & { routineId: string };
@@ -39,6 +40,16 @@ export function RoutineExercises({
                 dragOffset: drag.index === index ? offset : null,
               }
             }
+            handle={
+              <DragHandle
+                exercise={exercise}
+                isFirst={index === 0}
+                isLast={index === exercises.length - 1}
+                onMove={moveRow}
+                onDrop={dropRow}
+                onStep={(step) => moveTo(exercise.id, index + step)}
+              />
+            }
             onPress={() =>
               router.push({
                 pathname: '/routines/[id]/exercises/[routineExerciseId]',
@@ -46,8 +57,6 @@ export function RoutineExercises({
               })
             }
             onMeasure={(layout) => measureRow(exercise.id, layout)}
-            onMove={moveRow}
-            onDrop={dropRow}
           />
         ))}
       </View>

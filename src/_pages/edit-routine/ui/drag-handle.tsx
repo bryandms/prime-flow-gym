@@ -4,15 +4,30 @@ import { PanResponder, StyleSheet, View } from 'react-native';
 
 import { colors, spacing } from '@/shared/ui';
 
+import type { RoutineExercise } from '../api/list-exercises';
+
 type DragHandleProps = {
-  id: string;
-  label: string;
+  exercise: RoutineExercise;
+  isFirst: boolean;
+  isLast: boolean;
   /** They cannot change during a drag, or it would forget where it started. */
   onMove: (id: string, distance: number) => void;
   onDrop: (id: string, distance: number) => void;
+  /** For TalkBack, which cannot drag: one place up or down. */
+  onStep: (step: -1 | 1) => void;
 };
 
-export function DragHandle({ id, label, onMove, onDrop }: DragHandleProps) {
+const MOVE_UP = { name: 'moveUp', label: 'Subir' };
+const MOVE_DOWN = { name: 'moveDown', label: 'Bajar' };
+
+export function DragHandle({
+  exercise: { id, name },
+  isFirst,
+  isLast,
+  onMove,
+  onDrop,
+  onStep,
+}: DragHandleProps) {
   const { panHandlers } = useMemo(
     () =>
       PanResponder.create({
@@ -25,7 +40,16 @@ export function DragHandle({ id, label, onMove, onDrop }: DragHandleProps) {
   );
 
   return (
-    <View accessible accessibilityLabel={label} style={styles.handle} {...panHandlers}>
+    <View
+      accessible
+      accessibilityLabel={`Mover ${name}`}
+      accessibilityActions={[...(isFirst ? [] : [MOVE_UP]), ...(isLast ? [] : [MOVE_DOWN])]}
+      onAccessibilityAction={({ nativeEvent }) =>
+        onStep(nativeEvent.actionName === MOVE_UP.name ? -1 : 1)
+      }
+      style={styles.handle}
+      {...panHandlers}
+    >
       <Lucide color={colors.mutedText} name="equal" size={20} />
     </View>
   );

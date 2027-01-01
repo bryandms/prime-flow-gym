@@ -32,6 +32,22 @@ it('moves an exercise up and down, also after reopening the app', async () => {
   expect(exerciseNames()).toEqual(['Remo', 'Aperturas', 'Fondos', 'Press de banca']);
 });
 
+it('moves an exercise with the actions of TalkBack', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
+  expect(listActions('Press de banca')).toEqual(['Bajar']);
+  expect(listActions('Aperturas')).toEqual(['Subir', 'Bajar']);
+  expect(listActions('Fondos')).toEqual(['Subir']);
+
+  await chooseAction('Press de banca', 'Bajar');
+  expect(exerciseNames()).toEqual(['Aperturas', 'Press de banca', 'Fondos']);
+  await chooseAction('Fondos', 'Subir');
+  expect(exerciseNames()).toEqual(['Aperturas', 'Fondos', 'Press de banca']);
+
+  await reopenRoutine();
+  expect(exerciseNames()).toEqual(['Aperturas', 'Fondos', 'Press de banca']);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -66,6 +82,23 @@ async function createExercise(name: string) {
   await fireEvent.changeText(screen.getByLabelText('Repeticiones, serie 1'), '12');
   await press('Listo');
   await screen.findByRole('header', { name: 'Editar rutina' });
+}
+
+/** What TalkBack offers on the handle of that exercise. */
+function listActions(exerciseName: string) {
+  return findActions(exerciseName).map(({ label }) => label);
+}
+
+async function chooseAction(exerciseName: string, label: string) {
+  const action = findActions(exerciseName).find((candidate) => candidate.label === label)!;
+  await fireEvent(screen.getByLabelText(`Mover ${exerciseName}`), 'accessibilityAction', {
+    nativeEvent: { actionName: action.name },
+  });
+  await wait(1);
+}
+
+function findActions(exerciseName: string): { name: string; label: string }[] {
+  return screen.getByLabelText(`Mover ${exerciseName}`).props.accessibilityActions ?? [];
 }
 
 /** From top to bottom. */

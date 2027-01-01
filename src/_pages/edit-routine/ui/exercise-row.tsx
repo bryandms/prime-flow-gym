@@ -1,5 +1,5 @@
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import {
   Animated,
   Pressable,
@@ -13,7 +13,6 @@ import {
 import { colors, fonts, fontSizes, opacities, radii, spacing } from '@/shared/ui';
 
 import type { RoutineExercise } from '../api/list-exercises';
-import { DragHandle } from './drag-handle';
 
 const SHIFT_TIME = 150;
 
@@ -21,19 +20,17 @@ type ExerciseRowProps = {
   exercise: RoutineExercise;
   /** While one of the rows is dragged: how this one moves, or null if none is. */
   movement: { shift: number; dragOffset: Animated.Value | null } | null;
+  handle: ReactNode;
   onPress: () => void;
   onMeasure: (layout: LayoutRectangle) => void;
-  onMove: (id: string, distance: number) => void;
-  onDrop: (id: string, distance: number) => void;
 };
 
 export function ExerciseRow({
-  exercise: { id, name, setCount },
+  exercise: { name, setCount },
   movement,
+  handle,
   onPress,
   onMeasure,
-  onMove,
-  onDrop,
 }: ExerciseRowProps) {
   const setCountLabel = setCount === 1 ? '1 serie' : `${setCount} series`;
   const shiftOffset = useShiftOffset(movement?.shift ?? 0);
@@ -49,7 +46,7 @@ export function ExerciseRow({
         isDragged && styles.dragged,
       ]}
     >
-      <DragHandle id={id} label={`Mover ${name}`} onMove={onMove} onDrop={onDrop} />
+      {handle}
       <Pressable
         accessibilityLabel={`${name}, ${setCountLabel}`}
         accessibilityRole="button"
