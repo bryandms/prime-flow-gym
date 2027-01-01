@@ -2,14 +2,21 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { startInForeground } from '../test-support/app-state';
 import { dragRow, holdRow } from '../test-support/drag';
-import { startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
   readFromDatabase,
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import { startSignedIn } from '../test-support/secure-store';
-import { listUploads, startSupabaseServer } from '../test-support/supabase-server';
+import {
+  lastUpload,
+  listUploads,
+  loseConnection,
+  serverExercises,
+  serverRoutineExercises,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 const ORDER_ERROR = 'No se pudo cambiar el orden. Inténtalo de nuevo.';
 
@@ -189,8 +196,39 @@ it('starts a workout in the new order, without changing the one in progress or t
   expect(await pastExerciseNames(1)).toEqual(firstOrder);
 });
 
+it('uploads an order changed offline when the connection returns', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos', 'Remo']);
+  expect(serverOrder()).toEqual(['Press de banca', 'Aperturas', 'Fondos', 'Remo']);
+  const recoverConnection = await goOffline();
+
+  await dragRow('Mover Fondos', -1);
+  await wait(1);
+  await reopenRoutine();
+  expect(exerciseNames()).toEqual(['Press de banca', 'Fondos', 'Aperturas', 'Remo']);
+  expect(serverOrder()).toEqual(['Press de banca', 'Aperturas', 'Fondos', 'Remo']);
+
+  await recoverConnection();
+  expect(serverOrder()).toEqual(['Press de banca', 'Fondos', 'Aperturas', 'Remo']);
+  expect(lastUpload().routine_exercises).toHaveLength(2);
+  expect(lastUpload().planned_sets).toEqual([]);
+  expect(readFromDatabase('SELECT * FROM outbox')).toEqual([]);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
+}
+
+/** Returns how to recover the connection. */
+async function goOffline() {
+  const recoverRequests = loseConnection();
+  await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+    await wait(1);
+  };
 }
 
 async function reopenRoutine() {
@@ -277,6 +315,14 @@ async function pastExerciseNames(index: number) {
   return screen
     .getAllByRole('button', { name: /^Corregir / })
     .map(({ props }) => props.accessibilityLabel.replace('Corregir ', ''));
+}
+
+/** The names of the exercises in the backup of the routine, in their order. */
+function serverOrder() {
+  return serverRoutineExercises
+    .filter((routineExercise) => !routineExercise.deleted_at)
+    .sort((first, second) => first.position - second.position)
+    .map(({ exercise_id: id }) => serverExercises.find((exercise) => exercise.id === id)!.name);
 }
 
 /** Lets a save end, and also the time when the buttons ignore presses after it. */
