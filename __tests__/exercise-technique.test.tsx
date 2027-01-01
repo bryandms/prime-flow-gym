@@ -52,6 +52,42 @@ it('creates an exercise without them', async () => {
   expect(shownTechnique()).toEqual(['', '', '']);
 });
 
+it('rejects a video that is not a web link', async () => {
+  const errorMessage = 'Escribe un enlace que empiece por https://.';
+  await openApp();
+  await createRoutine('Rutina A');
+  await openNewExercise();
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Press de banca');
+
+  const invalidLinks = [
+    'youtu.be/press-de-banca',
+    'Mira esto: https://youtu.be/press-de-banca',
+    'https://youtu.be/press de banca',
+    'https://',
+    'javascript:alert(1)',
+    'file:///sdcard/video.mp4',
+    'intent://video#Intent;end',
+  ];
+  for (const invalidLink of invalidLinks) {
+    await writeTechnique({ videoLink: invalidLink });
+    await press('Continuar');
+    expect([invalidLink, screen.queryByText(errorMessage)]).toEqual([
+      invalidLink,
+      expect.anything(),
+    ]);
+    expect(screen.getByRole('header', { name: 'Nuevo ejercicio' })).toBeOnTheScreen();
+    await writeTechnique({ videoLink: '' });
+    expect(screen.queryByText(errorMessage)).not.toBeOnTheScreen();
+  }
+
+  await writeTechnique({ videoLink: 'HTTP://example.com/video' });
+  await press('Continuar');
+  await saveOnlySet('Press de banca');
+  expect(readFromDatabase('SELECT video_url FROM exercises')).toEqual([
+    { video_url: 'HTTP://example.com/video' },
+  ]);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }

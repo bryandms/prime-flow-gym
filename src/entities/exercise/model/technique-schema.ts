@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** The same that Supabase accepts, so a saved link can always be uploaded and opened. */
+const WEB_LINK = /^https?:\/\/\S+$/i;
+
 /** What the fields have, as text. */
 export type TechniqueInput = z.input<typeof techniqueSchema>;
 
@@ -8,7 +11,14 @@ export type Technique = z.output<typeof techniqueSchema>;
 
 export const techniqueSchema = z.object({
   instructions: z.string().trim().transform(emptyToNull),
-  videoUrl: z.string().trim().transform(emptyToNull),
+  videoUrl: z
+    .string()
+    .trim()
+    .refine(
+      (link) => link === '' || WEB_LINK.test(link),
+      'Escribe un enlace que empiece por https://.',
+    )
+    .transform(emptyToNull),
   notes: z.string().trim().transform(emptyToNull),
 });
 

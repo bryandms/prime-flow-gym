@@ -15,6 +15,7 @@ export function TechniqueFields() {
     <>
       <TextField
         label="Instrucciones (opcional)"
+        errorMessage={instructions.fieldState.error?.message}
         multiline
         onBlur={instructions.field.onBlur}
         onChangeText={instructions.field.onChange}
@@ -22,6 +23,7 @@ export function TechniqueFields() {
       />
       <TextField
         label="Enlace del video (opcional)"
+        errorMessage={videoUrl.fieldState.error?.message}
         autoCapitalize="none"
         autoCorrect={false}
         hasBodyText
@@ -32,6 +34,7 @@ export function TechniqueFields() {
       />
       <TextField
         label="Notas (opcional)"
+        errorMessage={notes.fieldState.error?.message}
         multiline
         onBlur={notes.field.onBlur}
         onChangeText={notes.field.onChange}
