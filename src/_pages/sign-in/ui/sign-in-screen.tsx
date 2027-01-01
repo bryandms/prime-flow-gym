@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
+  Image,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -13,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import logo from '@/assets/logo.png';
 import { getSupabaseClient } from '@/shared/auth';
 import { forgetRecovery, useHasPendingChanges } from '@/shared/sync';
 import {
@@ -28,7 +30,6 @@ import {
 
 import { credentialsSchema, type Credentials } from '../model/credentials-schema';
 import { signInErrorMessage } from '../model/sign-in-error-message';
-import { LoadedBar } from './loaded-bar';
 
 export function SignInScreen() {
   const database = useSQLiteContext();
@@ -67,7 +68,7 @@ export function SignInScreen() {
             keyboardShouldPersistTaps="handled"
             style={styles.scroll}
           >
-            <LoadedBar />
+            <Image aria-hidden source={logo} style={styles.logo} testID="logo" />
             <View style={styles.heading}>
               <Text accessibilityRole="header" style={styles.title}>
                 PrimeFlow Gym
@@ -180,7 +181,11 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: spacing.extraSmall,
-    paddingTop: 88,
+    paddingTop: 64,
+  },
+  logo: {
+    width: 96,
+    height: 96,
   },
   heading: {
     gap: spacing.small,

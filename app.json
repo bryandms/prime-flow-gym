@@ -7,8 +7,14 @@
     "platforms": ["android", "ios"],
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
     "android": {
       "package": "com.primeflow.gym",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#17191c"
+      },
       "permissions": ["android.permission.USE_EXACT_ALARM"],
       "blockedPermissions": [
         "android.permission.READ_APP_BADGE",
@@ -40,7 +46,16 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#17191c"
+          "backgroundColor": "#17191c",
+          "image": "./assets/logo.png",
+          "imageWidth": 120
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#ff7a1a"
         }
       ],
       "expo-sqlite",
