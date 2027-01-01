@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
 import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
@@ -36,6 +36,20 @@ it('creates an exercise with instructions, notes and video', async () => {
   await reopenApp();
   await openTechnique('Rutina A', 'Press de banca');
   expect(shownTechnique()).toEqual([INSTRUCTIONS, VIDEO_LINK, NOTES]);
+});
+
+it('creates an exercise without them', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+
+  await createExercise('Press de banca', { instructions: ' \n ', videoLink: '  ' });
+
+  expect(readFromDatabase('SELECT name, instructions, video_url, notes FROM exercises')).toEqual([
+    { name: 'Press de banca', instructions: null, video_url: null, notes: null },
+  ]);
+  await press('Volver');
+  await openTechnique('Rutina A', 'Press de banca');
+  expect(shownTechnique()).toEqual(['', '', '']);
 });
 
 async function openApp() {
