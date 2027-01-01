@@ -5,6 +5,7 @@ import { Linking } from 'react-native';
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
+  holdQueries,
   readFromDatabase,
   runOnDatabase,
   startWithEmptyDatabase,
@@ -248,8 +249,7 @@ it('opens the video, and says when it cannot', async () => {
   await press('Video');
   expect(screen.queryByText(errorMessage)).not.toBeOnTheScreen();
   expect(jest.mocked(Linking.openURL).mock.calls).toEqual([[VIDEO_LINK], [VIDEO_LINK]]);
-  await act(async () => leaveAndReturnToApp());
-  await wait(1);
+  await returnToApp();
   expect(repsInput()).toHaveDisplayValue('9');
 });
 
@@ -344,8 +344,7 @@ it('backs up and recovers them on another device', async () => {
   await reopenApp();
   await wait(1);
   changeElsewhere({ instructions: 'Codos a 45 grados', video_url: null });
-  await act(async () => leaveAndReturnToApp());
-  await wait(1);
+  await returnToApp();
   await openTechnique('Rutina A', 'Press de banca');
   expect(shownTechnique()).toEqual(['Codos a 45 grados', '', NOTES]);
 });
@@ -356,8 +355,7 @@ it('keeps the newest change when two devices change them', async () => {
   await createExercise('Press de banca', { instructions: INSTRUCTIONS });
   await press('Volver');
   // Downloads its own changes, so the next download does not bring them again.
-  await act(async () => leaveAndReturnToApp());
-  await wait(1);
+  await returnToApp();
 
   const recoverConnection = await goOffline();
   await changeNotes('Cambio anterior');
@@ -379,6 +377,39 @@ it('keeps the newest change when two devices change them', async () => {
   expect(serverExercises[0].notes).toBe('Cambio posterior de este teléfono');
 });
 
+it('keeps what the user is writing when a download arrives', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', { instructions: INSTRUCTIONS, notes: NOTES });
+  await press('Volver');
+  await openTechnique('Rutina A', 'Press de banca');
+  await writeTechnique({ notes: 'Banco en la posición 4' });
+
+  changeElsewhere({
+    instructions: 'Codos a 45 grados',
+    video_url: VIDEO_LINK,
+    notes: 'Banco en la posición 5',
+  });
+  await returnToApp();
+  expect(shownTechnique()).toEqual(['Codos a 45 grados', VIDEO_LINK, 'Banco en la posición 4']);
+
+  // This one is saved on the phone, but the screen does not show it before the user saves.
+  const showDownload = holdQueries('AS videoUrl');
+  changeElsewhere({ instructions: 'Codos a 60 grados' });
+  await returnToApp();
+  expect(shownTechnique()[0]).toBe('Codos a 45 grados');
+  await press('Guardar');
+  showDownload();
+  await wait(1);
+  expect(serverExercises).toEqual([
+    expect.objectContaining({
+      instructions: 'Codos a 60 grados',
+      video_url: VIDEO_LINK,
+      notes: 'Banco en la posición 4',
+    }),
+  ]);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -386,6 +417,12 @@ async function openApp() {
 async function reopenApp() {
   await screen.unmount();
   await openApp();
+}
+
+/** Also waits until the download ends. */
+async function returnToApp() {
+  await act(async () => leaveAndReturnToApp());
+  await wait(1);
 }
 
 /** Returns how to recover the connection. */

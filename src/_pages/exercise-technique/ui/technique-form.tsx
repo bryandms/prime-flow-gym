@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -23,12 +24,23 @@ export function TechniqueForm({ technique }: { technique: SavedTechnique }) {
     defaultValues: toTechniqueInput(technique),
   });
   const { errors, isSubmitting, isSubmitSuccessful } = form.formState;
+  const { reset } = form;
   const isSaving = isSubmitting || isSubmitSuccessful;
   const disablePrevention = usePreventRemove(isSubmitting, () => {});
 
+  // It changes when a download ends. What is being saved was already read, so it waits.
+  useEffect(() => {
+    if (isSaving) return;
+    reset(toTechniqueInput(technique), {
+      keepDirtyValues: true,
+      keepErrors: true,
+      keepIsSubmitted: true,
+    });
+  }, [technique, isSaving, reset]);
+
   async function saveAndReturn(edited: Technique) {
     try {
-      await saveTechnique(database, { ...edited, exerciseId: technique.exerciseId });
+      await saveTechnique(database, { loaded: technique, edited });
     } catch {
       form.setError('root', { message: 'No se pudo guardar la técnica. Inténtalo de nuevo.' });
       return;
