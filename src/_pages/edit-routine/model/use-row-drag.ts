@@ -5,13 +5,18 @@ import { findDropIndex, type RowLayout } from './find-drop-index';
 
 type Drag = { index: number; dropIndex: number; rowHeight: number };
 
-type RowDragOptions = { ids: string[]; onDrop: (id: string, dropIndex: number) => void };
+type RowDragOptions = {
+  ids: string[];
+  onGrab: () => void;
+  onDrop: (id: string, dropIndex: number) => void;
+  onCancel: () => void;
+};
 
 /**
- * Moves the dragged row with the finger, and the rows it passes to the place it leaves. `ids` and
- * `onDrop` cannot change during a drag.
+ * Moves the dragged row with the finger, and the rows it passes to the place it leaves. The options
+ * cannot change during a drag.
  */
-export function useRowDrag({ ids, onDrop }: RowDragOptions) {
+export function useRowDrag({ ids, onGrab, onDrop, onCancel }: RowDragOptions) {
   const [layouts] = useState(() => new Map<string, RowLayout>());
   const [drag, setDrag] = useState<Drag | null>(null);
   const offset = useAnimatedValue(0);
@@ -36,18 +41,43 @@ export function useRowDrag({ ids, onDrop }: RowDragOptions) {
     [findDrag, offset],
   );
 
+  const grabRow = useCallback(
+    (id: string) => {
+      onGrab();
+      moveRow(id, 0);
+    },
+    [moveRow, onGrab],
+  );
+
+  const cancelDrag = useCallback(() => {
+    setDrag(null);
+    onCancel();
+  }, [onCancel]);
+
   const dropRow = useCallback(
     (id: string, distance: number) => {
       const finalDrag = findDrag(id, distance);
+      if (!finalDrag) {
+        cancelDrag();
+        return;
+      }
       setDrag(null);
-      if (finalDrag) onDrop(id, finalDrag.dropIndex);
+      onDrop(id, finalDrag.dropIndex);
     },
-    [findDrag, onDrop],
+    [findDrag, cancelDrag, onDrop],
   );
 
   const measureRow = (id: string, layout: RowLayout) => layouts.set(id, layout);
 
-  return { drag, offset, measureRow, moveRow, dropRow };
+  return {
+    drag,
+    offset,
+    measureRow,
+    onGrab: grabRow,
+    onMove: moveRow,
+    onDrop: dropRow,
+    onCancel: cancelDrag,
+  };
 }
 
 /** How far a row moves aside for the dragged one. */

@@ -19,13 +19,18 @@ export function RoutineExercises({
   loadExercises,
 }: RoutineExercisesProps) {
   const router = useRouter();
-  const { exercises, hasFailed, moveTo } = useExerciseOrder({
+  const { exercises, hasFailed, holdOrder, releaseOrder, moveTo } = useExerciseOrder({
     routineId,
     savedExercises,
     loadExercises,
   });
   const ids = useMemo(() => exercises.map(({ id }) => id), [exercises]);
-  const { drag, offset, measureRow, moveRow, dropRow } = useRowDrag({ ids, onDrop: moveTo });
+  const { drag, offset, measureRow, ...dragActions } = useRowDrag({
+    ids,
+    onGrab: holdOrder,
+    onDrop: moveTo,
+    onCancel: releaseOrder,
+  });
 
   if (hasLoadError) {
     return <LoadError message="No se pudieron cargar los ejercicios." onRetry={loadExercises} />;
@@ -50,8 +55,7 @@ export function RoutineExercises({
                   exercise={exercise}
                   isFirst={index === 0}
                   isLast={index === exercises.length - 1}
-                  onMove={moveRow}
-                  onDrop={dropRow}
+                  {...dragActions}
                   onStep={(step) => moveTo(exercise.id, index + step)}
                 />
               )

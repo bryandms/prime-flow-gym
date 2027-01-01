@@ -1,4 +1,7 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { StyleSheet } from 'react-native';
+
+import { colors } from '@/shared/ui';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
 import { dragRow, holdRow } from '../test-support/drag';
@@ -230,6 +233,31 @@ it('shows the order of another device', async () => {
   expect(workoutExerciseNames()).toEqual(['Fondos', 'Press de banca', 'Aperturas']);
 });
 
+it('does not interrupt a drag when a download arrives', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos', 'Remo']);
+  await returnToApp();
+
+  const { moveBy, drop } = await holdRow('Mover Press de banca');
+  await moveBy(1);
+  moveElsewhere(['Remo', 'Press de banca', 'Aperturas', 'Fondos']);
+  await returnToApp();
+  expect(exerciseNames()).toEqual(['Press de banca', 'Aperturas', 'Fondos', 'Remo']);
+  expect(rowStyle('Press de banca')).toMatchObject({
+    backgroundColor: colors.raisedSurface,
+    transform: [{ translateY: 64 }],
+  });
+  expect(rowStyle('Aperturas').transform).toEqual([{ translateY: -64 }]);
+
+  await moveBy(1);
+  await drop();
+  await wait(1);
+
+  // Below the same one as on the screen, in the order that arrived.
+  expect(exerciseNames()).toEqual(['Remo', 'Aperturas', 'Fondos', 'Press de banca']);
+  expect(serverOrder()).toEqual(['Remo', 'Aperturas', 'Fondos', 'Press de banca']);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -336,6 +364,11 @@ async function pastExerciseNames(index: number) {
   return screen
     .getAllByRole('button', { name: /^Corregir / })
     .map(({ props }) => props.accessibilityLabel.replace('Corregir ', ''));
+}
+
+/** The style of the whole row, which moves and is raised with its handle. */
+function rowStyle(exerciseName: string) {
+  return StyleSheet.flatten(screen.getByLabelText(`Mover ${exerciseName}`).parent!.props.style);
 }
 
 /** The names of the exercises in the backup of the routine, in their order. */

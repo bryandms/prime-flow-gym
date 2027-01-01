@@ -16,19 +16,25 @@ export function useExerciseOrder({
   loadExercises,
 }: ExerciseOrderOptions) {
   const database = useSQLiteContext();
-  /** What the screen shows instead of the saved order, until the new one is saved. */
-  const [newOrder, setNewOrder] = useState<RoutineExercise[] | null>(null);
+  /** What the screen shows during a drag and until it is saved, even if a download brings changes. */
+  const [heldExercises, setHeldExercises] = useState<RoutineExercise[] | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
-  const exercises = newOrder ?? savedExercises;
+  const exercises = heldExercises ?? savedExercises;
+
+  const holdOrder = useCallback(() => setHeldExercises(exercises), [exercises]);
+  const releaseOrder = useCallback(() => setHeldExercises(null), []);
 
   const moveTo = useCallback(
     async (id: string, newIndex: number) => {
       const exercise = exercises.find((other) => other.id === id);
-      if (!exercise || exercises.indexOf(exercise) === newIndex) return;
+      if (!exercise || exercises.indexOf(exercise) === newIndex) {
+        releaseOrder();
+        return;
+      }
 
       const others = exercises.filter((other) => other !== exercise);
       const above = others.slice(0, newIndex);
-      setNewOrder([...above, exercise, ...others.slice(newIndex)]);
+      setHeldExercises([...above, exercise, ...others.slice(newIndex)]);
       setHasFailed(false);
       try {
         await moveExercise(database, { routineId, id, idsAbove: above.map((other) => other.id) });
@@ -36,10 +42,10 @@ export function useExerciseOrder({
       } catch {
         setHasFailed(true);
       }
-      setNewOrder(null);
+      releaseOrder();
     },
-    [database, exercises, loadExercises, routineId],
+    [database, exercises, loadExercises, releaseOrder, routineId],
   );
 
-  return { exercises, hasFailed, moveTo };
+  return { exercises, hasFailed, holdOrder, releaseOrder, moveTo };
 }

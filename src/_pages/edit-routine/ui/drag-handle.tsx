@@ -11,8 +11,10 @@ type DragHandleProps = {
   isFirst: boolean;
   isLast: boolean;
   /** They cannot change during a drag, or it would forget where it started. */
+  onGrab: (id: string) => void;
   onMove: (id: string, distance: number) => void;
   onDrop: (id: string, distance: number) => void;
+  onCancel: () => void;
   /** For TalkBack, which cannot drag: one place up or down. */
   onStep: (step: -1 | 1) => void;
 };
@@ -24,19 +26,24 @@ export function DragHandle({
   exercise: { id, name },
   isFirst,
   isLast,
+  onGrab,
   onMove,
   onDrop,
+  onCancel,
   onStep,
 }: DragHandleProps) {
   const { panHandlers } = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => onMove(id, 0),
+        onPanResponderGrant: () => onGrab(id),
         onPanResponderMove: (_event, { dy }) => onMove(id, dy),
         onPanResponderRelease: (_event, { dy }) => onDrop(id, dy),
+        // Only the system can stop a drag, for example to show a call.
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderTerminate: onCancel,
       }),
-    [id, onMove, onDrop],
+    [id, onGrab, onMove, onDrop, onCancel],
   );
 
   return (
