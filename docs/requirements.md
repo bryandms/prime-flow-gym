@@ -32,6 +32,9 @@ An exercise can belong to several routines with a different configuration in eac
 - While the first download runs or after it fails, the list says so, and the exercises already on the phone stay visible. It says that there are none only when everything was recovered.
 - If the chosen exercise arrives in the same routine from another device while its sets are being written, the screen says that it is already there, and what was written is discarded. If two devices add it without internet, the routine shows it twice, and one has to be removed by hand.
 - A reused exercise starts with one empty set and without rest, like a new one. Its sets and rest belong only to that routine.
+- The exercises of a routine can be reordered by dragging the handle on their left, or with the actions "Subir" and "Bajar" of TalkBack. A single exercise has no handle. The order is saved when dropping it, without "Guardar rutina". If that fails, the previous order returns with a message.
+- The list does not scroll by itself during a drag, so in a long routine a long move takes two.
+- A new workout uses the new order. The one in progress and the history do not change.
 - The results of an exercise are shared: the last time is shown in every routine that has it.
 
 **Technique:** the instructions, the video and the notes. They belong to the exercise, so they are the same in every routine.
@@ -131,7 +134,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - Every action works without internet and is saved on the device immediately.
 - Pending changes sync when the connection returns, without duplicates.
 - Changes made on another device appear when opening the app, when returning to it and when the connection returns, also on the screen that is open, without losing what the user is writing.
-- If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps or time, or its mark of to failure, its weight and its unit. The technique of an exercise wins whole too: instructions, video and notes.
+- If the same thing changed on two devices, the newest change wins, and a deletion always wins. A set wins whole: its reps or time, or its mark of to failure, its weight and its unit. The technique of an exercise wins whole too: instructions, video and notes. So do its place in a routine and its rest time together. If both devices reorder the same routine, the order can be mixed.
 - If the open routine, exercise or past workout was deleted on another device, the screen says so.
 - Workouts sync when finished. A workout in progress exists only on its device.
 
