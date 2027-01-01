@@ -221,6 +221,22 @@ it('uploads an order changed offline when the connection returns', async () => {
   expect(readFromDatabase('SELECT * FROM outbox')).toEqual([]);
 });
 
+it('uploads only the visible exercises when moving one past a removed one', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos', 'Remo']);
+  const [pressRow, , fondosRow] = serverRoutineExercises;
+  await removeExercise('Aperturas');
+  const uploadCount = listUploads().length;
+
+  await dragRow('Mover Press de banca', 1);
+  await wait(1);
+
+  expect(exerciseNames()).toEqual(['Fondos', 'Press de banca', 'Remo']);
+  expect(listUploads()).toHaveLength(uploadCount + 1);
+  const uploadedIds = lastUpload().routine_exercises.map(({ id }) => id);
+  expect(uploadedIds.sort()).toEqual([pressRow.id, fondosRow.id].sort());
+});
+
 it('shows the order of another device', async () => {
   await openApp();
   await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
