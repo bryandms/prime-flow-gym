@@ -3,15 +3,20 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 import { Linking } from 'react-native';
 
 import { leaveAndReturnToApp, startInForeground } from '../test-support/app-state';
-import { disconnectNetwork, startWithNetwork } from '../test-support/network';
+import { disconnectNetwork, reconnectNetwork, startWithNetwork } from '../test-support/network';
 import {
   readFromDatabase,
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
-import { startSignedIn } from '../test-support/secure-store';
-import { loseConnection, startSupabaseServer } from '../test-support/supabase-server';
+import { startSignedIn, startSignedOut } from '../test-support/secure-store';
+import {
+  account,
+  loseConnection,
+  serverExercises,
+  startSupabaseServer,
+} from '../test-support/supabase-server';
 
 const INSTRUCTIONS = 'Baja la barra al pecho con control.\nEmpuja sin despegar la espalda.';
 const VIDEO_LINK = 'https://youtu.be/press-de-banca';
@@ -312,6 +317,68 @@ it('keeps the copy of the workout when the exercise changes later', async () => 
   expect(screen.queryByText(INSTRUCTIONS)).not.toBeOnTheScreen();
 });
 
+it('backs up and recovers them on another device', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', { instructions: INSTRUCTIONS });
+  await press('Volver');
+  const recoverConnection = await goOffline();
+  await openTechnique('Rutina A', 'Press de banca');
+  await writeTechnique({ videoLink: VIDEO_LINK, notes: NOTES });
+  await press('Guardar');
+  await recoverConnection();
+  expect(serverExercises).toEqual([
+    expect.objectContaining({
+      name: 'Press de banca',
+      instructions: INSTRUCTIONS,
+      video_url: VIDEO_LINK,
+      notes: NOTES,
+    }),
+  ]);
+  expect(readFromDatabase('SELECT * FROM outbox')).toEqual([]);
+
+  await signInOnAnotherDevice();
+  await openTechnique('Rutina A', 'Press de banca');
+  expect(shownTechnique()).toEqual([INSTRUCTIONS, VIDEO_LINK, NOTES]);
+
+  await reopenApp();
+  await wait(1);
+  changeElsewhere({ instructions: 'Codos a 45 grados', video_url: null });
+  await act(async () => leaveAndReturnToApp());
+  await wait(1);
+  await openTechnique('Rutina A', 'Press de banca');
+  expect(shownTechnique()).toEqual(['Codos a 45 grados', '', NOTES]);
+});
+
+it('keeps the newest change when two devices change them', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', { instructions: INSTRUCTIONS });
+  await press('Volver');
+  // Downloads its own changes, so the next download does not bring them again.
+  await act(async () => leaveAndReturnToApp());
+  await wait(1);
+
+  const recoverConnection = await goOffline();
+  await changeNotes('Cambio anterior');
+  changeElsewhere({ notes: 'Cambio posterior' });
+  await recoverConnection();
+  await reopenApp();
+  await openTechnique('Rutina A', 'Press de banca');
+  expect(shownTechnique()).toEqual([INSTRUCTIONS, '', 'Cambio posterior']);
+  expect(serverExercises[0].notes).toBe('Cambio posterior');
+
+  await reopenApp();
+  const recoverAgain = await goOffline();
+  changeElsewhere({ notes: 'Cambio anterior' });
+  await changeNotes('Cambio posterior de este teléfono');
+  await recoverAgain();
+  await reopenApp();
+  await openTechnique('Rutina A', 'Press de banca');
+  expect(shownTechnique()).toEqual([INSTRUCTIONS, '', 'Cambio posterior de este teléfono']);
+  expect(serverExercises[0].notes).toBe('Cambio posterior de este teléfono');
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -321,9 +388,34 @@ async function reopenApp() {
   await openApp();
 }
 
+/** Returns how to recover the connection. */
 async function goOffline() {
-  loseConnection();
+  const recoverRequests = loseConnection();
   await act(async () => disconnectNetwork());
+
+  return async () => {
+    recoverRequests();
+    await act(async () => reconnectNetwork());
+    await wait(1);
+  };
+}
+
+/** Leaves the list of routines open. */
+async function signInOnAnotherDevice() {
+  await screen.unmount();
+  startWithEmptyDatabase();
+  startSignedOut();
+  await openApp();
+  await fireEvent.changeText(await screen.findByLabelText('Correo'), account.email);
+  await fireEvent.changeText(screen.getByLabelText('Contraseña'), account.password);
+  await press('Entrar');
+}
+
+type ServerTechnique = { instructions?: string; video_url?: string | null; notes?: string };
+
+/** Another device saves that change now, and it is already uploaded. */
+function changeElsewhere(technique: ServerTechnique) {
+  Object.assign(serverExercises[0], technique, { updated_at: new Date().toISOString() });
 }
 
 /** From the list of routines. Leaves its editor open. */
@@ -392,6 +484,15 @@ async function openTechnique(routineName: string, exerciseName: string) {
   await openExercise(exerciseName);
   await press('Técnica y video');
   await screen.findByRole('header', { name: 'Técnica y video' });
+}
+
+/** From the list of routines, where it returns. */
+async function changeNotes(notes: string) {
+  await openTechnique('Rutina A', 'Press de banca');
+  await writeTechnique({ notes });
+  await press('Guardar');
+  await press('Volver');
+  await press('Volver');
 }
 
 /** From the editor of a routine or the list of exercises of a workout. */
