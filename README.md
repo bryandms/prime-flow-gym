@@ -9,7 +9,7 @@
 An offline-first gym tracker for Android, built with Expo and Supabase.
 
 [![check](https://github.com/bryandms/prime-flow-gym/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/bryandms/prime-flow-gym/actions/workflows/check.yml)
-![Status: in development](https://img.shields.io/badge/status-in_development-ff7a1a)
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbryandms%2Fprime-flow-gym%2Fmain%2Fapp.json&query=%24.expo.version&label=version&color=ff7a1a)](CHANGELOG.md)
 ![Platform: Android](https://img.shields.io/badge/platform-Android-3ddc84)
 ![Expo SDK 58](https://img.shields.io/badge/Expo_SDK-58-17191c)
 [![License: MIT](https://img.shields.io/badge/license-MIT-454a52)](LICENSE)
@@ -23,7 +23,7 @@ An offline-first gym tracker for Android, built with Expo and Supabase.
 </div>
 
 > [!NOTE]
-> This is a personal app in development (v0.1.0). It is made for Android first and has not been tested on iOS. The interface is in Spanish; the code and the documentation are in English.
+> This is a personal app, complete for daily use. [`CHANGELOG.md`](CHANGELOG.md) has what changes in each version. It is made for Android first and has not been tested on iOS. The interface is in Spanish; the code and the documentation are in English.
 
 ## Contents
 
@@ -288,13 +288,13 @@ If a value is missing, the app stops when it opens and `pnpm apk` stops before b
 | `pnpm format`           | Formats the files                                             |
 | `pnpm architecture`     | Checks the layers with Steiger                                |
 | `pnpm test`             | Runs the tests                                                |
-| `pnpm apk`              | Builds the signed APK                                         |
+| `pnpm apk`              | Checks the version and Supabase, and builds the signed APK    |
 
 To run one test file: `pnpm test __tests__/sign-in.test.tsx`.
 
 ## Build a signed APK
 
-`pnpm apk` builds a release APK that works without the development server, for 64-bit ARM phones (`arm64-v8a`). It has only been used on macOS. It needs your `.env`, `ANDROID_HOME`, and a signing key that stays outside the repository.
+`pnpm apk` builds a release APK that works without the development server, for 64-bit ARM phones (`arm64-v8a`). It has only been used on macOS. It needs internet, your `.env`, `ANDROID_HOME`, and a signing key that stays outside the repository.
 
 <details>
 <summary><strong>Create the signing key (only once)</strong></summary>
@@ -326,10 +326,15 @@ Keep a copy of the key and its password in a safe place. Without them you cannot
 
 ```bash
 pnpm apk
-adb install -r android/app/build/outputs/apk/release/app-release.apk
+adb install -r prime-flow-gym-VERSION.apk
 ```
 
-The script generates `android/` again, compiles the app and checks that it is not signed with the debug key. The app is distributed as an APK; it is not on Google Play.
+It prints the path of the APK, which has the version in its name. Before compiling, it stops if:
+
+- `CHANGELOG.md` has no section for the version of [`app.json`](app.json), the only place where the version is written. The number that Android compares is calculated from it.
+- Your Supabase project lacks a function that the app calls, because a migration was not run. It says which one. It also stops if it cannot check it, for example without internet. The check only reads.
+
+Then the script generates `android/` again, compiles the app and checks that it is not signed with the debug key. The app is distributed as an APK; it is not on Google Play.
 
 ## Fork and customize
 
@@ -343,12 +348,13 @@ git remote add upstream https://github.com/bryandms/prime-flow-gym.git
 
 **2. Make it yours**
 
-| What                                                                       | Where                                              |
-| -------------------------------------------------------------------------- | -------------------------------------------------- |
-| Supabase project                                                           | `.env`                                             |
-| Name and identifiers (`android.package`, `ios.bundleIdentifier`, `scheme`) | [`app.json`](app.json)                             |
-| Colours, fonts, sizes and spacing                                          | [`src/shared/ui/theme.ts`](src/shared/ui/theme.ts) |
-| Logo and icons                                                             | [`assets/`](assets)                                |
+| What                                                                       | Where                                                                              |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Supabase project                                                           | `.env`                                                                             |
+| Name and identifiers (`android.package`, `ios.bundleIdentifier`, `scheme`) | [`app.json`](app.json)                                                             |
+| Colours, fonts, sizes and spacing                                          | [`src/shared/ui/theme.ts`](src/shared/ui/theme.ts)                                 |
+| Logo and icons                                                             | [`assets/`](assets)                                                                |
+| Link to the changes of each version                                        | [`src/_pages/routines/ui/app-version.tsx`](src/_pages/routines/ui/app-version.tsx) |
 
 Change `android.package` if you want your version and the original on the same phone.
 
@@ -361,7 +367,7 @@ git merge upstream/main
 git push origin main
 ```
 
-After an update, run the new files of `supabase/migrations/` in your project before you install the new version.
+After an update, [`CHANGELOG.md`](CHANGELOG.md) says which new files of `supabase/migrations/` to run in your project before you install the new version.
 
 Git ignores `.env` and the usual files of signing keys. Check `git status` before each commit anyway.
 
@@ -391,11 +397,14 @@ Much of this project is built with [Claude Code](https://claude.com/claude-code)
 
 ## Roadmap
 
-- [ ] A version for each APK, and a changelog ([#16](https://github.com/bryandms/prime-flow-gym/issues/16))
+Without dates:
 
-Gym is the first app of PrimeFlow, a family of independent wellbeing apps. Nutrition, Sleep and Water would come later, each in its own repository.
+- [ ] Progress charts
+- [ ] The other PrimeFlow apps: Nutrition, Sleep and Water
 
-Out of scope for the first version: progress charts, video uploads, a light theme, sign-up and a Play Store release.
+Gym is the first app of PrimeFlow, a family of independent wellbeing apps. Each one will have its own repository.
+
+Not planned: video uploads, a light theme, sign-up and a Play Store release.
 
 ## License and credits
 

@@ -38,13 +38,14 @@ Run every command from the `prime-flow-gym` folder. Anything that writes to GitH
 
 1. Run `pnpm check` yourself in the working copy. Do not rely on the agents' word.
 2. Add every new or changed screen and state to the mockups canvas linked in `docs/requirements.md`, matching what was built. If you cannot, say so in the PR notes.
-3. Push the branch and open the PR with the bot, requesting Bryan's review: `--reviewer bryandms`.
+3. If the story changes the app, check that the branch raises the version and adds its section to the changelog, as in "Release a version" of `CLAUDE.md`. Otherwise two different APKs would have the same version.
+4. Push the branch and open the PR with the bot, requesting Bryan's review: `--reviewer bryandms`.
    - Title: the Conventional Commit for the squash.
    - Body: `Closes #N`, `## What`, `## How it was tested`, `## Notes`, like the merged PRs. State only what was really checked, and under Notes what was not.
    - A comment with each test and the failure seen before its code, and the squash commit message.
-4. Wait for the `check` job. If it fails, fix it before telling Bryan.
-5. Build the APK with `pnpm apk` in the working copy.
-6. Tell Bryan, in Spanish: the PR link, links to the updated mockups, the APK path, numbered steps to try on the phone, any Supabase SQL he must run and when, and what the tests do not prove.
+5. Wait for the `check` job. If it fails, fix it before telling Bryan.
+6. Build the APK with `pnpm apk` in the working copy. If the story adds a function to Supabase, it stops until Bryan runs the SQL: ask him first. The path it prints is inside the working copy, so copy the APK before removing it.
+7. Tell Bryan, in Spanish: the PR link, links to the updated mockups, the APK path, numbered steps to try on the phone, any Supabase SQL he must run and when, and what the tests do not prove. The link of the version to its changes only works after the merge.
 
 ## 5. After his review
 

@@ -1,10 +1,6 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
+import { buildApkWith } from '../test-support/apk-build';
 import { startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startSignedOut } from '../test-support/secure-store';
 import { account, startSupabaseServer } from '../test-support/supabase-server';
@@ -50,30 +46,15 @@ it.each([URL_NAME, KEY_NAME])('says which Supabase value is empty: %s', (emptyNa
 it.each([
   { missingName: URL_NAME, content: `${KEY_NAME}=any-key` },
   { missingName: KEY_NAME, content: `${URL_NAME}=https://any.supabase.co\n${KEY_NAME}=` },
-])('does not build an APK without $missingName', ({ missingName, content }) => {
-  const errorOutput = buildApkWith(content);
+])('does not build an APK without $missingName', async ({ missingName, content }) => {
+  const { exitCode, errorOutput } = await buildApkWith({ files: { '.env': content } });
 
   expect(errorOutput).toContain(`missing in .env: ${missingName}.`);
+  expect(exitCode).toBe(1);
 });
 
 function openSignInRoute() {
   jest.isolateModules(() => {
     jest.requireActual('../app/sign-in');
   });
-}
-
-/** Runs in an empty folder that is also the home folder, so it never finds a signing key. */
-function buildApkWith(environmentFile: string) {
-  const folder = mkdtempSync(join(tmpdir(), 'prime-flow-gym-'));
-  try {
-    writeFileSync(join(folder, '.env'), environmentFile);
-    const { stderr } = spawnSync('node', [resolve('scripts/build-apk.mjs')], {
-      cwd: folder,
-      encoding: 'utf8',
-      env: { NODE_ENV: 'test', PATH: process.env.PATH, HOME: folder },
-    });
-    return stderr;
-  } finally {
-    rmSync(folder, { recursive: true });
-  }
 }
