@@ -6,7 +6,7 @@ export type WorkoutRow = Omit<Workout, 'exercises'>;
 type ExerciseRow = Omit<WorkoutExercise, 'sets' | 'incident'> & {
   workoutId: string;
   reason: Incident['reason'] | null;
-  notes: string | null;
+  incidentNotes: string | null;
 };
 type SetRow = Omit<WorkoutSet, 'isToFailure' | 'isExtra'> & {
   workoutExerciseId: string;
@@ -21,7 +21,9 @@ export async function addExercises<Row extends WorkoutRow>(
 ) {
   const workoutIds = JSON.stringify(workouts.map(({ id }) => id));
   const exercises = await database.getAllAsync<ExerciseRow>(
-    `SELECT workout_exercises.id, name, type, workout_id AS workoutId, reason, notes
+    `SELECT workout_exercises.id, name, type, instructions, video_url AS videoUrl,
+       workout_exercises.notes, workout_id AS workoutId, reason,
+       workout_incidents.notes AS incidentNotes
      FROM workout_exercises
      LEFT JOIN workout_incidents
        ON workout_incidents.workout_exercise_id = workout_exercises.id
@@ -50,10 +52,10 @@ export async function addExercises<Row extends WorkoutRow>(
     ({ workoutExerciseId }) => workoutExerciseId,
   );
   const exercisesByWorkout = groupBy(
-    exercises.map(({ reason, notes, ...exercise }) => ({
+    exercises.map(({ reason, incidentNotes, ...exercise }) => ({
       ...exercise,
       sets: setsByExercise.get(exercise.id) ?? [],
-      incident: reason && { reason, notes },
+      incident: reason && { reason, notes: incidentNotes },
     })),
     ({ workoutId }) => workoutId,
   );

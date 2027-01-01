@@ -6,6 +6,9 @@ export function returnToVersionWithoutTechnique() {
     ALTER TABLE exercises DROP COLUMN instructions;
     ALTER TABLE exercises DROP COLUMN video_url;
     ALTER TABLE exercises DROP COLUMN notes;
+    ALTER TABLE workout_exercises DROP COLUMN instructions;
+    ALTER TABLE workout_exercises DROP COLUMN video_url;
+    ALTER TABLE workout_exercises DROP COLUMN notes;
     PRAGMA user_version = 18;
   `);
 }

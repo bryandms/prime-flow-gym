@@ -182,6 +182,46 @@ it('keeps what was written when saving fails', async () => {
   expect(shownTechnique()).toEqual([INSTRUCTIONS, VIDEO_LINK, NOTES]);
 });
 
+it('shows instructions and notes during a workout without losing the typed set', async () => {
+  await openApp();
+  await goOffline();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', { instructions: INSTRUCTIONS, notes: NOTES });
+  await createExercise('Fondos', { notes: 'Con banda' });
+  await press('Volver');
+  await startWorkout();
+  await openExercise('Press de banca');
+  await fireEvent.changeText(repsInput(), '9');
+
+  await press('Técnica');
+  expect(screen.getByRole('header', { name: 'Técnica' })).toBeOnTheScreen();
+  expect(screen.getByText('Instrucciones')).toBeOnTheScreen();
+  expect(screen.getByText(INSTRUCTIONS)).toBeOnTheScreen();
+  expect(screen.getByText('Notas')).toBeOnTheScreen();
+  expect(screen.getByText(NOTES)).toBeOnTheScreen();
+  await press('Cerrar');
+
+  expect(screen.queryByText(INSTRUCTIONS)).not.toBeOnTheScreen();
+  expect(repsInput()).toHaveDisplayValue('9');
+  await press('Completar serie 1');
+  expect(screen.getByLabelText('Serie 1, 9 reps × 20 kg, Hecha')).toBeOnTheScreen();
+  // It is done, and its technique can still be read.
+  await press('Técnica');
+  expect(screen.getByText(NOTES)).toBeOnTheScreen();
+  await press('Cerrar');
+  await press('Volver');
+
+  await openExercise('Fondos');
+  await press('Omitir');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Equipo ocupado' }));
+  await press('Omitir ejercicio');
+  await openExercise('Fondos');
+  expect(screen.getByText('Omitido: equipo ocupado')).toBeOnTheScreen();
+  await press('Técnica');
+  expect(screen.getByText('Con banda')).toBeOnTheScreen();
+  expect(screen.queryByText('Instrucciones')).not.toBeOnTheScreen();
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -257,6 +297,15 @@ async function openTechnique(routineName: string, exerciseName: string) {
 async function openExercise(name: string) {
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(`^${name}, `) }));
   await screen.findByRole('header', { name });
+}
+
+async function startWorkout() {
+  await press('Iniciar Rutina A');
+  await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+function repsInput() {
+  return screen.getByLabelText('Repeticiones, toca para escribir');
 }
 
 /** What the fields have, from top to bottom. */

@@ -344,10 +344,14 @@ function createWorkoutIncidents(database: SQLiteDatabase) {
   `);
 }
 
+// The workout has a copy, only on the phone, like the rest time.
 function addTechnique(database: SQLiteDatabase) {
   return database.execAsync(`
     ALTER TABLE exercises ADD COLUMN instructions TEXT;
     ALTER TABLE exercises ADD COLUMN video_url TEXT;
     ALTER TABLE exercises ADD COLUMN notes TEXT;
+    ALTER TABLE workout_exercises ADD COLUMN instructions TEXT;
+    ALTER TABLE workout_exercises ADD COLUMN video_url TEXT;
+    ALTER TABLE workout_exercises ADD COLUMN notes TEXT;
   `);
 }

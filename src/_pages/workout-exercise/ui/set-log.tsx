@@ -29,6 +29,7 @@ import { LastResultLabel } from './last-result-label';
 import { SetFields } from './set-fields';
 import { SetRow } from './set-row';
 import { SetStopwatch } from './set-stopwatch';
+import { ShowTechnique } from './show-technique';
 import { SkipExercise } from './skip-exercise';
 
 type SetLogProps = SetLogOptions & { workout: SavedWorkout; exercise: WorkoutExercise };
@@ -158,13 +159,16 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             {name}
           </Text>
         </View>
-        {canSkip && (
-          <SkipExercise
-            exercise={exercise}
-            pressButton={pressButton}
-            onSkipped={() => router.back()}
-          />
-        )}
+        <View style={styles.actions}>
+          <ShowTechnique exercise={exercise} pressButton={pressButton} />
+          {canSkip && (
+            <SkipExercise
+              exercise={exercise}
+              pressButton={pressButton}
+              onSkipped={() => router.back()}
+            />
+          )}
+        </View>
         {incident && (
           <View>
             <Text style={styles.reason}>{describeIncident(incident)}</Text>
@@ -309,6 +313,11 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: spacing.medium,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.small,
   },
   addButton: {
     alignItems: 'flex-start',

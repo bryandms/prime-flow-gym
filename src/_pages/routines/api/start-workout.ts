@@ -1,11 +1,12 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import type { Technique } from '@/entities/exercise';
 import { runInTransaction } from '@/shared/database';
 import type { ExerciseType } from '@/shared/exercise-type';
 import type { WeightUnit } from '@/shared/weight';
 
-type PlannedExercise = {
+type PlannedExercise = Technique & {
   id: string;
   exerciseId: string;
   name: string;
@@ -48,7 +49,8 @@ export async function startWorkout(database: SQLiteDatabase, routineId: string) 
 function listPlannedExercises(database: SQLiteDatabase, routineId: string) {
   return database.getAllAsync<PlannedExercise>(
     `SELECT routine_exercises.id, exercises.id AS exerciseId, exercises.name,
-       exercises.type, routine_exercises.rest_seconds AS restSeconds
+       exercises.type, exercises.instructions, exercises.video_url AS videoUrl, exercises.notes,
+       routine_exercises.rest_seconds AS restSeconds
      FROM routine_exercises
      JOIN exercises ON exercises.id = routine_exercises.exercise_id
      WHERE routine_exercises.routine_id = ? AND routine_exercises.deleted_at IS NULL
@@ -76,14 +78,19 @@ async function copyExercise(
   const workoutExerciseId = randomUUID();
   await database.runAsync(
     `INSERT INTO workout_exercises
-       (id, workout_id, exercise_id, name, type, position, rest_seconds, created_at, updated_at)
-     VALUES ($id, $workoutId, $exerciseId, $name, $type, $position, $restSeconds, $now, $now)`,
+       (id, workout_id, exercise_id, name, type, instructions, video_url, notes, position,
+        rest_seconds, created_at, updated_at)
+     VALUES ($id, $workoutId, $exerciseId, $name, $type, $instructions, $videoUrl, $notes,
+       $position, $restSeconds, $now, $now)`,
     {
       $id: workoutExerciseId,
       $workoutId: workoutId,
       $exerciseId: exercise.exerciseId,
       $name: exercise.name,
       $type: exercise.type,
+      $instructions: exercise.instructions,
+      $videoUrl: exercise.videoUrl,
+      $notes: exercise.notes,
       $position: position,
       $restSeconds: exercise.restSeconds,
       $now: now,
