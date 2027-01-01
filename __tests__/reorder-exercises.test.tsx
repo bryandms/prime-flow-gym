@@ -103,6 +103,28 @@ it('returns to the previous order with a message when saving fails', async () =>
   expect(exerciseNames()).toEqual(['Aperturas', 'Press de banca', 'Fondos']);
 });
 
+it('moves exercises that have the same position', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
+  // Two devices without connection can give the same position. Then the id decides.
+  runOnDatabase('UPDATE routine_exercises SET position = 1');
+  await reopenRoutine();
+  const [first, second, third] = exerciseNames();
+
+  await dragRow(`Mover ${first}`, 0);
+  await wait(1);
+  expect(readFromDatabase('SELECT DISTINCT position FROM routine_exercises')).toHaveLength(1);
+
+  await dragRow(`Mover ${first}`, 1);
+  await wait(1);
+  expect(exerciseNames()).toEqual([second, first, third]);
+  await dragRow(`Mover ${third}`, -2);
+  await wait(1);
+  expect(exerciseNames()).toEqual([third, second, first]);
+  await reopenRoutine();
+  expect(exerciseNames()).toEqual([third, second, first]);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }

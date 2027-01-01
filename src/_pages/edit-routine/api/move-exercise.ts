@@ -35,10 +35,21 @@ function findNewPlaces(places: Place[], { id, idsAbove }: Omit<Move, 'routineId'
   const others = places.filter((place) => place.id !== id);
   const index = others.findLastIndex((place) => idsAbove.includes(place.id)) + 1;
   const ordered = [...others.slice(0, index), moved, ...others.slice(index)];
-  return ordered
-    .map((place, order) => ({ ...place, newPosition: places[order].position }))
-    .filter(({ position, newPosition }) => position !== newPosition)
-    .map((place) => ({ id: place.id, position: place.newPosition }));
+  return findChangedPlaces(
+    ordered,
+    places.map(({ position }) => position),
+  );
+}
+
+/** Two devices can give the same position to different exercises. Each one gets its own here. */
+function findChangedPlaces(ordered: Place[], usedPositions: number[]) {
+  const changedPlaces: Place[] = [];
+  let lastPosition = -Infinity;
+  for (const [index, { id, position }] of ordered.entries()) {
+    lastPosition = Math.max(usedPositions[index], lastPosition + 1);
+    if (position !== lastPosition) changedPlaces.push({ id, position: lastPosition });
+  }
+  return changedPlaces;
 }
 
 function savePosition(database: SQLiteDatabase, { id, position }: Place) {

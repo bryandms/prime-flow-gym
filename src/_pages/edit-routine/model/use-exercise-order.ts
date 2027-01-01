@@ -24,7 +24,7 @@ export function useExerciseOrder({
   const moveTo = useCallback(
     async (id: string, newIndex: number) => {
       const exercise = exercises.find((other) => other.id === id);
-      if (!exercise) return;
+      if (!exercise || exercises.indexOf(exercise) === newIndex) return;
 
       const others = exercises.filter((other) => other !== exercise);
       const above = others.slice(0, newIndex);
