@@ -51,6 +51,7 @@ Run every command from the `prime-flow-gym` folder. Anything that writes to GitH
 
 - Requested changes: send them to the builder, push, and ask for his review again.
 - Check off a criterion only when its tests pass and Bryan confirms its manual check.
+- After he merges a new version: create its tag and its GitHub release, as in "Release a version" of `CLAUDE.md`.
 - After he merges: remove the label, update `main`, and remove the working copy and its branch once you confirm nothing in them is missing from `main`.
 
 ## Stop and ask Bryan when
