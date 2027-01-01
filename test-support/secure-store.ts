@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 
 const storedValues = new Map<string, string>();
 let isUnreadable = false;
+let isDeletionBroken = false;
 let runDeletion = deleteNow;
 let runAfterRead: (() => void) | undefined;
 
@@ -22,8 +23,9 @@ export function setItem(key: string, value: string) {
 }
 
 export function deleteItemAsync(key: string) {
-  return new Promise<void>((resolve) => {
+  return new Promise<void>((resolve, reject) => {
     runDeletion(() => {
+      if (isDeletionBroken) return reject(new Error('Could not delete the value'));
       storedValues.delete(key);
       resolve();
     });
@@ -32,6 +34,14 @@ export function deleteItemAsync(key: string) {
 
 function deleteNow(deletion: () => void) {
   deletion();
+}
+
+/** Makes deletions fail, until the returned function is called. */
+export function breakDeletions() {
+  isDeletionBroken = true;
+  return () => {
+    isDeletionBroken = false;
+  };
 }
 
 /** Makes deletions wait, like a slow phone would, until the returned function is called. */
@@ -61,6 +71,7 @@ export function deleteAfterNextRead() {
 export function startSignedOut() {
   storedValues.clear();
   isUnreadable = false;
+  isDeletionBroken = false;
   runDeletion = deleteNow;
   runAfterRead = undefined;
 }

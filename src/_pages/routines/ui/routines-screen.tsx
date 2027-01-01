@@ -33,6 +33,7 @@ export function RoutinesScreen() {
     hasLoadError,
     hasNextPageError,
     loadRoutines,
+    retryLoading,
   } = loadedRoutines;
   const { startingRoutineId, failedRoutineId, startAndOpen } = useWorkoutStart({
     onStarted: loadRoutines,
@@ -48,7 +49,7 @@ export function RoutinesScreen() {
           <Text accessibilityRole="header" style={styles.title}>
             Tus rutinas
           </Text>
-          <SignOut />
+          <SignOut onFailed={retryLoading} />
           {routines && !hasNoRoutines && <AddRoutineButton />}
         </View>
         {!showsError && <SyncNotice />}

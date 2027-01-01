@@ -8,9 +8,14 @@ import {
   startInForeground,
 } from '../test-support/app-state';
 import { startWithNetwork } from '../test-support/network';
-import { readFromDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
+import {
+  readFromDatabase,
+  runOnDatabase,
+  startWithEmptyDatabase,
+} from '../test-support/node-sqlite';
 import { listShownNotifications, startWithNotifications } from '../test-support/notifications';
 import {
+  breakDeletions,
   deleteAfterNextRead,
   getItem,
   holdDeletions,
@@ -39,6 +44,8 @@ const SIGN_OUT = {
   title: '¿Cerrar sesión?',
   message: 'Tus datos se borrarán de este teléfono. Los recuperarás al volver a entrar.',
 };
+
+const SIGN_OUT_ERROR = 'No se pudo cerrar la sesión. Inténtalo de nuevo.';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -128,6 +135,30 @@ it.each([
   },
 );
 
+it.each([
+  { failure: 'the data', breakSignOut: breakDataDeletion },
+  { failure: 'the session', breakSignOut: breakDeletions },
+])('keeps the session and the data when deleting fails ($failure)', async ({ breakSignOut }) => {
+  await openAppWithSavedData();
+  const dataBeforeSigningOut = readSavedData();
+  const repairSignOut = breakSignOut();
+
+  await press('Cerrar sesión');
+  await confirm('Cerrar sesión');
+
+  expect(await screen.findByText(SIGN_OUT_ERROR)).toBeOnTheScreen();
+  await expectPanel(SIGN_OUT);
+  await wait(1);
+  expect(readSavedData()).toEqual(dataBeforeSigningOut);
+  expect(getItem('session')).not.toBeNull();
+  expect(screen.getByText('Rutina A')).toBeOnTheScreen();
+
+  repairSignOut();
+  await confirm('Cerrar sesión');
+  await expectSignedOut();
+  expect(listFilledTables()).toEqual([]);
+});
+
 /** One row in each table of the backup. */
 async function openAppWithSavedData() {
   const dates = { created_at: savedDate, updated_at: savedDate };
@@ -215,6 +246,15 @@ async function openAppWithSavedData() {
     'workout_sets',
     'workouts',
   ]);
+}
+
+/** Fails after the rows of other tables were deleted. */
+function breakDataDeletion() {
+  runOnDatabase(`
+    CREATE TRIGGER fail_deletion BEFORE DELETE ON routines
+    BEGIN SELECT RAISE(ABORT, 'Disk error'); END
+  `);
+  return () => runOnDatabase('DROP TRIGGER fail_deletion');
 }
 
 async function startSlowDownload() {

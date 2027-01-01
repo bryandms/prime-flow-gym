@@ -5,19 +5,37 @@ import { ConfirmationPanel, IconButton } from '@/shared/ui';
 
 import { signOut } from '../api/sign-out';
 
-export function SignOut() {
+type SignOutProps = {
+  /** Loads the screen again, because the data can be deleted even if the session could not end. */
+  onFailed: () => void;
+};
+
+export function SignOut({ onFailed }: SignOutProps) {
   const database = useSQLiteContext();
   const [isConfirming, setIsConfirming] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+
+  function askForConfirmation() {
+    setHasFailed(false);
+    setIsConfirming(true);
+  }
 
   async function deleteAndSignOut() {
     setIsSigningOut(true);
-    await signOut(database);
+    setHasFailed(false);
+    try {
+      await signOut(database);
+    } catch {
+      setIsSigningOut(false);
+      setHasFailed(true);
+      onFailed();
+    }
   }
 
   return (
     <>
-      <IconButton icon="log-out" label="Cerrar sesión" onPress={() => setIsConfirming(true)} />
+      <IconButton icon="log-out" label="Cerrar sesión" onPress={askForConfirmation} />
       {isConfirming && (
         <ConfirmationPanel
           title="¿Cerrar sesión?"
@@ -25,6 +43,7 @@ export function SignOut() {
           confirmLabel="Cerrar sesión"
           cancelLabel="Cancelar"
           isRunning={isSigningOut}
+          errorMessage={hasFailed ? 'No se pudo cerrar la sesión. Inténtalo de nuevo.' : undefined}
           onConfirm={deleteAndSignOut}
           onCancel={() => setIsConfirming(false)}
         />
