@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 19;
+const DATABASE_VERSION = 20;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -53,6 +53,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await addTechnique(database);
       await restartDownloads(database);
     }
+    if (currentVersion < 20) await restartDownloads(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -262,7 +263,7 @@ function queueFinishedWorkouts(database: SQLiteDatabase) {
 }
 
 // The previous versions did not ask for workouts, for their deletions, for rest times, for incidents or
-// for techniques, so their cursor can be after some they never received.
+// for techniques, and ignored the changes of order, so their cursor can be after some they never saved.
 function restartDownloads(database: SQLiteDatabase) {
   return database.execAsync('UPDATE recoveries SET last_server_seq = 0');
 }

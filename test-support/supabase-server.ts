@@ -120,7 +120,7 @@ export function startSupabaseServer() {
   const serverRequests = jest.spyOn(globalThis, 'fetch').mockClear();
   serverRequests.mockImplementation(async (address, request) => {
     const { pathname, searchParams } = new URL(String(address));
-    if (pathname === '/rest/v1/rpc/push_changes_v10') return receiveChanges(request);
+    if (pathname === '/rest/v1/rpc/push_changes_v11') return receiveChanges(request);
     if (pathname === '/rest/v1/rpc/pull_changes_v10') return sendChanges(request);
     const grantType = pathname === '/auth/v1/token' && searchParams.get('grant_type');
     if (grantType === 'refresh_token') return renewSession(request);
@@ -162,7 +162,7 @@ function renewSession(request?: RequestInit) {
 }
 
 /**
- * Follows the rules of `gym.push_changes_v10`: everything is saved or nothing is. The newest version
+ * Follows the rules of `gym.push_changes_v11`: everything is saved or nothing is. The newest version
  * of each row wins, and its deletion always wins. Only the technique of an exercise can change, not its
  * name or type. Workouts are only added, except their deletion and the corrections of their sets, where
  * the newest one wins.
@@ -424,7 +424,7 @@ function readUploads(): Changes[] {
 }
 
 function isUpload(address: RequestInfo | URL) {
-  return String(address).includes('/rest/v1/rpc/push_changes_v10');
+  return String(address).includes('/rest/v1/rpc/push_changes_v11');
 }
 
 export function countSignInRequests() {
