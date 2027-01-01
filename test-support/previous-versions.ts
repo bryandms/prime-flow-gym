@@ -1,5 +1,10 @@
 import { runOnDatabase } from './node-sqlite';
 
+/** Leaves the device as the version that ignored the order of other devices did. */
+export function returnToVersionWithoutOrder() {
+  runOnDatabase('PRAGMA user_version = 19');
+}
+
 /** Leaves the device as the version without techniques did. */
 export function returnToVersionWithoutTechnique() {
   runOnDatabase(`

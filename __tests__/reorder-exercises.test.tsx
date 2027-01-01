@@ -12,6 +12,7 @@ import {
   runOnDatabase,
   startWithEmptyDatabase,
 } from '../test-support/node-sqlite';
+import { returnToVersionWithoutOrder } from '../test-support/previous-versions';
 import { startSignedIn } from '../test-support/secure-store';
 import {
   lastUpload,
@@ -291,6 +292,26 @@ it('does not move another exercise until the order is saved', async () => {
   await dragRow('Mover Aperturas', 1);
   await wait(1);
   expect(exerciseNames()).toEqual(['Fondos', 'Aperturas', 'Press de banca']);
+});
+
+it('recovers an order that the previous version ignored', async () => {
+  await openApp();
+  await createRoutine(['Press de banca', 'Aperturas', 'Fondos']);
+  const places = readFromDatabase('SELECT id, position FROM routine_exercises');
+  moveElsewhere(['Fondos', 'Press de banca', 'Aperturas']);
+  await returnToApp();
+  await screen.unmount();
+  // The previous version downloads that order without saving it, and its cursor goes past it.
+  for (const { id, position } of places) {
+    runOnDatabase(`UPDATE routine_exercises SET position = ${position} WHERE id = '${id}'`);
+  }
+  returnToVersionWithoutOrder();
+
+  await openApp();
+  await wait(1);
+  await openEditor();
+
+  expect(exerciseNames()).toEqual(['Fondos', 'Press de banca', 'Aperturas']);
 });
 
 async function openApp() {
