@@ -1,3 +1,4 @@
+export { deleteSyncedData } from './delete-synced-data';
 export { isDataRecovered } from './download-changes';
 export { useDownloadCount } from './download-count';
 export { forgetRecovery } from './forget-recovery';
