@@ -190,7 +190,7 @@ type Changes = { [Table in keyof typeof changesWithIncident]?: object[] };
 
 beforeAll(startPostgres, 60_000);
 afterAll(stopPostgres);
-beforeEach(() => runSql('TRUNCATE gym.routines, gym.exercises CASCADE'));
+beforeEach(() => runSql('TRUNCATE gym.routines, gym.exercises, gym.limited_dates CASCADE'));
 
 it('saves routines and exercises in one batch, applied only once', async () => {
   await pushChanges(users.owner, changes);
@@ -1503,7 +1503,7 @@ it('rejects an incident of another user or with an unknown reason', async () => 
   ).rejects.toThrow('row-level security');
   expect(await runSql('SELECT id FROM gym.workout_incidents')).toEqual([]);
 
-  await runSql('TRUNCATE gym.routines, gym.exercises CASCADE');
+  await runSql('TRUNCATE gym.routines, gym.exercises, gym.limited_dates CASCADE');
   const invalidIncidents = [
     { ...incident, reason: 'unknown' },
     { ...incident, reason: null },
@@ -1533,7 +1533,7 @@ it('accepts the same incident twice', async () => {
   expect(incidents).toEqual([{ ...incident, ...serverDates }]);
 
   // The saved workout has the exercise done, so the restored device cannot skip it.
-  await runSql('TRUNCATE gym.routines, gym.exercises CASCADE');
+  await runSql('TRUNCATE gym.routines, gym.exercises, gym.limited_dates CASCADE');
   await pushChanges(users.owner, changesWithWorkout);
   await pushChanges(users.owner, changesWithIncident);
   expect((await pullChanges(users.owner, 0)).workout_incidents).toEqual([]);
@@ -1549,7 +1549,7 @@ it('keeps accepting the app from before skipped exercises', async () => {
     workout_incidents: [],
   });
 
-  await runSql('TRUNCATE gym.routines, gym.exercises CASCADE');
+  await runSql('TRUNCATE gym.routines, gym.exercises, gym.limited_dates CASCADE');
   await pushChanges(users.owner, changesWithIncident);
   const correction = correct(completedSet, { reps: 9 }, '2026-01-02T00:00:00.000Z');
   await pushAsPreviousApp({ ...noChanges, workout_sets: [correction] });
@@ -1740,6 +1740,51 @@ it('does not return the changes of another user', async () => {
   expect(ownerRows.routines.map(({ id }) => id)).toEqual([routine.id]);
 });
 
+it.each([
+  {
+    row: 'routine',
+    table: 'routines',
+    savedRow: routine,
+    repeatedEdit: { name: 'Rutina vieja' },
+    laterEdit: { name: 'Rutina nueva' },
+  },
+  {
+    row: 'exercise of a routine',
+    table: 'routine_exercises',
+    savedRow: routineExercise,
+    repeatedEdit: { position: 2, rest_seconds: 60 },
+    laterEdit: { position: 3, rest_seconds: 90 },
+  },
+  {
+    row: 'planned set',
+    table: 'planned_sets',
+    savedRow: firstSet,
+    repeatedEdit: { reps: 8 },
+    laterEdit: { reps: 6 },
+  },
+])(
+  'keeps a later edit when a change with a future date is sent again ($row)',
+  async ({ table, savedRow, repeatedEdit, laterEdit }) => {
+    await pushChanges(users.owner, changes);
+    const changeFromPhoneAhead = {
+      ...noChanges,
+      [table]: [{ ...savedRow, ...repeatedEdit, updated_at: '2100-01-01T00:00:00.000Z' }],
+    };
+    await pushChanges(users.owner, changeFromPhoneAhead);
+    await pushChanges(users.owner, {
+      ...noChanges,
+      [table]: [{ ...savedRow, ...laterEdit, updated_at: await readLaterDate() }],
+    });
+    await runSql('SELECT pg_sleep(0.01)');
+
+    await pushChanges(users.owner, changeFromPhoneAhead);
+
+    expect(await runSql(`SELECT * FROM gym.${table} WHERE id = '${savedRow.id}'`)).toEqual([
+      expect.objectContaining(laterEdit),
+    ]);
+  },
+);
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,
@@ -1785,6 +1830,13 @@ function withoutTypes(row: object) {
     ...Object.keys(technique),
   ];
   return Object.fromEntries(Object.entries(row).filter(([column]) => !newColumns.includes(column)));
+}
+
+/** The time of the server, after everything it already saved: its clock counts milliseconds. */
+async function readLaterDate() {
+  await runSql('SELECT pg_sleep(0.01)');
+  const [{ date }] = await runSql('SELECT now() AS date');
+  return (date as Date).toISOString();
 }
 
 function correct(set: object, result: object, date: string) {
