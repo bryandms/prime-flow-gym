@@ -280,6 +280,38 @@ it('shows no buttons for what the exercise does not have', async () => {
   expect(exerciseActions()).toEqual(['Técnica', 'Video']);
 });
 
+it('keeps the copy of the workout when the exercise changes later', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Press de banca', { instructions: INSTRUCTIONS, videoLink: VIDEO_LINK });
+  await press('Volver');
+  await startWorkout();
+  await reopenApp();
+  await openTechnique('Rutina A', 'Press de banca');
+  await writeTechnique({ instructions: '', videoLink: '', notes: NOTES });
+  await press('Guardar');
+
+  await reopenApp();
+  await press('Continuar entrenamiento');
+  await openExercise('Press de banca');
+  await press('Técnica');
+  expect(screen.getByText(INSTRUCTIONS)).toBeOnTheScreen();
+  expect(screen.queryByText(NOTES)).not.toBeOnTheScreen();
+  await press('Cerrar');
+  await press('Video');
+  expect(Linking.openURL).toHaveBeenLastCalledWith(VIDEO_LINK);
+  await press('Completar serie 1');
+  await press('Finalizar');
+  await press('Listo');
+
+  await startWorkout();
+  await openExercise('Press de banca');
+  expect(exerciseActions()).toEqual(['Técnica', 'Omitir']);
+  await press('Técnica');
+  expect(screen.getByText(NOTES)).toBeOnTheScreen();
+  expect(screen.queryByText(INSTRUCTIONS)).not.toBeOnTheScreen();
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
