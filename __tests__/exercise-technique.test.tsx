@@ -248,6 +248,38 @@ it('opens the video, and says when it cannot', async () => {
   expect(repsInput()).toHaveDisplayValue('9');
 });
 
+it('shows no buttons for what the exercise does not have', async () => {
+  await openApp();
+  await createRoutine('Rutina A');
+  await createExercise('Sin técnica');
+  await createExercise('Con notas', { notes: NOTES });
+  await createExercise('Con video', { videoLink: VIDEO_LINK });
+  await createTimedExercise('Plancha', { instructions: INSTRUCTIONS, videoLink: VIDEO_LINK });
+  await press('Volver');
+  await startWorkout();
+
+  await openExercise('Sin técnica');
+  expect(exerciseActions()).toEqual(['Omitir']);
+  await press('Completar serie 1');
+  expect(exerciseActions()).toEqual([]);
+  await press('Volver');
+  await openExercise('Con notas');
+  expect(exerciseActions()).toEqual(['Técnica', 'Omitir']);
+  await press('Volver');
+  await openExercise('Con video');
+  expect(exerciseActions()).toEqual(['Video', 'Omitir']);
+  await press('Completar serie 1');
+  expect(exerciseActions()).toEqual(['Video']);
+  await press('Volver');
+  await openExercise('Plancha');
+  expect(exerciseActions()).toEqual(['Técnica', 'Video', 'Omitir']);
+
+  await press('Iniciar serie 1');
+  expect(exerciseActions()).toEqual([]);
+  await press('Terminar y guardar 0:01');
+  expect(exerciseActions()).toEqual(['Técnica', 'Video']);
+});
+
 async function openApp() {
   await renderRouter('./app', { initialUrl: '/' });
 }
@@ -282,6 +314,17 @@ async function createExercise(name: string, technique: Technique = {}) {
   await writeTechnique(technique);
   await press('Continuar');
   await saveOnlySet(name);
+}
+
+/** From the editor of a routine, where it returns. It has one set of 1:00. */
+async function createTimedExercise(name: string, technique: Technique) {
+  await openNewExercise();
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), name);
+  await fireEvent.press(screen.getByRole('radio', { name: 'Tiempo' }));
+  await writeTechnique(technique);
+  await press('Continuar');
+  await fireEvent.changeText(screen.getByLabelText('Tiempo, serie 1'), '100');
+  await press('Listo');
 }
 
 /** From the editor of a routine, where it returns. */
@@ -328,6 +371,13 @@ async function openExercise(name: string) {
 async function startWorkout() {
   await press('Iniciar Rutina A');
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+/** The buttons under the name of the exercise, from left to right. */
+function exerciseActions() {
+  return screen
+    .queryAllByRole('button', { name: /^(Técnica|Video|Omitir)$/ })
+    .map(({ props }) => props.accessibilityLabel);
 }
 
 function repsInput() {
