@@ -1824,6 +1824,35 @@ it('keeps a later correction when one with a future date is sent again', async (
   expect(await runSql(readReps)).toEqual([{ reps: 9 }]);
 });
 
+it('accepts a new edit from the phone with its clock ahead', async () => {
+  await pushChanges(users.owner, changes);
+  await pushPosition({ position: 2, updated_at: '2100-01-01T00:00:00.000Z' });
+  await pushPosition({ position: 3, updated_at: await readLaterDate() });
+  await runSql('SELECT pg_sleep(0.01)');
+
+  await pushPosition({ position: 4, updated_at: '2100-01-01T00:01:00.000Z' });
+
+  expect(await runSql('SELECT position FROM gym.routine_exercises')).toEqual([{ position: 4 }]);
+});
+
+it('does not let a user read or add limited dates of another', async () => {
+  await pushChanges(users.owner, changes);
+  await pushPosition({ position: 2, updated_at: '2100-01-01T00:00:00.000Z' });
+  const readRows = 'SELECT row_id FROM gym.limited_dates';
+  const ownerRows = [{ row_id: routineExercise.id }];
+  expect(await runAsUser(users.owner, readRows)).toEqual(ownerRows);
+
+  expect(await runAsUser(users.stranger, readRows)).toEqual([]);
+  await expect(
+    runAsUser(
+      users.stranger,
+      `INSERT INTO gym.limited_dates (user_id, row_id, sent_date, given_date)
+       VALUES ('${users.owner}', '${routine.id}', '2100-01-01', '2000-01-01')`,
+    ),
+  ).rejects.toThrow('row-level security');
+  expect(await runSql(readRows)).toEqual(ownerRows);
+});
+
 function pushPosition(change: object) {
   return pushChanges(users.owner, {
     ...noChanges,
