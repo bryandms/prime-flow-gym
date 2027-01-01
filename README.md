@@ -16,7 +16,9 @@ An offline-first gym tracker for Android, built with Expo and Supabase.
 
 [Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [Build an APK](#build-a-signed-apk) · [Contributing](#contributing)
 
-<!-- main demo -->
+<img src="docs/assets/demos/workout.gif" alt="A workout in the app: start a routine, log sets with their rest, finish it and see it in the history" width="280" />
+
+<sub>A real workout with demo data, shortened.</sub>
 
 </div>
 
@@ -26,6 +28,7 @@ An offline-first gym tracker for Android, built with Expo and Supabase.
 ## Contents
 
 - [Overview](#overview)
+- [Screens](#screens)
 - [Features](#features)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
@@ -49,7 +52,47 @@ A gym does not always have internet, and a workout does not always go as planned
 
 It has one user per installation: you run it with your own Supabase project and your own account. There is no sign-up screen and no public server.
 
-<!-- gallery -->
+## Screens
+
+<table>
+  <tr>
+    <th>Routines</th>
+    <th>Set by set</th>
+    <th>Log a set</th>
+    <th>Rest</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/screenshots/routines.png" alt="List of routines with their exercises and sets" width="200" /></td>
+    <td align="center"><img src="docs/assets/screenshots/exercise-sets.png" alt="Reps and weight planned for each set, and the rest time" width="200" /></td>
+    <td align="center"><img src="docs/assets/screenshots/log-set.png" alt="Logging a set, with the values of the last time" width="200" /></td>
+    <td align="center"><img src="docs/assets/screenshots/rest.png" alt="Rest countdown after a set" width="200" /></td>
+  </tr>
+  <tr>
+    <th>Stopwatch</th>
+    <th>Summary</th>
+    <th>History</th>
+    <th>Workout detail</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/screenshots/stopwatch.png" alt="Stopwatch of a timed set" width="200" /></td>
+    <td align="center"><img src="docs/assets/screenshots/summary.png" alt="Summary of a finished workout" width="200" /></td>
+    <td align="center"><img src="docs/assets/screenshots/history.png" alt="Past workouts by month" width="200" /></td>
+    <td align="center"><img src="docs/assets/screenshots/workout-detail.png" alt="Sets done in a past workout" width="200" /></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <th>Timed sets</th>
+    <th>Offline changes</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/demos/stopwatch.gif" alt="Starting the stopwatch of a timed set" width="200" /></td>
+    <td align="center"><img src="docs/assets/demos/offline.gif" alt="A change saved without internet, which syncs when the connection returns" width="200" /></td>
+  </tr>
+</table>
+
+All the images are from the real app, with demo data.
 
 ## Features
 
