@@ -41,6 +41,12 @@ it.each([URL_NAME, KEY_NAME])('says which Supabase value is missing: %s', (missi
   expect(openSignInRoute).toThrow(`${missingName} is missing`);
 });
 
+it.each([URL_NAME, KEY_NAME])('says which Supabase value is empty: %s', (emptyName) => {
+  process.env[emptyName] = '';
+
+  expect(openSignInRoute).toThrow(`${emptyName} is missing`);
+});
+
 it.each([
   { missingName: URL_NAME, content: `${KEY_NAME}=any-key` },
   { missingName: KEY_NAME, content: `${URL_NAME}=https://any.supabase.co\n${KEY_NAME}=` },
