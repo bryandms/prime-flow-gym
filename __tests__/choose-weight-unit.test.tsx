@@ -1,11 +1,11 @@
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
-import { startSupabaseServer } from '../test-support/supabase-server';
+import { serverWorkoutSets, startSupabaseServer } from '../test-support/supabase-server';
 
 beforeEach(() => {
   startWithEmptyDatabase();
@@ -188,6 +188,34 @@ it('adds an extra set in the unit of the last one', async () => {
   await openExercise('Press de banca');
   expect(setLabels()).toEqual(labels);
   expect(weightInput('lb')).toHaveDisplayValue('45');
+});
+
+it('backs up each set with its unit', async () => {
+  await openWorkout([
+    {
+      name: 'Press de banca',
+      sets: [
+        { result: '12', weight: '20' },
+        { result: '10', weight: '25' },
+        { result: '8', weight: '30' },
+      ],
+    },
+  ]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await chooseUnit('lb');
+  await fireEvent.changeText(weightInput('lb'), '55');
+  await press('Completar serie 2');
+  await press('Finalizar');
+  await confirmFinish();
+
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(3));
+  expect(serverWorkoutSets).toEqual([
+    expect.objectContaining({ position: 1, weight: 20, weight_unit: 'kg' }),
+    expect.objectContaining({ position: 2, weight: 55, weight_unit: 'lb' }),
+    // Not done, so it keeps the unit of its plan.
+    expect.objectContaining({ position: 3, planned_weight: 30, weight: null, weight_unit: 'kg' }),
+  ]);
 });
 
 type WeightUnit = 'kg' | 'lb';
