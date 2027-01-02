@@ -324,6 +324,16 @@ it('restores the planned unit when a set is marked as not done', async () => {
     'Serie 1, 12 reps × 20 kg, Ahora',
     'Serie 2, 10 reps × 25 kg, Pendiente',
   ]);
+
+  // Without a result, the server gets the unit of the plan.
+  await press('Volver');
+  await finishWorkout();
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(2));
+  expect(serverWorkoutSets[1]).toMatchObject({
+    planned_weight: 25,
+    weight: null,
+    weight_unit: 'kg',
+  });
 });
 
 it('opens with the unit of the last weight when the routine has none', async () => {
