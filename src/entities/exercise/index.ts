@@ -28,3 +28,4 @@ export { SetFields } from './ui/set-fields';
 export { SetTableHeader } from './ui/set-table';
 export { SetsForm } from './ui/sets-form';
 export { TechniqueFields } from './ui/technique-fields';
+export { WeightUnitSelector } from './ui/weight-unit-selector';

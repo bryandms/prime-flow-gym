@@ -1,12 +1,22 @@
 import { runOnDatabase } from './node-sqlite';
 
+/** Leaves the device as the version where the unit could not be chosen during a workout did. */
+export function returnToVersionWithoutUnitChoice() {
+  runOnDatabase(`
+    ALTER TABLE workout_exercises DROP COLUMN chosen_unit;
+    PRAGMA user_version = 20;
+  `);
+}
+
 /** Leaves the device as the version that ignored the order of other devices did. */
 export function returnToVersionWithoutOrder() {
+  returnToVersionWithoutUnitChoice();
   runOnDatabase('PRAGMA user_version = 19');
 }
 
 /** Leaves the device as the version without techniques did. */
 export function returnToVersionWithoutTechnique() {
+  returnToVersionWithoutOrder();
   runOnDatabase(`
     ALTER TABLE exercises DROP COLUMN instructions;
     ALTER TABLE exercises DROP COLUMN video_url;

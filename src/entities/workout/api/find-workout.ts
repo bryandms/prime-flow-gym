@@ -41,6 +41,8 @@ export type WorkoutExercise = {
   instructions: string | null;
   videoUrl: string | null;
   notes: string | null;
+  /** The one of its pending sets, on this device. Null until the user chooses it. */
+  chosenUnit: WeightUnit | null;
   sets: WorkoutSet[];
   /** Null unless the exercise was skipped. It can have completed sets too. */
   incident: Incident | null;

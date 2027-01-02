@@ -22,7 +22,7 @@ export async function addExercises<Row extends WorkoutRow>(
   const workoutIds = JSON.stringify(workouts.map(({ id }) => id));
   const exercises = await database.getAllAsync<ExerciseRow>(
     `SELECT workout_exercises.id, name, type, instructions, video_url AS videoUrl,
-       workout_exercises.notes, workout_id AS workoutId, reason,
+       workout_exercises.notes, chosen_unit AS chosenUnit, workout_id AS workoutId, reason,
        workout_incidents.notes AS incidentNotes
      FROM workout_exercises
      LEFT JOIN workout_incidents

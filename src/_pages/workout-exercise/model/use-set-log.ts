@@ -13,14 +13,16 @@ import {
 import type { WorkoutExercise } from '@/entities/workout';
 import type { TimedSet } from '@/features/stopwatch';
 import { usePressPause } from '@/shared/ui';
+import type { WeightUnit } from '@/shared/weight';
 
 import { addSet } from '../api/add-set';
 import { removeSet } from '../api/remove-set';
 import { resumeExercise } from '../api/resume-exercise';
+import { saveChosenUnit } from '../api/save-chosen-unit';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
 import { toExtraSetInput, toLoggedSetInput, toSetsInput } from './to-sets-input';
 
-/** What can fail. Correcting a set or marking it as not done also saves it. */
+/** What can fail. Correcting a set, marking it as not done or choosing its unit also saves it. */
 type SetAction = 'save' | 'add' | 'remove' | 'resume';
 
 export type SetLogOptions = {
@@ -41,11 +43,12 @@ type SetLogEvents = SetLogOptions & {
  * completed set always opens with what was logged.
  */
 export function useSetLog(
-  { id: exerciseId, type, sets }: WorkoutExercise,
+  exercise: WorkoutExercise,
   { isSaving, onSavingChange, onSaved, onCompleted, onStarted }: SetLogEvents,
 ) {
+  const { id: exerciseId, type, sets } = exercise;
   const database = useSQLiteContext();
-  const form = useSetsForm(doneSetSchemas[type], toSetsInput(sets));
+  const form = useSetsForm(doneSetSchemas[type], toSetsInput(exercise));
   const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
   const [chosenSetId, setChosenSetId] = useState<string>();
   const [failedAction, setFailedAction] = useState<SetAction>();
@@ -79,6 +82,17 @@ export function useSetLog(
     form.clearErrors(`sets.${index}`);
   }
 
+  /** For every pending set. The buttons stay the same, so they can be pressed at once. */
+  function chooseUnit(unit: WeightUnit) {
+    return runAction('save', async () => {
+      await saveChosenUnit(database, { workoutExerciseId: exerciseId, unit });
+      sets.forEach(({ completedAt }, index) => {
+        if (completedAt === null) form.setValue(`sets.${index}.weightUnit`, unit);
+      });
+      await onSaved();
+    });
+  }
+
   /** The set with the values of its fields, or nothing if they are not valid. */
   async function readCurrentSet() {
     const isValid = await form.trigger([
@@ -87,10 +101,10 @@ export function useSetLog(
     ]);
     if (!isValid) return;
 
-    const { reps, duration, weight } = doneSetSchemas[type].parse(
+    const { reps, duration, weight, weightUnit } = doneSetSchemas[type].parse(
       form.getValues(`sets.${currentIndex}`),
     );
-    return { id: sets[currentIndex].id, reps, duration, weight };
+    return { id: sets[currentIndex].id, reps, duration, weight, weightUnit };
   }
 
   async function saveCurrentSet() {
@@ -166,12 +180,18 @@ export function useSetLog(
     });
   }
 
-  async function runSave(action: SetAction, save: () => Promise<void>) {
+  function runSave(action: SetAction, save: () => Promise<void>) {
+    return runAction(action, async () => {
+      await save();
+      pausePresses();
+    });
+  }
+
+  async function runAction(action: SetAction, run: () => Promise<void>) {
     onSavingChange(true);
     setFailedAction(undefined);
     try {
-      await save();
-      pausePresses();
+      await run();
     } catch {
       setFailedAction(action);
     } finally {
@@ -190,6 +210,7 @@ export function useSetLog(
     /** For a button that another one replaces without saving a set. */
     pausePresses,
     chooseSet,
+    chooseUnit,
     saveCurrentSet,
     startCurrentSet,
     markCurrentSetAsNotDone,

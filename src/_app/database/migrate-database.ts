@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 20;
+const DATABASE_VERSION = 21;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -54,6 +54,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await restartDownloads(database);
     }
     if (currentVersion < 20) await restartDownloads(database);
+    if (currentVersion < 21) await addUnitChoice(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -358,4 +359,10 @@ function addTechnique(database: SQLiteDatabase) {
     ALTER TABLE workout_exercises ADD COLUMN video_url TEXT;
     ALTER TABLE workout_exercises ADD COLUMN notes TEXT;
   `);
+}
+
+// Only for a workout in progress. Null until the user chooses a unit for the pending sets of the
+// exercise: until then, each set keeps its own. It is not synced.
+function addUnitChoice(database: SQLiteDatabase) {
+  return database.execAsync('ALTER TABLE workout_exercises ADD COLUMN chosen_unit TEXT');
 }
