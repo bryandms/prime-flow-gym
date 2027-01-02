@@ -45,6 +45,42 @@ it('logs the pending sets in the chosen unit without converting', async () => {
   ]);
 });
 
+it('keeps the unit of the done sets and of the routine', async () => {
+  await openWorkout([
+    {
+      name: 'Press de banca',
+      sets: [
+        { result: '12', weight: '20' },
+        { result: '10', weight: '25' },
+      ],
+    },
+  ]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await chooseUnit('lb');
+  await fireEvent.changeText(weightInput('lb'), '55');
+  await press('Completar serie 2');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps × 20 kg, Hecha',
+    'Serie 2, 10 reps × 55 lb, Hecha',
+  ]);
+
+  // Correcting a set does not change its unit either.
+  await chooseSet(1);
+  await fireEvent.changeText(weightInput('kg'), '22,5');
+  await press('Guardar corrección');
+  expect(setLabels()[0]).toBe('Serie 1, 12 reps × 22,5 kg, Hecha');
+
+  await press('Volver');
+  await press('Finalizar entrenamiento');
+  await press('Listo');
+  await press('Editar Rutina A');
+  await openExercise('Press de banca');
+  expect(chosenUnit()).toBe('kg');
+  expect(screen.getByLabelText('Peso en kg, serie 1')).toHaveDisplayValue('20');
+  expect(screen.getByLabelText('Peso en kg, serie 2')).toHaveDisplayValue('25');
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };
@@ -106,6 +142,10 @@ async function openExercise(name: string) {
 /** The position, values and status of each set of the open exercise, from top to bottom. */
 function setLabels() {
   return screen.getAllByLabelText(/^Serie \d+, /).map((set) => set.props.accessibilityLabel);
+}
+
+async function chooseSet(position: number) {
+  await press(setLabels()[position - 1]);
 }
 
 async function chooseUnit(unit: WeightUnit) {
