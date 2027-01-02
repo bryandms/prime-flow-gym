@@ -54,8 +54,8 @@ export async function findStopwatch(database: SQLiteDatabase, workoutId: string)
 }
 
 /**
- * For a transaction. Saves the set with the time done, removes the stopwatch and starts the rest. Returns
- * whether there is a rest.
+ * For a transaction. Saves the set with the time done, in the unit chosen for its exercise, removes the
+ * stopwatch and starts the rest. Returns whether there is a rest.
  */
 export async function completeStopwatch(database: SQLiteDatabase, workoutId: string) {
   const stopwatch = await findStopwatch(database, workoutId);
@@ -66,7 +66,11 @@ export async function completeStopwatch(database: SQLiteDatabase, workoutId: str
   const completedAt = stopwatch.endsAt !== null && stopwatch.endsAt < now ? stopwatch.endsAt : now;
   await database.runAsync(
     `UPDATE workout_sets
-     SET duration_seconds = $duration, weight = $weight, completed_at = $completedAt, updated_at = $now
+     SET duration_seconds = $duration, weight = $weight,
+       weight_unit = coalesce(
+         (SELECT chosen_unit FROM workout_exercises WHERE id = workout_exercise_id), weight_unit
+       ),
+       completed_at = $completedAt, updated_at = $now
      WHERE id = $setId`,
     {
       $setId: stopwatch.setId,

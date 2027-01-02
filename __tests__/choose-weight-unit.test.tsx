@@ -123,6 +123,47 @@ it('does not choose the unit when it cannot be saved', async () => {
   expect(weightInput('lb')).toBeOnTheScreen();
 });
 
+it('saves the chosen unit with the stopwatch', async () => {
+  await openWorkout([
+    {
+      name: 'Plancha',
+      type: 'Tiempo',
+      sets: [{ result: '30' }, { result: '45' }, { result: '100' }],
+    },
+  ]);
+  await openExercise('Plancha');
+  await chooseUnit('lb');
+  await fireEvent.changeText(weightInput('lb'), '25');
+  await press('Iniciar serie 1');
+  await wait(30);
+  expect(setLabels()).toEqual([
+    'Serie 1, 0:30 × 25 lb, Hecha',
+    'Serie 2, 0:45, Ahora',
+    'Serie 3, 1:00, Pendiente',
+  ]);
+
+  // It ends with the app closed.
+  await fireEvent.changeText(weightInput('lb'), '27,5');
+  await press('Iniciar serie 2');
+  await screen.unmount();
+  await wait(60);
+  await reopenWorkout();
+  await openExercise('Plancha');
+  expect(setLabels()[1]).toBe('Serie 2, 0:45 × 27,5 lb, Hecha');
+
+  // Finishing the workout saves it too.
+  await fireEvent.changeText(weightInput('lb'), '30');
+  await press('Iniciar serie 3');
+  await press('Finalizar');
+  await confirmFinish();
+  await press('Listo');
+  await press('Historial');
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, / }));
+  expect(
+    await screen.findByText(/^0:30 × 25 lb, 0:45 × 27,5 lb, 0:0\d × 30 lb$/),
+  ).toBeOnTheScreen();
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };
@@ -156,6 +197,12 @@ async function reopenWorkout() {
   await screen.unmount();
   await renderRouter('./app', { initialUrl: '/' });
   await press('Continuar entrenamiento');
+}
+
+/** The panel repeats the label of the button that opened it, and is the last one on the screen. */
+async function confirmFinish() {
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Finalizar entrenamiento' }).at(-1)!);
+  await wait(1);
 }
 
 async function addExercise({ name, type = 'Repeticiones', unit = 'kg', sets }: ExerciseValues) {
