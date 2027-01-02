@@ -494,6 +494,43 @@ it('keeps a written weight that is the same number as the planned one', async ()
   expect(weightInput('lb')).toHaveDisplayValue('25');
 });
 
+it('gives the chosen unit only to the undone sets of its exercise when finishing', async () => {
+  await openWorkout([
+    { name: 'Press de banca', sets: [{ result: '12' }, { result: '10' }] },
+    { name: 'Remo', sets: [{ result: '12' }, { result: '10' }] },
+  ]);
+  await openExercise('Press de banca');
+  await fireEvent.changeText(weightInput('kg'), '20');
+  await press('Completar serie 1');
+  await chooseUnit('lb');
+  await press('Volver');
+  await finishWorkout();
+
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(4));
+  expect(serverWorkoutSets.map(({ weight, weight_unit }) => [weight, weight_unit])).toEqual([
+    [20, 'kg'],
+    [null, 'lb'],
+    [null, 'kg'],
+    [null, 'kg'],
+  ]);
+});
+
+it('keeps the logged weight of a set marked as not done after returning to the exercise', async () => {
+  await openWorkout([{ name: 'Press de banca', sets: [{ result: '12', weight: '20' }] }]);
+  await openExercise('Press de banca');
+  await chooseUnit('lb');
+  await fireEvent.changeText(weightInput('lb'), '20');
+  await press('Completar serie 1');
+  await press('Volver');
+
+  await openExercise('Press de banca');
+  await chooseSet(1);
+  await press('Marcar como no hecha');
+  await chooseUnit('kg');
+  await chooseUnit('lb');
+  expect(weightInput('lb')).toHaveDisplayValue('20');
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };
