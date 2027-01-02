@@ -1,8 +1,8 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
 import { startInForeground } from '../test-support/app-state';
-import { startWithNetwork } from '../test-support/network';
-import { startWithEmptyDatabase } from '../test-support/node-sqlite';
+import { disconnectNetwork, startWithNetwork } from '../test-support/network';
+import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
 import { startSignedIn } from '../test-support/secure-store';
 import { startSupabaseServer } from '../test-support/supabase-server';
@@ -81,6 +81,48 @@ it('keeps the unit of the done sets and of the routine', async () => {
   expect(screen.getByLabelText('Peso en kg, serie 2')).toHaveDisplayValue('25');
 });
 
+it('keeps the chosen unit after reopening the app, offline', async () => {
+  await openWorkout([{ name: 'Press de banca', sets: [{ result: '12' }, { result: '10' }] }]);
+  await act(async () => disconnectNetwork());
+  await openExercise('Press de banca');
+  await chooseUnit('lb');
+  await fireEvent.changeText(weightInput('lb'), '45');
+  await press('Completar serie 1');
+  await press('Volver');
+  await openExercise('Press de banca');
+  expect(chosenUnit()).toBe('lb');
+  expect(weightInput('lb')).toBeOnTheScreen();
+
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  expect(chosenUnit()).toBe('lb');
+  await fireEvent.changeText(weightInput('lb'), '47,5');
+  await press('Completar serie 2');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps × 45 lb, Hecha',
+    'Serie 2, 10 reps × 47,5 lb, Hecha',
+  ]);
+});
+
+it('does not choose the unit when it cannot be saved', async () => {
+  const saveError = 'No se pudo guardar la serie. Inténtalo de nuevo.';
+  await openWorkout([{ name: 'Press de banca', sets: [{ result: '12' }] }]);
+  await openExercise('Press de banca');
+  runOnDatabase(`
+    CREATE TRIGGER reject_changes BEFORE UPDATE ON workout_exercises
+    BEGIN SELECT RAISE(ABORT, 'disk full'); END;
+  `);
+  await chooseUnit('lb');
+  expect(screen.getByText(saveError)).toBeOnTheScreen();
+  expect(chosenUnit()).toBe('kg');
+  expect(weightInput('kg')).toBeOnTheScreen();
+
+  runOnDatabase('DROP TRIGGER reject_changes');
+  await chooseUnit('lb');
+  expect(screen.queryByText(saveError)).not.toBeOnTheScreen();
+  expect(weightInput('lb')).toBeOnTheScreen();
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };
@@ -107,6 +149,13 @@ async function openWorkout(exercises: ExerciseValues[]) {
 async function startWorkout() {
   await press('Iniciar Rutina A');
   await screen.findByRole('header', { name: 'Elige un ejercicio' });
+}
+
+/** Leaves the list of exercises open. */
+async function reopenWorkout() {
+  await screen.unmount();
+  await renderRouter('./app', { initialUrl: '/' });
+  await press('Continuar entrenamiento');
 }
 
 async function addExercise({ name, type = 'Repeticiones', unit = 'kg', sets }: ExerciseValues) {
