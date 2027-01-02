@@ -400,6 +400,31 @@ it('keeps a workout in progress when updating from the previous version', async 
   expect(setLabels()).toEqual(labels);
 });
 
+it('corrects a set left undone without a planned weight in the chosen unit', async () => {
+  await openWorkout([{ name: 'Press de banca', sets: [{ result: '12' }, { result: '10' }] }]);
+  await logWeight('Press de banca', { unit: 'lb', weight: '45' });
+  await finishWorkout();
+  await waitFor(() => expect(serverWorkoutSets).toHaveLength(2));
+  expect(serverWorkoutSets[1]).toMatchObject({ weight: null, weight_unit: 'lb' });
+
+  await press('Historial');
+  await fireEvent.press(await screen.findByRole('button', { name: /^Rutina A, / }));
+  await press('Corregir Press de banca');
+  await fireEvent.changeText(await screen.findByLabelText('Repeticiones, serie 2'), '10');
+  await fireEvent.changeText(screen.getByLabelText('Peso en lb, serie 2'), '47,5');
+  await press('Listo');
+  expect(await screen.findByText('12 × 45 lb, 10 × 47,5 lb')).toBeOnTheScreen();
+  await waitFor(() =>
+    expect(serverWorkoutSets[1]).toMatchObject({ weight: 47.5, weight_unit: 'lb' }),
+  );
+
+  await press('Volver');
+  await press('Entrenar');
+  await startWorkout();
+  await openExercise('Press de banca');
+  expect(chosenUnit()).toBe('lb');
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };

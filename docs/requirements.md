@@ -133,7 +133,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - List past workouts with their date, routine, sets done, and exercises skipped and not completed.
 - Detail: exercises, sets, weights, reps, durations, skipped exercises with reasons, and total duration. Sets to failure say so: "fallo: 9 × 30 kg". As the last time of an exercise, "9 reps × 30 kg, al fallo".
 - A skipped exercise says its reason, with the notes below: "Omitido: máquina fuera de servicio". If it has sets done, they go first.
-- Finished workouts can be deleted, or corrected to fix mistakes: the reps or time and the weight of each set, or whether it was done. The unit cannot be changed. This never changes the routine.
+- Finished workouts can be deleted, or corrected to fix mistakes: the reps or time and the weight of each set, or whether it was done. The unit cannot be changed: a set left undone has the one chosen during the workout, or the one of its planned weight if it has one. This never changes the routine.
 - Later changes to a routine never alter past workouts.
 
 ## 10. Offline and sync
