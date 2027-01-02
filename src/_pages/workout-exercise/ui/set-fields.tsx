@@ -23,6 +23,7 @@ type SetFieldsProps = {
   index: number;
   /** Runs the change of a field, or ignores it when the sets cannot change. */
   onEdit: (edit: () => void) => void;
+  onWeightWritten: (weight: string) => void;
   /** Runs a press of − or +, or ignores it when it is the second tap on what was in its place. */
   onPressStep: (step: () => void) => void;
 };
@@ -32,6 +33,7 @@ export function SetFields({
   type,
   index,
   onEdit,
+  onWeightWritten,
   onPressStep,
 }: SetFieldsProps) {
   const reps = useController({ control, name: `sets.${index}.reps` });
@@ -56,9 +58,10 @@ export function SetFields({
   }
 
   function changeWeight(text: string) {
-    onEdit(() =>
-      setValue(`sets.${index}.weight`, text, { shouldValidate: weightError !== undefined }),
-    );
+    onEdit(() => {
+      setValue(`sets.${index}.weight`, text, { shouldValidate: weightError !== undefined });
+      onWeightWritten(text);
+    });
   }
 
   return (

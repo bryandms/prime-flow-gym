@@ -35,17 +35,21 @@ function showInUnit(input: SetInput, unit: WeightUnit | null): SetInput {
   return { ...input, weight: '', weightUnit: unit };
 }
 
-type UnitChange = { set: WorkoutSet; unit: WeightUnit };
+type UnitChange = { set: WorkoutSet; unit: WeightUnit; isWeightWritten: boolean };
 
 /**
  * For a pending set. Keeps the weight that the user wrote, without converting it. The planned one is
  * only shown in its own unit.
  */
-export function changeUnit(input: SetInput, { set, unit }: UnitChange): SetInput {
+export function changeUnit(input: SetInput, { set, unit, isWeightWritten }: UnitChange): SetInput {
   if (unit === input.weightUnit) return input;
+  const weight = isWeightWritten ? input.weight : toPendingSetInput(set, unit).weight;
+  return { ...input, weight, weightUnit: unit };
+}
 
-  const plannedWeight = formatWeight(set.plannedWeight);
-  const writtenWeight = input.weight === plannedWeight ? '' : input.weight;
-  const emptyWeight = unit === set.plannedWeightUnit ? plannedWeight : '';
-  return { ...input, weight: writtenWeight || emptyWeight, weightUnit: unit };
+/** Whether the weight is not the planned one: another number, or the same in the other unit. */
+export function hasOwnWeight({ weight, weightUnit }: SetInput, set: WorkoutSet) {
+  const isPlanned =
+    weight === formatWeight(set.plannedWeight) && weightUnit === set.plannedWeightUnit;
+  return weight !== '' && !isPlanned;
 }

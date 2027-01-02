@@ -435,6 +435,65 @@ it('corrects a set left undone without a planned weight in the chosen unit', asy
   expect(chosenUnit()).toBe('lb');
 });
 
+it('keeps a written weight that is the same number as the planned one', async () => {
+  await openWorkout([
+    {
+      name: 'Press de banca',
+      sets: [
+        { result: '12', weight: '20' },
+        { result: '10', weight: '25' },
+      ],
+    },
+  ]);
+  await openExercise('Press de banca');
+  await chooseUnit('lb');
+  await fireEvent.changeText(weightInput('lb'), '20');
+  await chooseUnit('kg');
+  expect(weightInput('kg')).toHaveDisplayValue('20');
+  await chooseUnit('lb');
+  expect(weightInput('lb')).toHaveDisplayValue('20');
+
+  // Once deleted, the planned one returns, and it was not written.
+  await fireEvent.changeText(weightInput('lb'), '');
+  await chooseUnit('kg');
+  expect(weightInput('kg')).toHaveDisplayValue('20');
+  await chooseUnit('lb');
+  expect(weightInput('lb')).toHaveDisplayValue('');
+
+  // Also with the buttons.
+  await chooseUnit('kg');
+  await chooseSet(2);
+  await press('Más kg');
+  await press('Menos kg');
+  await chooseUnit('lb');
+  expect(weightInput('lb')).toHaveDisplayValue('25');
+
+  // After marking a set as not done, its weight is the planned one only in the same unit.
+  await press('Completar serie 2');
+  await chooseSet(2);
+  await press('Marcar como no hecha');
+  await chooseUnit('kg');
+  await chooseUnit('lb');
+  expect(weightInput('lb')).toHaveDisplayValue('25');
+  await chooseUnit('kg');
+  await chooseSet(1);
+  await press('Completar serie 1');
+  await chooseSet(1);
+  await press('Marcar como no hecha');
+  await chooseUnit('lb');
+  expect(weightInput('lb')).toHaveDisplayValue('');
+
+  // An extra set is planned with the weight of the last one.
+  await chooseSet(2);
+  await press('Completar serie 2');
+  await press('Agregar serie');
+  expect(weightInput('lb')).toHaveDisplayValue('25');
+  await chooseUnit('kg');
+  expect(weightInput('kg')).toHaveDisplayValue('');
+  await chooseUnit('lb');
+  expect(weightInput('lb')).toHaveDisplayValue('25');
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };

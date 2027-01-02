@@ -58,6 +58,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     pausePresses,
     chooseSet,
     chooseUnit,
+    onWeightWritten,
     saveCurrentSet,
     startCurrentSet,
     markCurrentSetAsNotDone,
@@ -255,6 +256,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
             type={type}
             index={currentIndex}
             onEdit={editUnlessSaving}
+            onWeightWritten={onWeightWritten}
             onPressStep={pauseAfterSkip.pressUnlessPaused}
           />
           {failedAction === 'save' && (

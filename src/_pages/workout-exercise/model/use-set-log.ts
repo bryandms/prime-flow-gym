@@ -1,6 +1,6 @@
 import { usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFieldArray } from 'react-hook-form';
 
 import {
@@ -22,6 +22,7 @@ import { saveChosenUnit } from '../api/save-chosen-unit';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
 import {
   changeUnit,
+  hasOwnWeight,
   toExtraSetInput,
   toLoggedSetInput,
   toPendingSetInput,
@@ -56,6 +57,8 @@ export function useSetLog(
   const database = useSQLiteContext();
   const form = useSetsForm(doneSetSchemas[type], toSetsInput(exercise));
   const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
+  // The ids of the sets whose weight is not the planned one, even if it is the same number.
+  const writtenWeights = useRef(new Set<string>());
   const [chosenSetId, setChosenSetId] = useState<string>();
   const [failedAction, setFailedAction] = useState<SetAction>();
   const { pausePresses, pressUnlessPaused } = usePressPause();
@@ -83,6 +86,12 @@ export function useSetLog(
     setFailedAction(undefined);
   }
 
+  /** An empty field lets the planned weight return. */
+  function markWeight(setId: string, isWritten: boolean) {
+    if (isWritten) writtenWeights.current.add(setId);
+    else writtenWeights.current.delete(setId);
+  }
+
   function showLoggedValues(index: number) {
     form.setValue(`sets.${index}`, toLoggedSetInput(sets[index]));
     form.clearErrors(`sets.${index}`);
@@ -102,7 +111,8 @@ export function useSetLog(
       sets.forEach((set, index) => {
         if (set.completedAt !== null) return;
         const input = form.getValues(`sets.${index}`);
-        form.setValue(`sets.${index}`, changeUnit(input, { set, unit }));
+        const isWeightWritten = writtenWeights.current.has(set.id);
+        form.setValue(`sets.${index}`, changeUnit(input, { set, unit, isWeightWritten }));
       });
       await onSaved();
     });
@@ -169,6 +179,7 @@ export function useSetLog(
       const set = sets[currentIndex];
       await markSetAsNotDone(database, set.id);
       if (chosenUnit !== null && set.weightUnit !== chosenUnit) showPlannedWeight(currentIndex);
+      markWeight(set.id, hasOwnWeight(form.getValues(`sets.${currentIndex}`), set));
       await onSaved();
     });
   }
@@ -231,6 +242,8 @@ export function useSetLog(
     pausePresses,
     chooseSet,
     chooseUnit,
+    /** Runs when the user writes the weight of the open set, or changes it with − and +. */
+    onWeightWritten: (weight: string) => markWeight(sets[currentIndex].id, weight !== ''),
     saveCurrentSet,
     startCurrentSet,
     markCurrentSetAsNotDone,
