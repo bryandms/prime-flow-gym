@@ -361,8 +361,13 @@ function addTechnique(database: SQLiteDatabase) {
   `);
 }
 
-// Only for a workout in progress. Null until the user chooses a unit for the pending sets of the
-// exercise: until then, each set keeps its own. It is not synced.
+// Only for a workout in progress, and not synced. `chosen_unit` is the one of the pending sets, or null
+// until the user chooses it: until then, each set keeps its own. `weight_unit` is the unit of the result
+// once a set is done, so the one of its plan is kept apart. A downloaded set has none.
 function addUnitChoice(database: SQLiteDatabase) {
-  return database.execAsync('ALTER TABLE workout_exercises ADD COLUMN chosen_unit TEXT');
+  return database.execAsync(`
+    ALTER TABLE workout_exercises ADD COLUMN chosen_unit TEXT;
+    ALTER TABLE workout_sets ADD COLUMN planned_weight_unit TEXT;
+    UPDATE workout_sets SET planned_weight_unit = weight_unit;
+  `);
 }

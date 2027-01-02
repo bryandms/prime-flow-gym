@@ -5,6 +5,7 @@ export function findPendingUnit({ chosenUnit, sets }: WorkoutExercise) {
   if (chosenUnit !== null) return chosenUnit;
 
   const pendingSets = sets.filter(({ completedAt }) => completedAt === null);
-  const [firstUnit, ...otherUnits] = new Set(pendingSets.map(({ weightUnit }) => weightUnit));
+  const units = new Set(pendingSets.map(({ plannedWeightUnit }) => plannedWeightUnit));
+  const [firstUnit, ...otherUnits] = units;
   return otherUnits.length === 0 ? firstUnit : undefined;
 }

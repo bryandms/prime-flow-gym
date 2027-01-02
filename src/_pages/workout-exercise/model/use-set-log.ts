@@ -20,7 +20,13 @@ import { removeSet } from '../api/remove-set';
 import { resumeExercise } from '../api/resume-exercise';
 import { saveChosenUnit } from '../api/save-chosen-unit';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
-import { toExtraSetInput, toLoggedSetInput, toSetsInput } from './to-sets-input';
+import {
+  changeUnit,
+  toExtraSetInput,
+  toLoggedSetInput,
+  toPendingSetInput,
+  toSetsInput,
+} from './to-sets-input';
 
 /** What can fail. Correcting a set, marking it as not done or choosing its unit also saves it. */
 type SetAction = 'save' | 'add' | 'remove' | 'resume';
@@ -46,7 +52,7 @@ export function useSetLog(
   exercise: WorkoutExercise,
   { isSaving, onSavingChange, onSaved, onCompleted, onStarted }: SetLogEvents,
 ) {
-  const { id: exerciseId, type, sets } = exercise;
+  const { id: exerciseId, type, sets, chosenUnit } = exercise;
   const database = useSQLiteContext();
   const form = useSetsForm(doneSetSchemas[type], toSetsInput(exercise));
   const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
@@ -82,12 +88,21 @@ export function useSetLog(
     form.clearErrors(`sets.${index}`);
   }
 
+  function showPlannedWeight(index: number) {
+    const { weight, weightUnit } = toPendingSetInput(sets[index], chosenUnit);
+    form.setValue(`sets.${index}.weight`, weight);
+    form.setValue(`sets.${index}.weightUnit`, weightUnit);
+    form.clearErrors(`sets.${index}.weight`);
+  }
+
   /** For every pending set. The buttons stay the same, so they can be pressed at once. */
   function chooseUnit(unit: WeightUnit) {
     return runAction('save', async () => {
       await saveChosenUnit(database, { workoutExerciseId: exerciseId, unit });
-      sets.forEach(({ completedAt }, index) => {
-        if (completedAt === null) form.setValue(`sets.${index}.weightUnit`, unit);
+      sets.forEach((set, index) => {
+        if (set.completedAt !== null) return;
+        const input = form.getValues(`sets.${index}`);
+        form.setValue(`sets.${index}`, changeUnit(input, { set, unit }));
       });
       await onSaved();
     });
@@ -145,10 +160,15 @@ export function useSetLog(
     onSavingChange(false);
   }
 
-  /** It stays open with the values that were in its fields. */
+  /**
+   * It stays open with the values that were in its fields, except a weight in another unit than the
+   * one of the pending sets.
+   */
   function markCurrentSetAsNotDone() {
     return runSave('save', async () => {
-      await markSetAsNotDone(database, sets[currentIndex].id);
+      const set = sets[currentIndex];
+      await markSetAsNotDone(database, set.id);
+      if (chosenUnit !== null && set.weightUnit !== chosenUnit) showPlannedWeight(currentIndex);
       await onSaved();
     });
   }

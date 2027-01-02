@@ -239,6 +239,92 @@ it('does not offer the unit in cardio or done sets', async () => {
   expect(unitSelector()).toBeOnTheScreen();
 });
 
+it('never shows a planned weight in the chosen unit', async () => {
+  const plannedLabels = [
+    'Serie 1, 12 reps × 20 kg, Ahora',
+    'Serie 2, 10 reps × 25 kg, Pendiente',
+    'Serie 3, 8 reps × 65 lb, Pendiente',
+  ];
+  await openWorkout([
+    {
+      name: 'Press de banca',
+      sets: [
+        { result: '12', weight: '20' },
+        { result: '10', weight: '25' },
+        { result: '8', weight: '65' },
+      ],
+    },
+  ]);
+  // Only an older version, or another device, leaves different units in the same exercise.
+  runOnDatabase(
+    "UPDATE workout_sets SET weight_unit = 'lb', planned_weight_unit = 'lb' WHERE position = 3",
+  );
+  await openExercise('Press de banca');
+  expect(chosenUnit()).toBeUndefined();
+  expect(setLabels()).toEqual(plannedLabels);
+
+  await chooseUnit('lb');
+  expect(setLabels()).toEqual(plannedLabels);
+  expect(weightInput('lb')).toHaveDisplayValue('');
+  await chooseUnit('kg');
+  expect(setLabels()).toEqual(plannedLabels);
+  expect(weightInput('kg')).toHaveDisplayValue('20');
+
+  // What the user wrote stays.
+  await fireEvent.changeText(weightInput('kg'), '45');
+  await chooseUnit('lb');
+  expect(weightInput('lb')).toHaveDisplayValue('45');
+
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual(plannedLabels);
+  expect(weightInput('lb')).toHaveDisplayValue('');
+  await press('Completar serie 1');
+  expect(setLabels()[0]).toBe('Serie 1, 12 reps, Hecha');
+  expect(weightInput('lb')).toHaveDisplayValue('');
+  await chooseSet(3);
+  expect(weightInput('lb')).toHaveDisplayValue('65');
+});
+
+it('restores the planned unit when a set is marked as not done', async () => {
+  await openWorkout([
+    {
+      name: 'Press de banca',
+      sets: [
+        { result: '12', weight: '20' },
+        { result: '10', weight: '25' },
+      ],
+    },
+  ]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await chooseUnit('lb');
+  await fireEvent.changeText(weightInput('lb'), '55');
+  await press('Completar serie 2');
+
+  await chooseSet(2);
+  await press('Marcar como no hecha');
+  expect(setLabels()[1]).toBe('Serie 2, 10 reps × 25 kg, Ahora');
+  // What was in its fields stays, like its unit.
+  expect(chosenUnit()).toBe('lb');
+  expect(weightInput('lb')).toHaveDisplayValue('55');
+
+  // Done before choosing the unit, so its weight is not in lb.
+  await chooseSet(1);
+  await press('Marcar como no hecha');
+  expect(setLabels()[0]).toBe('Serie 1, 12 reps × 20 kg, Ahora');
+  expect(weightInput('lb')).toHaveDisplayValue('');
+  await chooseUnit('kg');
+  expect(weightInput('kg')).toHaveDisplayValue('20');
+
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual([
+    'Serie 1, 12 reps × 20 kg, Ahora',
+    'Serie 2, 10 reps × 25 kg, Pendiente',
+  ]);
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };

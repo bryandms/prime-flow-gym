@@ -34,7 +34,8 @@ export async function addExercises<Row extends WorkoutRow>(
   const sets = await database.getAllAsync<SetRow>(
     `SELECT workout_sets.id, workout_exercise_id AS workoutExerciseId,
        planned_reps AS plannedReps, planned_duration_seconds AS plannedDuration,
-       is_to_failure AS isToFailure, planned_weight AS plannedWeight, weight_unit AS weightUnit,
+       is_to_failure AS isToFailure, planned_weight AS plannedWeight,
+       coalesce(planned_weight_unit, weight_unit) AS plannedWeightUnit, weight_unit AS weightUnit,
        reps, duration_seconds AS duration, weight, completed_at AS completedAt, is_extra AS isExtra
      FROM workout_sets
      JOIN workout_exercises ON workout_exercises.id = workout_sets.workout_exercise_id

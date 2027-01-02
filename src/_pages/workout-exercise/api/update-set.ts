@@ -21,7 +21,8 @@ export function saveSet(
 export function markSetAsNotDone(database: SQLiteDatabase, id: string) {
   return updateSet(database, {
     id,
-    values: 'reps = NULL, duration_seconds = NULL, weight = NULL, completed_at = NULL',
+    values: `reps = NULL, duration_seconds = NULL, weight = NULL,
+      weight_unit = planned_weight_unit, completed_at = NULL`,
   });
 }
 

@@ -102,9 +102,9 @@ async function copyExercise(
     await database.runAsync(
       `INSERT INTO workout_sets
          (id, workout_exercise_id, position, planned_reps, planned_duration_seconds, is_to_failure,
-          planned_weight, weight_unit, created_at, updated_at)
+          planned_weight, planned_weight_unit, weight_unit, created_at, updated_at)
        VALUES ($id, $workoutExerciseId, $position, $reps, $duration, $isToFailure, $weight,
-         $weightUnit, $now, $now)`,
+         $weightUnit, $weightUnit, $now, $now)`,
       {
         $id: randomUUID(),
         $workoutExerciseId: workoutExerciseId,

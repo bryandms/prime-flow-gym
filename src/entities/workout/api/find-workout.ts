@@ -20,6 +20,8 @@ export type WorkoutSet = {
   plannedDuration: number | null;
   isToFailure: boolean;
   plannedWeight: number | null;
+  plannedWeightUnit: WeightUnit;
+  /** The one of `weight`. Until the set is completed, the same as the planned one. */
   weightUnit: WeightUnit;
   /** Null until the set is completed. The weight can also be null then. */
   reps: number | null;

@@ -4,6 +4,7 @@ import { runOnDatabase } from './node-sqlite';
 export function returnToVersionWithoutUnitChoice() {
   runOnDatabase(`
     ALTER TABLE workout_exercises DROP COLUMN chosen_unit;
+    ALTER TABLE workout_sets DROP COLUMN planned_weight_unit;
     PRAGMA user_version = 20;
   `);
 }
