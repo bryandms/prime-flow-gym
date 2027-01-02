@@ -6,6 +6,15 @@ What changes in each version of PrimeFlow Gym, the newest first. The format foll
 - **The number** has three parts, such as 1.2.3. The first one changes with a big change in how the app is used, the second one with something new, and the third one with only fixes.
 - **Before updating** says which files of [`supabase/migrations/`](supabase/migrations) to run in your Supabase project before you install that version, in the order of their names and only once each. A version without that part needs none.
 
+## 1.1.0
+
+2027-01-02
+
+### Added
+
+- **Unit during the workout:** choose kg or lb when logging a set, to write the weight that the machine shows. It applies to the pending sets of that exercise, without converting the number, and the routine does not change.
+- **Unit of the last time:** an exercise without weight in the routine opens with the unit of the last weight logged for it.
+
 ## 1.0.0
 
 2027-01-01
