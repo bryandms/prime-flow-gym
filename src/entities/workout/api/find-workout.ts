@@ -20,6 +20,8 @@ export type WorkoutSet = {
   plannedDuration: number | null;
   isToFailure: boolean;
   plannedWeight: number | null;
+  plannedWeightUnit: WeightUnit;
+  /** The one of `weight`. Until the set is completed, the same as the planned one. */
   weightUnit: WeightUnit;
   /** Null until the set is completed. The weight can also be null then. */
   reps: number | null;
@@ -41,6 +43,8 @@ export type WorkoutExercise = {
   instructions: string | null;
   videoUrl: string | null;
   notes: string | null;
+  /** The one of its pending sets, on this device. Null until the user chooses it. */
+  chosenUnit: WeightUnit | null;
   sets: WorkoutSet[];
   /** Null unless the exercise was skipped. It can have completed sets too. */
   incident: Incident | null;

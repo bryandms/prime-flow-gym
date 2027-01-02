@@ -1,6 +1,6 @@
 import { usePreventRemove } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFieldArray } from 'react-hook-form';
 
 import {
@@ -13,14 +13,23 @@ import {
 import type { WorkoutExercise } from '@/entities/workout';
 import type { TimedSet } from '@/features/stopwatch';
 import { usePressPause } from '@/shared/ui';
+import type { WeightUnit } from '@/shared/weight';
 
 import { addSet } from '../api/add-set';
 import { removeSet } from '../api/remove-set';
 import { resumeExercise } from '../api/resume-exercise';
+import { saveChosenUnit } from '../api/save-chosen-unit';
 import { markSetAsNotDone, saveSet } from '../api/update-set';
-import { toExtraSetInput, toLoggedSetInput, toSetsInput } from './to-sets-input';
+import {
+  changeUnit,
+  hasOwnWeight,
+  toExtraSetInput,
+  toLoggedSetInput,
+  toPendingSetInput,
+  toSetsInput,
+} from './to-sets-input';
 
-/** What can fail. Correcting a set or marking it as not done also saves it. */
+/** What can fail. Correcting a set, marking it as not done or choosing its unit also saves it. */
 type SetAction = 'save' | 'add' | 'remove' | 'resume';
 
 export type SetLogOptions = {
@@ -41,12 +50,15 @@ type SetLogEvents = SetLogOptions & {
  * completed set always opens with what was logged.
  */
 export function useSetLog(
-  { id: exerciseId, type, sets }: WorkoutExercise,
+  exercise: WorkoutExercise,
   { isSaving, onSavingChange, onSaved, onCompleted, onStarted }: SetLogEvents,
 ) {
+  const { id: exerciseId, type, sets, chosenUnit } = exercise;
   const database = useSQLiteContext();
-  const form = useSetsForm(doneSetSchemas[type], toSetsInput(sets));
+  const form = useSetsForm(doneSetSchemas[type], toSetsInput(exercise));
   const { append, remove } = useFieldArray({ control: form.control, name: 'sets' });
+  // The ids of the sets whose weight is not the planned one, even if it is the same number.
+  const writtenWeights = useRef(new Set<string>());
   const [chosenSetId, setChosenSetId] = useState<string>();
   const [failedAction, setFailedAction] = useState<SetAction>();
   const { pausePresses, pressUnlessPaused } = usePressPause();
@@ -74,9 +86,36 @@ export function useSetLog(
     setFailedAction(undefined);
   }
 
+  /** An empty field lets the planned weight return. */
+  function markWeight(setId: string, isWritten: boolean) {
+    if (isWritten) writtenWeights.current.add(setId);
+    else writtenWeights.current.delete(setId);
+  }
+
   function showLoggedValues(index: number) {
     form.setValue(`sets.${index}`, toLoggedSetInput(sets[index]));
     form.clearErrors(`sets.${index}`);
+  }
+
+  function showPlannedWeight(index: number) {
+    const { weight, weightUnit } = toPendingSetInput(sets[index], chosenUnit);
+    form.setValue(`sets.${index}.weight`, weight);
+    form.setValue(`sets.${index}.weightUnit`, weightUnit);
+    form.clearErrors(`sets.${index}.weight`);
+  }
+
+  /** For every pending set. The buttons stay the same, so they can be pressed at once. */
+  function chooseUnit(unit: WeightUnit) {
+    return runAction('save', async () => {
+      await saveChosenUnit(database, { workoutExerciseId: exerciseId, unit });
+      sets.forEach((set, index) => {
+        if (set.completedAt !== null) return;
+        const input = form.getValues(`sets.${index}`);
+        const isWeightWritten = writtenWeights.current.has(set.id);
+        form.setValue(`sets.${index}`, changeUnit(input, { set, unit, isWeightWritten }));
+      });
+      await onSaved();
+    });
   }
 
   /** The set with the values of its fields, or nothing if they are not valid. */
@@ -87,10 +126,10 @@ export function useSetLog(
     ]);
     if (!isValid) return;
 
-    const { reps, duration, weight } = doneSetSchemas[type].parse(
+    const { reps, duration, weight, weightUnit } = doneSetSchemas[type].parse(
       form.getValues(`sets.${currentIndex}`),
     );
-    return { id: sets[currentIndex].id, reps, duration, weight };
+    return { id: sets[currentIndex].id, reps, duration, weight, weightUnit };
   }
 
   async function saveCurrentSet() {
@@ -131,10 +170,16 @@ export function useSetLog(
     onSavingChange(false);
   }
 
-  /** It stays open with the values that were in its fields. */
+  /**
+   * It stays open with the values that were in its fields, except a weight in another unit than the
+   * one of the pending sets.
+   */
   function markCurrentSetAsNotDone() {
     return runSave('save', async () => {
-      await markSetAsNotDone(database, sets[currentIndex].id);
+      const set = sets[currentIndex];
+      await markSetAsNotDone(database, set.id);
+      if (chosenUnit !== null && set.weightUnit !== chosenUnit) showPlannedWeight(currentIndex);
+      markWeight(set.id, hasOwnWeight(form.getValues(`sets.${currentIndex}`), set));
       await onSaved();
     });
   }
@@ -143,7 +188,7 @@ export function useSetLog(
   function addExtraSet() {
     return runSave('add', async () => {
       const id = await addSet(database, exerciseId);
-      append(toExtraSetInput(sets[sets.length - 1]));
+      append(toExtraSetInput(exercise));
       await onSaved();
       setChosenSetId(id);
     });
@@ -166,12 +211,18 @@ export function useSetLog(
     });
   }
 
-  async function runSave(action: SetAction, save: () => Promise<void>) {
+  function runSave(action: SetAction, save: () => Promise<void>) {
+    return runAction(action, async () => {
+      await save();
+      pausePresses();
+    });
+  }
+
+  async function runAction(action: SetAction, run: () => Promise<void>) {
     onSavingChange(true);
     setFailedAction(undefined);
     try {
-      await save();
-      pausePresses();
+      await run();
     } catch {
       setFailedAction(action);
     } finally {
@@ -190,6 +241,9 @@ export function useSetLog(
     /** For a button that another one replaces without saving a set. */
     pausePresses,
     chooseSet,
+    chooseUnit,
+    /** Runs when the user writes the weight of the open set, or changes it with − and +. */
+    onWeightWritten: (weight: string) => markWeight(sets[currentIndex].id, weight !== ''),
     saveCurrentSet,
     startCurrentSet,
     markCurrentSetAsNotDone,

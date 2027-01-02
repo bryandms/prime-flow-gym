@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const DATABASE_VERSION = 20;
+const DATABASE_VERSION = 21;
 
 export async function migrateDatabase(database: SQLiteDatabase) {
   // SQLite forgets it when the connection closes, and ignores it inside a transaction.
@@ -54,6 +54,7 @@ export async function migrateDatabase(database: SQLiteDatabase) {
       await restartDownloads(database);
     }
     if (currentVersion < 20) await restartDownloads(database);
+    if (currentVersion < 21) await addUnitChoice(database);
     await database.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
   });
 }
@@ -357,5 +358,16 @@ function addTechnique(database: SQLiteDatabase) {
     ALTER TABLE workout_exercises ADD COLUMN instructions TEXT;
     ALTER TABLE workout_exercises ADD COLUMN video_url TEXT;
     ALTER TABLE workout_exercises ADD COLUMN notes TEXT;
+  `);
+}
+
+// Only for a workout in progress, and not synced. `chosen_unit` is the one of the pending sets, or null
+// until the user chooses it: until then, each set keeps its own. `weight_unit` is the unit of the result
+// once a set is done, so the one of its plan is kept apart. A downloaded set has none.
+function addUnitChoice(database: SQLiteDatabase) {
+  return database.execAsync(`
+    ALTER TABLE workout_exercises ADD COLUMN chosen_unit TEXT;
+    ALTER TABLE workout_sets ADD COLUMN planned_weight_unit TEXT;
+    UPDATE workout_sets SET planned_weight_unit = weight_unit;
   `);
 }

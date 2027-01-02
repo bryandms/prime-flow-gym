@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { WeightUnitSelector } from '@/entities/exercise';
 import {
   PlatesBar,
   countDoneExercises,
@@ -22,6 +23,7 @@ import {
   usePressPause,
 } from '@/shared/ui';
 
+import { findPendingUnit } from '../model/find-pending-unit';
 import { useIsKeyboardOpen } from '../model/use-is-keyboard-open';
 import { useLastResults } from '../model/use-last-results';
 import { useSetLog, type SetLogOptions } from '../model/use-set-log';
@@ -55,6 +57,8 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
     pressButton,
     pausePresses,
     chooseSet,
+    chooseUnit,
+    onWeightWritten,
     saveCurrentSet,
     startCurrentSet,
     markCurrentSetAsNotDone,
@@ -76,6 +80,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
   const canSkip = isInProgress && !isSkipped && findExerciseStatus(exercise) !== 'done';
   const canUseStopwatch = type !== 'reps' && !isCompleted;
+  const canChooseUnit = isInProgress && type !== 'cardio' && !isCompleted;
   const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
 
@@ -237,12 +242,21 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
       ) : (
         <>
           {lastResult && <LastResultLabel result={lastResult} />}
+          {canChooseUnit && (
+            <WeightUnitSelector
+              value={findPendingUnit(exercise)}
+              onChange={(unit) =>
+                pauseAfterSkip.pressUnlessPaused(() => editUnlessSaving(() => chooseUnit(unit)))
+              }
+            />
+          )}
           <SetFields
             key={currentSet.id}
             form={form}
             type={type}
             index={currentIndex}
             onEdit={editUnlessSaving}
+            onWeightWritten={onWeightWritten}
             onPressStep={pauseAfterSkip.pressUnlessPaused}
           />
           {failedAction === 'save' && (

@@ -2,7 +2,7 @@
   "expo": {
     "name": "PrimeFlow Gym",
     "slug": "prime-flow-gym",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "primeflowgym",
     "platforms": ["android", "ios"],
     "orientation": "portrait",

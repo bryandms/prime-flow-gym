@@ -77,6 +77,9 @@ Durations are required, except when planning a set to failure, and always shown 
 - "Técnica" shows the instructions and the notes, also offline, and "Video" opens the link in another app, which needs internet. Each button is there only if the exercise has it, also when it is done or skipped, but not on the stopwatch screen. Neither loses what was written in the set.
 - The workout keeps the technique of when it started. A later change is seen in the next one.
 - Log each set by type: weight used and reps done, or duration done. For sets to failure, the reps or duration reached: the field starts empty, because a value already there could be saved by mistake, and the set cannot be logged by hand without it. One marked as not done keeps its values in the fields until the user leaves the exercise.
+- "Unidad de peso" chooses kg or lb for the pending sets of the exercise, without converting the number. It is not shown in cardio or in a set already done, which keeps its unit: to change it, mark the set as not done and choose again. The choice is kept after leaving the exercise or closing the app, and the routine does not change.
+- A planned weight is only shown in its own unit. With the other one chosen, its field is empty until the user writes, and the planned weight returns when going back to its unit. What the user wrote stays, even if it is the same number. An empty weight is saved as no weight.
+- An exercise without any weight in the routine opens with the unit of the last weight logged for it in a finished workout. Without one, with the unit of the routine.
 - Mark sets and exercises as completed.
 - Edit or delete a logged set, and add extra sets, except to cardio. An extra set after one to failure is to failure too. Deleting a logged set leaves it pending. Only extra sets can be removed, and only when they are not done.
 - Finish the workout even with pending exercises.
@@ -130,7 +133,7 @@ When a workout finishes, show: routine, total duration, exercises completed, exe
 - List past workouts with their date, routine, sets done, and exercises skipped and not completed.
 - Detail: exercises, sets, weights, reps, durations, skipped exercises with reasons, and total duration. Sets to failure say so: "fallo: 9 × 30 kg". As the last time of an exercise, "9 reps × 30 kg, al fallo".
 - A skipped exercise says its reason, with the notes below: "Omitido: máquina fuera de servicio". If it has sets done, they go first.
-- Finished workouts can be deleted, or corrected to fix mistakes: the reps or time and the weight of each set, or whether it was done. The unit cannot be changed. This never changes the routine.
+- Finished workouts can be deleted, or corrected to fix mistakes: the reps or time and the weight of each set, or whether it was done. The unit cannot be changed: a set left undone has the one chosen during the workout, or the one of its planned weight if it has one. This never changes the routine.
 - Later changes to a routine never alter past workouts.
 
 ## 10. Offline and sync
