@@ -325,6 +325,51 @@ it('restores the planned unit when a set is marked as not done', async () => {
   ]);
 });
 
+it('opens with the unit of the last weight when the routine has none', async () => {
+  await openWorkout([
+    { name: 'Press de banca', sets: [{ result: '12' }, { result: '10' }] },
+    { name: 'Remo', sets: [{ result: '12', weight: '20' }] },
+    { name: 'Fondos', unit: 'lb', sets: [{ result: '12' }] },
+  ]);
+  // Without a last time, the unit of the routine.
+  await openExercise('Fondos');
+  expect(chosenUnit()).toBe('lb');
+  await press('Volver');
+  await logWeight('Press de banca', { unit: 'kg', weight: '20' });
+  await logWeight('Press de banca', { unit: 'lb', weight: '45' });
+  await logWeight('Remo', { unit: 'lb', weight: '45' });
+  await finishWorkout();
+
+  await startWorkout();
+  await openExercise('Press de banca');
+  expect(chosenUnit()).toBe('lb');
+  expect(weightInput('lb')).toHaveDisplayValue('');
+  // A set without weight says nothing about the unit.
+  await chooseUnit('kg');
+  await press('Completar serie 1');
+  await press('Volver');
+  // The routine has a weight, so its unit stays.
+  await openExercise('Remo');
+  expect(chosenUnit()).toBe('kg');
+  expect(weightInput('kg')).toHaveDisplayValue('20');
+  await press('Volver');
+  await finishWorkout();
+
+  await startWorkout();
+  await openExercise('Press de banca');
+  expect(chosenUnit()).toBe('lb');
+  await press('Volver');
+  await logWeight('Press de banca', { unit: 'kg', weight: '20' });
+  await finishWorkout();
+  await deleteLastWorkout();
+
+  await startWorkout();
+  await openExercise('Press de banca');
+  expect(chosenUnit()).toBe('lb');
+  await press('Completar serie 1');
+  expect(setLabels()).toEqual(['Serie 1, 12 reps, Hecha', 'Serie 2, 10 reps, Ahora']);
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };
@@ -358,6 +403,34 @@ async function reopenWorkout() {
   await screen.unmount();
   await renderRouter('./app', { initialUrl: '/' });
   await press('Continuar entrenamiento');
+}
+
+/** Completes the next set of the exercise, from the list of exercises. */
+async function logWeight(name: string, { unit, weight }: { unit: WeightUnit; weight: string }) {
+  await openExercise(name);
+  await chooseUnit(unit);
+  await fireEvent.changeText(weightInput(unit), weight);
+  await fireEvent.press(screen.getByRole('button', { name: /^Completar serie/ }));
+  await wait(1);
+  await press('Volver');
+}
+
+/** From the list of exercises, with some pending. Leaves the list of routines open. */
+async function finishWorkout() {
+  await press('Finalizar entrenamiento');
+  await confirmFinish();
+  await press('Listo');
+}
+
+/** From the list of routines, and returns to it. */
+async function deleteLastWorkout() {
+  await press('Historial');
+  const [lastWorkout] = await screen.findAllByRole('button', { name: /^Rutina A, / });
+  await fireEvent.press(lastWorkout);
+  await press('Eliminar entrenamiento');
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Eliminar entrenamiento' }).at(-1)!);
+  await wait(1);
+  await press('Entrenar');
 }
 
 /** The panel repeats the label of the button that opened it, and is the last one on the screen. */

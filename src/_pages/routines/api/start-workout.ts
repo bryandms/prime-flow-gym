@@ -97,6 +97,8 @@ async function copyExercise(
     },
   );
   const plannedSets = await listPlannedSets(database, exercise.id);
+  const hasPlannedWeight = plannedSets.some(({ weight }) => weight !== null);
+  const lastUnit = hasPlannedWeight ? null : await findLastUnit(database, exercise.exerciseId);
   for (const [index, plannedSet] of plannedSets.entries()) {
     const { reps, duration, isToFailure, weight, weightUnit } = plannedSet;
     await database.runAsync(
@@ -113,7 +115,7 @@ async function copyExercise(
         $duration: duration,
         $isToFailure: isToFailure,
         $weight: weight,
-        $weightUnit: weightUnit,
+        $weightUnit: lastUnit ?? weightUnit,
         $now: now,
       },
     );
@@ -129,4 +131,22 @@ function listPlannedSets(database: SQLiteDatabase, routineExerciseId: string) {
      ORDER BY position, id`,
     [routineExerciseId],
   );
+}
+
+/** The unit of the last weight logged for the exercise in a finished workout, or null without one. */
+async function findLastUnit(database: SQLiteDatabase, exerciseId: string) {
+  const lastSet = await database.getFirstAsync<{ weightUnit: WeightUnit }>(
+    `SELECT workout_sets.weight_unit AS weightUnit
+     FROM workout_sets
+     JOIN workout_exercises ON workout_exercises.id = workout_sets.workout_exercise_id
+     JOIN workouts ON workouts.id = workout_exercises.workout_id
+     WHERE workout_exercises.exercise_id = ?
+       AND workout_sets.completed_at IS NOT NULL AND workout_sets.weight IS NOT NULL
+       AND workouts.finished_at IS NOT NULL AND workouts.deleted_at IS NULL
+     ORDER BY julianday(workouts.finished_at) DESC, workouts.id DESC,
+       julianday(workout_sets.completed_at) DESC, workout_sets.position DESC
+     LIMIT 1`,
+    [exerciseId],
+  );
+  return lastSet && lastSet.weightUnit;
 }
