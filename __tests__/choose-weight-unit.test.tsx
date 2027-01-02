@@ -4,6 +4,7 @@ import { startInForeground } from '../test-support/app-state';
 import { disconnectNetwork, startWithNetwork } from '../test-support/network';
 import { runOnDatabase, startWithEmptyDatabase } from '../test-support/node-sqlite';
 import { startWithNotifications } from '../test-support/notifications';
+import { returnToVersionWithoutUnitChoice } from '../test-support/previous-versions';
 import { startSignedIn } from '../test-support/secure-store';
 import { serverWorkoutSets, startSupabaseServer } from '../test-support/supabase-server';
 
@@ -147,7 +148,7 @@ it('saves the chosen unit with the stopwatch', async () => {
   await press('Iniciar serie 2');
   await screen.unmount();
   await wait(60);
-  await reopenWorkout();
+  await openAppInWorkout();
   await openExercise('Plancha');
   expect(setLabels()[1]).toBe('Serie 2, 0:45 × 27,5 lb, Hecha');
 
@@ -370,6 +371,35 @@ it('opens with the unit of the last weight when the routine has none', async () 
   expect(setLabels()).toEqual(['Serie 1, 12 reps, Hecha', 'Serie 2, 10 reps, Ahora']);
 });
 
+it('keeps a workout in progress when updating from the previous version', async () => {
+  const labels = ['Serie 1, 12 reps × 20 kg, Hecha', 'Serie 2, 10 reps × 25 kg, Ahora'];
+  await openWorkout([
+    {
+      name: 'Press de banca',
+      sets: [
+        { result: '12', weight: '20' },
+        { result: '10', weight: '25' },
+      ],
+    },
+  ]);
+  await openExercise('Press de banca');
+  await press('Completar serie 1');
+  await screen.unmount();
+  returnToVersionWithoutUnitChoice();
+
+  await openAppInWorkout();
+  await openExercise('Press de banca');
+  expect(chosenUnit()).toBe('kg');
+  expect(setLabels()).toEqual(labels);
+  await chooseUnit('lb');
+  await fireEvent.changeText(weightInput('lb'), '55');
+  await press('Completar serie 2');
+  expect(setLabels()[1]).toBe('Serie 2, 10 reps × 55 lb, Hecha');
+  await chooseSet(2);
+  await press('Marcar como no hecha');
+  expect(setLabels()).toEqual(labels);
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };
@@ -401,6 +431,10 @@ async function startWorkout() {
 /** Leaves the list of exercises open. */
 async function reopenWorkout() {
   await screen.unmount();
+  await openAppInWorkout();
+}
+
+async function openAppInWorkout() {
   await renderRouter('./app', { initialUrl: '/' });
   await press('Continuar entrenamiento');
 }
