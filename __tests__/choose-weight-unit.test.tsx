@@ -218,6 +218,27 @@ it('backs up each set with its unit', async () => {
   ]);
 });
 
+it('does not offer the unit in cardio or done sets', async () => {
+  await openWorkout([
+    { name: 'Caminadora', type: 'Cardio', sets: [{ result: '2000' }] },
+    { name: 'Press de banca', sets: [{ result: '12' }, { result: '10' }] },
+  ]);
+  await openExercise('Caminadora');
+  expect(screen.getByRole('button', { name: 'Iniciar serie 1' })).toBeOnTheScreen();
+  expect(unitSelector()).not.toBeOnTheScreen();
+  await press('Volver');
+
+  await openExercise('Press de banca');
+  expect(unitSelector()).toBeOnTheScreen();
+  await press('Completar serie 1');
+  expect(unitSelector()).toBeOnTheScreen();
+  await chooseSet(1);
+  expect(screen.getByRole('button', { name: 'Guardar corrección' })).toBeOnTheScreen();
+  expect(unitSelector()).not.toBeOnTheScreen();
+  await chooseSet(2);
+  expect(unitSelector()).toBeOnTheScreen();
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };
@@ -301,6 +322,10 @@ async function chooseSet(position: number) {
 async function chooseUnit(unit: WeightUnit) {
   await fireEvent.press(screen.getByRole('radio', { name: unit }));
   await wait(1);
+}
+
+function unitSelector() {
+  return screen.queryByLabelText('Unidad de peso');
 }
 
 /** Undefined when none is selected. */

@@ -79,6 +79,7 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
   const isCompleted = currentSet !== undefined && currentSet.completedAt !== null;
   const canSkip = isInProgress && !isSkipped && findExerciseStatus(exercise) !== 'done';
   const canUseStopwatch = type !== 'reps' && !isCompleted;
+  const canChooseUnit = isInProgress && type !== 'cardio' && !isCompleted;
   const lastResults = useLastResults(exercise);
   const lastResult = lastResults.find(({ setId }) => setId === currentSet?.id);
 
@@ -240,12 +241,14 @@ export function SetLog({ workout, exercise, ...options }: SetLogProps) {
       ) : (
         <>
           {lastResult && <LastResultLabel result={lastResult} />}
-          <WeightUnitSelector
-            value={findPendingUnit(exercise)}
-            onChange={(unit) =>
-              pauseAfterSkip.pressUnlessPaused(() => editUnlessSaving(() => chooseUnit(unit)))
-            }
-          />
+          {canChooseUnit && (
+            <WeightUnitSelector
+              value={findPendingUnit(exercise)}
+              onChange={(unit) =>
+                pauseAfterSkip.pressUnlessPaused(() => editUnlessSaving(() => chooseUnit(unit)))
+              }
+            />
+          )}
           <SetFields
             key={currentSet.id}
             form={form}
