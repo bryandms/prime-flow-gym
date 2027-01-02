@@ -19,9 +19,10 @@ export function toLoggedSetInput(set: WorkoutSet): SetInput {
   return toSetInput(findSetValues(set));
 }
 
-/** The set added after that one. To failure, its result is still unknown. */
-export function toExtraSetInput(lastSet: WorkoutSet): SetInput {
-  const lastInput = toLoggedSetInput(lastSet);
+/** The set added after the last one. To failure, its result is still unknown. */
+export function toExtraSetInput({ sets, chosenUnit }: WorkoutExercise): SetInput {
+  const lastSet = sets[sets.length - 1];
+  const lastInput = showInUnit(toLoggedSetInput(lastSet), chosenUnit);
   return lastSet.isToFailure ? { ...lastInput, reps: '', duration: '' } : lastInput;
 }
 

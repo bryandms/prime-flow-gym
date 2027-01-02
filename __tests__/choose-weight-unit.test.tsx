@@ -164,6 +164,32 @@ it('saves the chosen unit with the stopwatch', async () => {
   ).toBeOnTheScreen();
 });
 
+it('adds an extra set in the unit of the last one', async () => {
+  await openWorkout([{ name: 'Press de banca', sets: [{ result: '12' }] }]);
+  await openExercise('Press de banca');
+  await chooseUnit('lb');
+  // After a pending set, which has no weight yet.
+  await press('Agregar serie');
+  expect(chosenUnit()).toBe('lb');
+  await fireEvent.changeText(weightInput('lb'), '45');
+  await press('Completar serie 2');
+  await press('Completar serie 1');
+
+  await press('Agregar serie');
+  expect(weightInput('lb')).toHaveDisplayValue('45');
+  const labels = [
+    'Serie 1, 12 reps, Hecha',
+    'Serie 2, 12 reps × 45 lb, Hecha',
+    'Serie 3, 12 reps × 45 lb, Ahora',
+  ];
+  expect(setLabels()).toEqual(labels);
+
+  await reopenWorkout();
+  await openExercise('Press de banca');
+  expect(setLabels()).toEqual(labels);
+  expect(weightInput('lb')).toHaveDisplayValue('45');
+});
+
 type WeightUnit = 'kg' | 'lb';
 /** The result is the number of reps, or the digits of the time. */
 type SetValues = { result: string; weight?: string };

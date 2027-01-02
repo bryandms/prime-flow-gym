@@ -157,7 +157,7 @@ export function useSetLog(
   function addExtraSet() {
     return runSave('add', async () => {
       const id = await addSet(database, exerciseId);
-      append(toExtraSetInput(sets[sets.length - 1]));
+      append(toExtraSetInput(exercise));
       await onSaved();
       setChosenSetId(id);
     });
